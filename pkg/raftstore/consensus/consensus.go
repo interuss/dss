@@ -50,14 +50,14 @@ type Consensus struct {
 }
 
 func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit) (*Consensus, error) {
-	storage, nodeID, hasState, err := newStorage(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries)
+	storage, nodeID, hasState, err := newStorage(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries, connectParams.Purge)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to initialize storage")
 	}
 
 	nodeUrl, err := connectParams.RaftPeerUrl()
 	if err != nil {
-		_ = storage.wal.Close()
+		_ = storage.close()
 		return nil, stacktrace.Propagate(err, "failed to get the URL of the node")
 	}
 
@@ -85,7 +85,7 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 
 	consensus.transport, err = transport.New(ctx, consensus.logger, nodeID, connectParams.GroupClusterID, nodeUrl, transport.NewTLSInfo(connectParams, logger), consensus, consensus.Node)
 	if err != nil {
-		_ = storage.wal.Close()
+		_ = storage.close()
 		return nil, stacktrace.Propagate(err, "failed to initialize transport")
 	}
 
@@ -109,7 +109,7 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	)
 	if err != nil {
 		consensus.transport.Close()
-		_ = storage.wal.Close()
+		_ = storage.close()
 		return nil, stacktrace.Propagate(err, "failed to register raft metrics")
 	}
 
@@ -133,7 +133,7 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	if err != nil {
 		_ = consensus.metrics.unregister()
 		consensus.transport.Close()
-		_ = storage.wal.Close()
+		_ = storage.close()
 		return nil, stacktrace.Propagate(err, "failed to initialize consumer")
 	}
 
@@ -183,7 +183,7 @@ func (c *Consensus) Stop(ctx context.Context) error {
 		c.logger.Info("raft node stopped")
 	}
 
-	if walErr := c.storage.wal.Close(); walErr != nil {
+	if walErr := c.storage.close(); walErr != nil {
 		return errors.Join(err, stacktrace.Propagate(walErr, "failed to close the WAL"))
 	}
 	c.logger.Info("WAL closed")
