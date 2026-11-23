@@ -25,7 +25,7 @@ authorization = {
 should_init  = false
 idle_timeout = "620s"
 
-locality = "interuss_dss-dev-uc1a"
+locality = "zone=interuss_dss-dev-uc1a"
 
 datastore_type = "yugabyte"
 

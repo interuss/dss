@@ -23,7 +23,7 @@ authorization = {
 should_init  = true
 idle_timeout = "360s"
 
-locality = "interuss_dss-aws-ue2"
+locality = "zone=interuss_dss-aws-ue2"
 
 datastore_type = "yugabyte"
 
