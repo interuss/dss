@@ -1,14 +1,16 @@
 package consensus
 
 import (
+	"maps"
 	"net/url"
 	"sync"
 
 	dsserr "github.com/interuss/dss/pkg/errors"
+	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/interuss/stacktrace"
 	"go.etcd.io/etcd/client/pkg/v3/types"
-	"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp"
 	"go.etcd.io/raft/v3"
 	"go.etcd.io/raft/v3/raftpb"
 )
@@ -25,6 +27,31 @@ type Membership struct {
 	Nodes map[uint64]node.Info
 }
 
+// member describes a member of the group.
+// It is passed as the context of the config changes adding a node.
+type member struct {
+	URL string `json:"url,omitempty"`
+}
+
+// memberMap maps the ID of members of the group to their membership properties.
+type memberMap map[uint64]member
+
+func (m memberMap) toProto() map[uint64]*proposalpb.Member {
+	result := make(map[uint64]*proposalpb.Member, len(m))
+	for id, mem := range m {
+		result[id] = &proposalpb.Member{PeerUrl: mem.URL}
+	}
+	return result
+}
+
+func (m *memberMap) fromProto(pb map[uint64]*proposalpb.Member) {
+	result := make(memberMap, len(pb))
+	for id, mem := range pb {
+		result[id] = member{URL: mem.GetPeerUrl()}
+	}
+	*m = result
+}
+
 // minVoters is the minimum number of voters a Raft group must keep.
 // Below it, the group can no longer tolerate the loss of a single node without losing its quorum.
 const minVoters = 3
@@ -35,7 +62,7 @@ type membership struct {
 	// nodeID is the ID of this node, which is never added as a peer of the transport.
 	nodeID uint64
 	// transport is kept in sync with the members of the group.
-	transport *rafthttp.Transport
+	transport *transport.Transport
 
 	// members maps the ID of every member of the group to its description.
 	members memberMap
@@ -51,6 +78,26 @@ func (m *membership) isIDRemoved(id uint64) bool {
 	return ok
 }
 
+func (m *membership) nodes() map[uint64]node.Info {
+	m.RLock()
+	defer m.RUnlock()
+
+	nodes := make(map[uint64]node.Info, len(m.members)+len(m.removed))
+	for id, mem := range m.members {
+		nodes[id] = node.Info{ID: id, URL: mem.URL, State: node.Member}
+	}
+	for id, mem := range m.removed {
+		nodes[id] = node.Info{ID: id, URL: mem.URL, State: node.Removed}
+	}
+	return nodes
+}
+
+func (m *membership) clone() (members, removed memberMap) {
+	m.RLock()
+	defer m.RUnlock()
+	return maps.Clone(m.members), maps.Clone(m.removed)
+}
+
 // addNode records nodeID as a member described by mem and adds it as a peer of the transport.
 func (m *membership) addNode(nodeID uint64, mem member) {
 	m.Lock()
@@ -58,7 +105,7 @@ func (m *membership) addNode(nodeID uint64, mem member) {
 	m.Unlock()
 
 	if nodeID != m.nodeID {
-		m.transport.AddPeer(types.ID(nodeID), []string{mem.URL})
+		m.transport.AddPeer(nodeID, mem.URL)
 	}
 }
 
@@ -71,7 +118,7 @@ func (m *membership) removeNode(nodeID uint64) {
 	m.Unlock()
 
 	if nodeID != m.nodeID {
-		m.transport.RemovePeer(types.ID(nodeID))
+		m.transport.RemovePeer(nodeID)
 	}
 }
 
@@ -98,11 +145,11 @@ func (m *membership) restore(members map[uint64]member, removed map[uint64]membe
 	// are only called by the consumer goroutine. So all transport updates happen one at a time. The lock only protects
 	// the readers on other goroutine (isIDRemoved, validateConfChange etc.) who never call the transport methods.
 	for id := range removed {
-		m.transport.RemovePeer(types.ID(id))
+		m.transport.RemovePeer(id)
 	}
 	for id, mem := range members {
 		if id != m.nodeID && mem.URL != "" {
-			m.transport.AddPeer(types.ID(id), []string{mem.URL})
+			m.transport.AddPeer(id, mem.URL)
 		}
 	}
 	return nil
@@ -112,7 +159,7 @@ func (m *membership) restore(members map[uint64]member, removed map[uint64]membe
 // When adding a node, mem describes it.
 // NB: This method must remain deterministic as it is called by every node when the change is applied.
 // It uses members and not the ConfState, which can be more recent than the members after restoring
-// a snapshot received from the leader (see Consensus.updateSnapshotConfState).
+// a snapshot received from the leader (see updateSnapshotConfState).
 // A rejected change is reported as a dsserr.BadRequest error, or a dsserr.AlreadyExists error if the URL of the node
 // is already used by a member.
 func (m *membership) validateConfChange(change *raftpb.ConfChangeSingle, mem member) error {
