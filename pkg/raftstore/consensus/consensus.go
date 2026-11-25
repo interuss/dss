@@ -50,6 +50,14 @@ type Consensus struct {
 }
 
 func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit) (*Consensus, error) {
+	l, err := transport.DefaultListener()
+	if err != nil {
+		return nil, stacktrace.Propagate(err, "failed to get the listener")
+	}
+	return newConsensus(ctx, logger, connectParams, provider, commitC, l)
+}
+
+func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit, l *transport.Listener) (*Consensus, error) {
 	storage, nodeID, hasState, err := newStorage(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries, connectParams.Purge)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to initialize storage")
@@ -83,7 +91,7 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 		confChangeC: make(chan struct{}, 1),
 	}
 
-	consensus.transport, err = transport.New(ctx, consensus.logger, nodeID, connectParams.GroupClusterID, nodeUrl, transport.NewTLSInfo(connectParams, logger), consensus, consensus.Node)
+	consensus.transport, err = transport.New(ctx, consensus.logger, nodeID, connectParams.GroupClusterID, nodeUrl, transport.NewTLSInfo(connectParams, logger), consensus, consensus.Node, l)
 	if err != nil {
 		_ = storage.close()
 		return nil, stacktrace.Propagate(err, "failed to initialize transport")

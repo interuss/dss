@@ -78,7 +78,7 @@ func StartListener(ctx context.Context, logger *zap.Logger, onError func(error))
 		return stacktrace.Propagate(err, "failed to get the URL of the node")
 	}
 
-	err = transport.StartListener(ctx, logger.With(zap.String("component", "listener")), fmt.Sprintf(":%s", nodeURL.Port()), transport.NewTLSInfo(params, logger), onError)
+	err = transport.StartDefaultListener(ctx, logger.With(zap.String("component", "listener")), fmt.Sprintf(":%s", nodeURL.Port()), transport.NewTLSInfo(params, logger), onError)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to start the raft listener")
 	}
@@ -94,7 +94,7 @@ func StopListener(ctx context.Context) error {
 
 	ctx, cancel := context.WithTimeout(ctx, 2*params.ElectionInterval())
 	defer cancel()
-	err = transport.StopListener(ctx)
+	err = transport.StopDefaultListener(ctx)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to stop the raft listener")
 	}
