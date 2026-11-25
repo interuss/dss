@@ -14,11 +14,12 @@ import (
 	"go.uber.org/zap"
 )
 
-// listener serves the transports of all the Raft groups (aux, rid, scd) on a single port.
+// Listener serves the transports of all the Raft groups (aux, rid, scd) on a single port.
 // Each request is routed to the transport of its group by its X-Etcd-Cluster-ID header, which carries the GroupClusterID.
-// Its lifecycle is the one of the process (see StartListener and StopListener), independently of the groups registered on it.
-type listener struct {
+// Its lifecycle is the one of the process (see StartDefaultListener and StopDefaultListener), independently of the groups registered on it.
+type Listener struct {
 	logger *zap.Logger
+	addr   string
 	server *http.Server
 
 	mu sync.RWMutex
@@ -26,27 +27,39 @@ type listener struct {
 	handlers map[types.ID]http.Handler
 }
 
-var raftListener *listener
+var defaultListener *Listener
 
-// StartListener starts serving the transports of the Raft groups on addr, with mutual TLS unless tlsInfo is empty.
+// StartDefaultListener starts serving the transports of the Raft groups on addr, with mutual TLS unless tlsInfo is empty.
 // It must be called before any Raft group is created.
 // A failure of the server after it started is reported to onError.
-func StartListener(ctx context.Context, logger *zap.Logger, addr string, tlsInfo etcdtransport.TLSInfo, onError func(error)) error {
-	if raftListener != nil {
+func StartDefaultListener(ctx context.Context, logger *zap.Logger, addr string, tlsInfo etcdtransport.TLSInfo, onError func(error)) error {
+	if defaultListener != nil {
 		return stacktrace.NewError("the Raft listener is already started")
 	}
 
+	l, err := NewListener(ctx, logger, addr, tlsInfo, onError)
+	if err != nil {
+		return err
+	}
+	defaultListener = l
+	return nil
+}
+
+// NewListener starts a Raft listener serving on addr, with mutual TLS unless tlsInfo is empty.
+// A failure of the server after it started is reported to onError.
+func NewListener(ctx context.Context, logger *zap.Logger, addr string, tlsInfo etcdtransport.TLSInfo, onError func(error)) (*Listener, error) {
 	ln, err := newListener(ctx, addr, tlsInfo, logger)
 	if err != nil {
-		return stacktrace.Propagate(err, "failed to listen on %s", addr)
+		return nil, stacktrace.Propagate(err, "failed to listen on %s", addr)
 	}
+	boundAddr := ln.Addr().String()
 
-	l := &listener{
-		logger:   logger.With(zap.String("address", addr)),
+	l := &Listener{
+		logger:   logger.With(zap.String("address", boundAddr)),
+		addr:     boundAddr,
 		handlers: map[types.ID]http.Handler{},
 	}
 	l.server = &http.Server{Handler: l}
-	raftListener = l
 
 	go func() {
 		err := l.server.Serve(ln)
@@ -57,29 +70,39 @@ func StartListener(ctx context.Context, logger *zap.Logger, addr string, tlsInfo
 	}()
 
 	l.logger.Info("raft listener started")
-	return nil
+	return l, nil
 }
 
-// StopListener shuts down the listener started by StartListener.
-func StopListener(ctx context.Context) error {
-	l := raftListener
-	raftListener = nil
+// Addr returns the address the listener is bound to.
+func (l *Listener) Addr() string {
+	return l.addr
+}
+
+// Shutdown gracefully shuts down the listener.
+func (l *Listener) Shutdown(ctx context.Context) error {
+	return l.server.Shutdown(ctx)
+}
+
+// StopDefaultListener shuts down the listener started by StartDefaultListener.
+func StopDefaultListener(ctx context.Context) error {
+	l := defaultListener
+	defaultListener = nil
 
 	if l == nil {
 		return nil
 	}
-	return l.server.Shutdown(ctx)
+	return l.Shutdown(ctx)
 }
 
-func getListener() (*listener, error) {
-	if raftListener == nil {
+func DefaultListener() (*Listener, error) {
+	if defaultListener == nil {
 		return nil, stacktrace.NewError("the Raft listener is not started")
 	}
-	return raftListener, nil
+	return defaultListener, nil
 }
 
 // register serves handler for the requests of the Raft group clusterID.
-func (l *listener) register(clusterID types.ID, handler http.Handler) error {
+func (l *Listener) register(clusterID types.ID, handler http.Handler) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -91,14 +114,14 @@ func (l *listener) register(clusterID types.ID, handler http.Handler) error {
 }
 
 // unregister stops serving the Raft group clusterID.
-func (l *listener) unregister(clusterID types.ID) {
+func (l *Listener) unregister(clusterID types.ID) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	delete(l.handlers, clusterID)
 }
 
-func (l *listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handler, err := l.route(r)
 	if err != nil {
 		// %#s formats the error on a single line, without the stack.
@@ -109,7 +132,7 @@ func (l *listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // route returns the handler of the group the request is addressed to.
-func (l *listener) route(r *http.Request) (http.Handler, error) {
+func (l *Listener) route(r *http.Request) (http.Handler, error) {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 

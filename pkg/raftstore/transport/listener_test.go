@@ -21,7 +21,7 @@ func namedHandler(name string) http.Handler {
 }
 
 func TestListenerRoutesByClusterID(t *testing.T) {
-	l := &listener{handlers: map[types.ID]http.Handler{
+	l := &Listener{handlers: map[types.ID]http.Handler{
 		types.ID(1): namedHandler("rid"),
 		types.ID(2): namedHandler("scd"),
 	}}
@@ -59,13 +59,13 @@ func TestListenerRoutesByClusterID(t *testing.T) {
 }
 
 func TestListenerLifecycle(t *testing.T) {
-	_, err := getListener()
+	_, err := DefaultListener()
 	require.Error(t, err, "not started")
 
-	require.NoError(t, StartListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}))
-	require.Error(t, StartListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}), "already started")
+	require.NoError(t, StartDefaultListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}))
+	require.Error(t, StartDefaultListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}), "already started")
 
-	l, err := getListener()
+	l, err := DefaultListener()
 	require.NoError(t, err)
 
 	require.NoError(t, l.register(types.ID(1), namedHandler("rid")))
@@ -74,11 +74,11 @@ func TestListenerLifecycle(t *testing.T) {
 
 	l.unregister(types.ID(1))
 	l.unregister(types.ID(2))
-	same, err := getListener()
+	same, err := DefaultListener()
 	require.NoError(t, err)
 	assert.Same(t, l, same, "the listener is kept when no group is registered")
 
-	require.NoError(t, StopListener(t.Context()))
-	_, err = getListener()
+	require.NoError(t, StopDefaultListener(t.Context()))
+	_, err = DefaultListener()
 	require.Error(t, err, "stopped")
 }

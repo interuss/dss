@@ -16,8 +16,8 @@ import (
 )
 
 func TestConsumerStopsOnPurgeError(t *testing.T) {
-	require.NoError(t, transport.StartListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}))
-	t.Cleanup(func() { require.NoError(t, transport.StopListener(context.Background())) })
+	require.NoError(t, transport.StartDefaultListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}))
+	t.Cleanup(func() { require.NoError(t, transport.StopDefaultListener(context.Background())) })
 
 	dir := t.TempDir()
 	commitC := make(chan EntryCommit)
