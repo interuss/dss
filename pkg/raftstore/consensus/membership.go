@@ -30,7 +30,7 @@ type Membership struct {
 // member describes a member of the group.
 // It is passed as the context of the config changes adding a node.
 type member struct {
-	URL string `json:"url,omitempty"`
+	URL string
 }
 
 // memberMap maps the ID of members of the group to their membership properties.
