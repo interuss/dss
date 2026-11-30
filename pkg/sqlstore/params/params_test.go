@@ -1,10 +1,19 @@
 package params
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
+
+func parseIntOrDefault(port string, defaultPort int64) int64 {
+	p, err := strconv.ParseInt(port, 10, 16)
+	if err != nil {
+		p = defaultPort
+	}
+	return p
+}
 
 // ConnectParametersFromMap constructs a ConnectParameters instance from m.
 func connectParametersFromMap(m map[string]string) ConnectParameters {
