@@ -27,7 +27,7 @@ func (s *Server) GetThisRaftNode(ctx context.Context, req *restapi.GetThisRaftNo
 		return restapi.GetThisRaftNodeResponseSet{Response500: &api.InternalServerErrorBody{
 			ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Could not describe this node in the %s raft group", req.GroupName))}}
 	}
-	return restapi.GetThisRaftNodeResponseSet{Response200: toRaftNode(node)}
+	return restapi.GetThisRaftNodeResponseSet{Response200: toRaftNode(node.Info)}
 }
 
 func (s *Server) CreateRaftGroup(ctx context.Context, req *restapi.CreateRaftGroupRequest) restapi.CreateRaftGroupResponseSet {
