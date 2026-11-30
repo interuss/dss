@@ -35,7 +35,8 @@ func setupOTelSDK(ctx context.Context, enableMetrics bool, enableTracing bool, m
 
 	if enableTracing {
 		// Set up trace provider.
-		tracerProvider, err := newTracerProvider(ctx)
+		var err error
+		tracerProvider, err = newTracerProvider(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -44,7 +45,8 @@ func setupOTelSDK(ctx context.Context, enableMetrics bool, enableTracing bool, m
 
 	if enableMetrics {
 		// Set up metrics exporter
-		meterProvider, err := newMeterProvider(ctx, metricsListeningAddress)
+		var err error
+		meterProvider, err = newMeterProvider(ctx, metricsListeningAddress)
 		if err != nil {
 			return nil, err
 		}
