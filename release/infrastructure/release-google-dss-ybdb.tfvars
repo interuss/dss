@@ -25,11 +25,7 @@ authorization = {
 should_init  = false
 idle_timeout = "620s"
 
-# CockroachDB
-crdb_image_tag      = "v24.1.3"
-crdb_cluster_name   = "interuss-example"
-locality            = "interuss_dss-dev-uc1a"
-crdb_external_nodes = []
+locality = "interuss_dss-dev-uc1a"
 
 datastore_type = "yugabyte"
 

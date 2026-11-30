@@ -7,4 +7,6 @@ variable "crdb_image_tag" {
 
   Example: v24.1.3
   EOT
+
+  default = "v24.1.3"
 }

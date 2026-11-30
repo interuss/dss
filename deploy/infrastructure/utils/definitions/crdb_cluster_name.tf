@@ -9,4 +9,6 @@ variable "crdb_cluster_name" {
 
   Example: interuss-us-production
   EOT
+
+  default = ""
 }
