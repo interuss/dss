@@ -73,4 +73,4 @@ The USSs owning the first DSS instances should follow
 
 ### Joining an existing pool with new instance
 A USS wishing to join an existing pool (of perhaps just one instance following
-the prior section) should follow [the deployment instructions](index.md).
+the prior section) should follow [the deployment instructions](../deployment/pooling/index.md).
