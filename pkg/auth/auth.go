@@ -338,7 +338,7 @@ func validateScopes(authOptions []api.AuthorizationOption, clientScopes claims.S
 
 func getToken(r *http.Request) (string, bool) {
 	authHeader := r.Header.Get("authorization")
-	if len(authHeader) < 7 || strings.ToLower(authHeader[0:6]) != "bearer" {
+	if len(authHeader) < 7 || strings.ToLower(authHeader[0:7]) != "bearer " {
 		return "", false
 	}
 	return authHeader[7:], true
