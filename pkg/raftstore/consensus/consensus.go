@@ -339,10 +339,14 @@ func (c *Consensus) Members() (Membership, error) {
 }
 
 func (c *Consensus) Node() (node.Info, error) {
+	c.membership.RLock()
+	learner := c.membership.members[c.nodeID].Learner
+	c.membership.RUnlock()
 	return node.Info{
-		ID:    c.nodeID,
-		URL:   c.publicURL,
-		State: c.node.Current(),
+		ID:      c.nodeID,
+		URL:     c.publicURL,
+		State:   c.node.Current(),
+		Learner: learner,
 	}, nil
 }
 

@@ -90,7 +90,7 @@ func (s *Server) CreateRaftGroupMember(ctx context.Context, req *restapi.CreateR
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
 	}
 
-	added, err := group.AddNode(ctx, req.Body.Url, false)
+	added, err := group.AddNode(ctx, req.Body.Url, req.Body.Learner != nil && *req.Body.Learner)
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not add node %s to the %s raft group", req.Body.Url, req.GroupName)
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
@@ -141,6 +141,46 @@ func (s *Server) DeleteRaftGroupMember(ctx context.Context, req *restapi.DeleteR
 	return restapi.DeleteRaftGroupMemberResponseSet{Response204: &api.EmptyResponseBody{}}
 }
 
+func (s *Server) PutRaftGroupMemberLearner(ctx context.Context, req *restapi.PutRaftGroupMemberLearnerRequest) restapi.PutRaftGroupMemberLearnerResponseSet {
+	group, err := s.raftGroup(req.GroupName)
+	if err != nil {
+		return restapi.PutRaftGroupMemberLearnerResponseSet{Response404: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, err)}}
+	}
+	if req.BodyParseError != nil {
+		return restapi.PutRaftGroupMemberLearnerResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
+	}
+	nodeID, err := parseNodeID(req.NodeId)
+	if err != nil {
+		return restapi.PutRaftGroupMemberLearnerResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, err)}}
+	}
+
+	if req.Body.Learner {
+		err = group.Demote(ctx, nodeID)
+	} else {
+		err = group.Promote(ctx, nodeID)
+	}
+	if err != nil {
+		err = stacktrace.Propagate(err, "Could not set learner to %t for node %d in the %s raft group", req.Body.Learner, nodeID, req.GroupName)
+		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
+		switch stacktrace.GetCode(err) {
+		case dsserr.BadRequest:
+			return restapi.PutRaftGroupMemberLearnerResponseSet{Response400: errResp}
+		// Unavailable: this node is not a member of the group.
+		case dsserr.Unavailable:
+			return restapi.PutRaftGroupMemberLearnerResponseSet{Response503: errResp}
+		default:
+			return restapi.PutRaftGroupMemberLearnerResponseSet{Response500: &api.InternalServerErrorBody{
+				ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Got an unexpected error"))}}
+		}
+	}
+
+	s.Logger.Info("set learner of node in raft group", zap.String("group", string(req.GroupName)), zap.Uint64("nodeID", nodeID), zap.Bool("learner", req.Body.Learner))
+	return restapi.PutRaftGroupMemberLearnerResponseSet{Response204: &api.EmptyResponseBody{}}
+}
+
 // raftGroup returns the Raft group or a dsserr.NotFound error.
 func (s *Server) raftGroup(name restapi.RaftGroupName) (*consensus.Consensus, error) {
 	group, ok := s.raftGroups[string(name)]
@@ -160,7 +200,11 @@ func parseNodeID(s string) (uint64, error) {
 }
 
 func toRaftNode(info node.Info) *restapi.RaftNode {
-	return &restapi.RaftNode{Id: strconv.FormatUint(info.ID, 10), Url: info.URL, State: string(info.State)}
+	result := &restapi.RaftNode{Id: strconv.FormatUint(info.ID, 10), Url: info.URL, State: string(info.State)}
+	if info.State == node.Member {
+		result.Learner = &info.Learner
+	}
+	return result
 }
 
 // toRaftGroup returns the group with its nodes: its members first, then the nodes removed from it, each by ID.
