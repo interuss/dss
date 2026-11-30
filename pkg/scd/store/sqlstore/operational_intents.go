@@ -219,12 +219,9 @@ func (s *repo) UpsertOperationalIntent(ctx context.Context, operation *scdmodels
 	)
 
 	cids := make([]int64, len(operation.Cells))
-	// TODO clevels not used, can get rid of it?
-	clevels := make([]int, len(operation.Cells))
 
 	for i, cell := range operation.Cells {
 		cids[i] = int64(cell)
-		clevels[i] = cell.Level()
 	}
 
 	opid, err := operation.ID.PgUUID()
