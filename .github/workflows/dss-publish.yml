@@ -52,7 +52,7 @@ jobs:
       - name: Build, push and sign image
         env:
           DOCKER_URL: ${{ secrets.DOCKER_URL }}
-          DOCKER_UPDATE_LATEST: true
+          DOCKER_UPDATE_LATEST: ${{ !contains(github.ref_name, '-') }}
           DOCKER_SIGN: true
           CERT_IDENTITY: https://github.com/${{ github.workflow_ref }}
           CERT_ISSUER: https://token.actions.githubusercontent.com
