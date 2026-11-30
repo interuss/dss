@@ -164,7 +164,7 @@ func TestSearchMoreThanMaxResultLimit(t *testing.T) {
 	cells := s2.CellUnion{s2.CellID(17106221850767130624)}
 	for i := range dssmodels.MaxResultLimit + 1 {
 		id := dssmodels.ID(fmt.Sprintf("00000185-e36d-40be-8d38-%012d", i))
-		volume := &dssmodels.CellsVolume4D{StartTime: &start, EndTime: &end, Cells: cells}
+		volume := dssmodels.CellsVolume4D{StartTime: &start, EndTime: &end, Cells: cells}
 
 		_, err := r.InsertISA(ctx, &ridmodels.IdentificationServiceArea{ID: id, Owner: "me", URL: "https://uss", CellsVolume4D: volume})
 		require.NoError(t, err)
