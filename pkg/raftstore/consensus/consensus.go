@@ -2,7 +2,6 @@ package consensus
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"sync/atomic"
@@ -19,6 +18,7 @@ import (
 	"go.etcd.io/raft/v3"
 	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
+	"google.golang.org/protobuf/proto"
 )
 
 type Consensus struct {
@@ -332,7 +332,7 @@ func (c *Consensus) Node() (node.Info, error) {
 // Bootstrap starts a new Raft group with this node as its only member, and blocks until this node is its leader (bootstrap is completed)
 // or ctx is cancelled. Only a waiting node can bootstrap a group, otherwise a dsserr.AlreadyExists error is returned.
 func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
-	selfCtx, err := json.Marshal(member{URL: c.publicURL})
+	selfCtx, err := proto.Marshal(&proposalpb.Member{PeerUrl: c.publicURL})
 	if err != nil {
 		return Membership{}, stacktrace.Propagate(err, "failed to marshal the context of this node")
 	}
@@ -434,7 +434,7 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 
 	cctx.ID = uuid.New().String()
 
-	ctxBuf, err := json.Marshal(cctx)
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, Member: &proposalpb.Member{PeerUrl: cctx.URL}})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to marshal config change context")
 	}

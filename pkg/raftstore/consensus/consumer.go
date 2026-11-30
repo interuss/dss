@@ -2,7 +2,6 @@ package consensus
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -26,7 +25,7 @@ var errSelfRemoved = stacktrace.NewError("this node was removed from the Raft gr
 // It carries the information needed to apply the config change.
 type confChangeContext struct {
 	// ID is used to track the proposal until it is applied.
-	ID string `json:"id"`
+	ID string
 	member
 }
 
@@ -333,11 +332,11 @@ func (c *consumer) applyConfigChange(data []byte) error {
 	c.confState = c.node.RaftNode().ApplyConfChange(cc)
 
 	if cc.GetType() == raftpb.ConfChangeAddNode {
-		var m member
-		if err := json.Unmarshal(cc.GetContext(), &m); err != nil {
+		var m proposalpb.Member
+		if err := proto.Unmarshal(cc.GetContext(), &m); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal context of config change adding node %d", cc.GetNodeId())
 		}
-		c.membership.addNode(cc.GetNodeId(), m)
+		c.membership.addNode(cc.GetNodeId(), member{URL: m.GetPeerUrl()})
 	}
 	return nil
 }
@@ -354,9 +353,11 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 
 	var cctx confChangeContext
 	if len(cc.GetContext()) > 0 {
-		if err := json.Unmarshal(cc.GetContext(), &cctx); err != nil {
+		var pbCtx proposalpb.ConfChangeContext
+		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal config change context")
 		}
+		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetMember().GetPeerUrl()}
 	}
 
 	if len(cc.GetChanges()) != 1 {
