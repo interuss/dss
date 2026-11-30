@@ -74,6 +74,7 @@ yugabyte
   (dict "--jwks_key_ttl" (ternary $conf.jwksKeyTtl nil (not (empty $conf.jwksKeyTtl))))
   (dict "--public_key_files" (ternary ($conf.pubKeys | join ",") nil (not (empty $conf.pubKeys))))
   (dict "--dump_requests" $conf.dumpRequests)
+  (dict "--idle_timeout" (ternary $conf.idleTimeout nil (not (empty $conf.idleTimeout))))
 -}}
 {{- $lines := list -}}
 {{- range $params -}}

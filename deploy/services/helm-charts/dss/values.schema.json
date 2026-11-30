@@ -439,6 +439,10 @@
               "type": "boolean",
               "description": "Log full HTTP request and response. Intended only for debugging and/or development."
             },
+            "idleTimeout": {
+              "type": "string",
+              "description": "Maximum amount of time the core-service waits for the next request on an idle keep-alive connection. Should be greater than the idle timeout of the load balancer in front of the core-service. The core-service default is used when empty."
+            },
             "enableScdGlobalLock": {
               "type": "boolean"
             },
