@@ -449,9 +449,9 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 
 	// the middlewares are wrapped and, therefore, executed in the opposite order
 	handler := healthyEndpointMiddleware(logger, readiness, &multiRouter)
-	handler = authorizer.TokenMiddleware(handler)
 	handler = http.TimeoutHandler(handler, *timeout, "request timeout")
 	handler = logging.HTTPMiddleware(logger, *dumpRequests, handler)
+	handler = authorizer.TokenMiddleware(handler)
 	handler = timestamp.Middleware(handler)
 
 	if *enableMetrics || *enableTracing {
