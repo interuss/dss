@@ -13,7 +13,7 @@ type pendingRead struct {
 
 // readIndexTracker keeps track of pending ReadIndex requests
 type readIndexTracker struct {
-	sync.Mutex
+	sync.RWMutex
 	pending map[string]*pendingRead
 }
 
@@ -74,4 +74,10 @@ func (r *readIndexTracker) untrack(id string) {
 	defer r.Unlock()
 
 	delete(r.pending, id)
+}
+
+func (r *readIndexTracker) pendingCount() int {
+	r.RLock()
+	defer r.RUnlock()
+	return len(r.pending)
 }

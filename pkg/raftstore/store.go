@@ -8,6 +8,7 @@ import (
 	"github.com/interuss/dss/pkg/memstore"
 	"github.com/interuss/dss/pkg/raftstore/consensus"
 	raftparams "github.com/interuss/dss/pkg/raftstore/params"
+	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/interuss/dss/pkg/store"
 	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
@@ -77,7 +78,7 @@ func StartListener(ctx context.Context, logger *zap.Logger, onError func(error))
 		return stacktrace.Propagate(err, "failed to get the URL of the node")
 	}
 
-	err = consensus.StartListener(ctx, logger.With(zap.String("component", "listener")), fmt.Sprintf(":%s", nodeURL.Port()), consensus.NewTLSInfo(params, logger), onError)
+	err = transport.StartListener(ctx, logger.With(zap.String("component", "listener")), fmt.Sprintf(":%s", nodeURL.Port()), transport.NewTLSInfo(params, logger), onError)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to start the raft listener")
 	}
@@ -93,7 +94,7 @@ func StopListener(ctx context.Context) error {
 
 	ctx, cancel := context.WithTimeout(ctx, 2*params.ElectionInterval())
 	defer cancel()
-	err = consensus.StopListener(ctx)
+	err = transport.StopListener(ctx)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to stop the raft listener")
 	}

@@ -44,7 +44,7 @@ type (
 		// Group is the name of the group (aux, rid, scd).
 		Group string
 		// GroupClusterID identifies the group (aux, rid, scd) within the cluster.
-		// It is derived from ClusterID and is used by the transport since the groups share a listener (see consensus/listener.go).
+		// It is derived from ClusterID and is used by the transport since the groups share a listener (see transport/listener.go).
 		GroupClusterID uint64
 
 		SnapshotCatchupEntries  uint64
