@@ -71,7 +71,7 @@ func (a *Server) MakeDssReport(ctx context.Context, req *restapi.MakeDssReportRe
 	report, err := a.DSSReportHandler.Handle(ctx, req)
 
 	if err != nil {
-		err = stacktrace.Propagate(err, "Could not delete operational intent")
+		err = stacktrace.Propagate(err, "Could not handle DSS report")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
 		switch stacktrace.GetCode(err) {
 		case dsserr.BadRequest:
