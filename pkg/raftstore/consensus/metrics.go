@@ -26,6 +26,7 @@ const (
 	metricAppliedIndex              = "raft_applied_index"
 	metricLeaderID                  = "raft_leader_id"
 	metricIsLeader                  = "raft_is_leader"
+	metricIsLearner                 = "raft_is_learner"
 	metricState                     = "raft_state"
 	metricSnapshotIndex             = "raft_snapshot_index"
 	metricLogEntries                = "raft_log_entries"
@@ -78,7 +79,7 @@ func newMetrics(
 
 	gauges := map[string]metric.Int64ObservableGauge{}
 	for _, name := range []string{
-		metricTerm, metricCommitIndex, metricAppliedIndex, metricLeaderID, metricIsLeader, metricState,
+		metricTerm, metricCommitIndex, metricAppliedIndex, metricLeaderID, metricIsLeader, metricIsLearner, metricState,
 		metricSnapshotIndex, metricLogEntries, metricProposalsPending, metricFollowerLagEntries,
 	} {
 		gauges[name], err = meter.Int64ObservableGauge(name)
@@ -157,6 +158,11 @@ func newMetrics(
 			isLeader = 1
 		}
 		o.ObserveInt64(gauges[metricIsLeader], isLeader, attrs)
+		isLearner := int64(0)
+		if _, ok := status.Config.Learners[nodeID]; ok {
+			isLearner = 1
+		}
+		o.ObserveInt64(gauges[metricIsLearner], isLearner, attrs)
 		o.ObserveInt64(gauges[metricState], 1, metric.WithAttributes(m.attributes(attribute.String("state", status.RaftState.String()))...))
 
 		if status.RaftState != raft.StateLeader {

@@ -159,6 +159,27 @@
                     "refId": "E",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "max by (url) (raft_is_learner{group=\"$group\",url=~\"$url\"})",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
+                      }
+                    },
+                    "refId": "F",
+                    "hidden": false
+                  }
                 }
               ],
               "transformations": [
@@ -182,14 +203,16 @@
                       "indexByName": {
                         "url": 0,
                         "state": 1,
-                        "leader_url": 2,
-                        "Value #C": 3,
-                        "Value #D": 4,
-                        "Value #E": 5
+                        "Value #F": 2,
+                        "leader_url": 3,
+                        "Value #C": 4,
+                        "Value #D": 5,
+                        "Value #E": 6
                       },
                       "renameByName": {
                         "url": "Node",
                         "state": "State",
+                        "Value #F": "Role",
                         "leader_url": "Leader",
                         "Value #C": "Term",
                         "Value #D": "Commit index",
@@ -258,6 +281,40 @@
                                 "text": "Candidate",
                                 "color": "yellow",
                                 "index": 3
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Role"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-text"
+                        }
+                      },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "type": "value",
+                            "options": {
+                              "0": {
+                                "text": "Voter",
+                                "color": "green",
+                                "index": 0
+                              },
+                              "1": {
+                                "text": "Learner",
+                                "color": "orange",
+                                "index": 1
                               }
                             }
                           }
