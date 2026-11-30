@@ -164,7 +164,9 @@ func NewRSAAuthorizer(ctx context.Context, configuration Configuration) (*Author
 		for {
 			select {
 			case <-ticker.C:
-				keys, err := configuration.KeyResolver.ResolveKeys(ctx)
+				refreshCtx, cancel := context.WithTimeout(ctx, configuration.KeyRefreshInterval)
+				keys, err := configuration.KeyResolver.ResolveKeys(refreshCtx)
+				cancel()
 				if err != nil {
 					if stacktrace.GetCode(err) != dsserr.Unavailable || time.Since(lastSuccess) >= configuration.KeyTTL {
 						logger.Panic("failed to refresh key", zap.Error(err))
