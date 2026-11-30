@@ -20,7 +20,7 @@ dss:
     enableDssMetrics: false
     locality: zone=interuss-example-google-ew1
     datastoreMaxOpenConns: 4
-    idleTimeout: ''
+    idleTimeout: 620s # Greater than the 600s backend keepalive timeout of the Google Cloud load balancer. On AWS, use 360s (greater than the 350s idle timeout of the Network Load Balancer TLS listener).
 
 cockroachdb:
   enabled: true

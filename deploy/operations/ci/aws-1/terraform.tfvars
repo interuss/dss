@@ -17,6 +17,7 @@ crdb_image_tag      = "v24.1.3"
 crdb_cluster_name   = "interuss-ci"
 locality            = "interuss_dss-ci-aws-ue1"
 crdb_external_nodes = []
+idle_timeout        = "360s"
 
 # The following variables are injected using the TF_VAR_name method.
 # Reference: https://developer.hashicorp.com/terraform/cli/config/environment-variables#tf_var_name

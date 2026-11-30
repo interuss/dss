@@ -24,6 +24,7 @@ image_pull_secret = ""
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
+idle_timeout = "620s" # Greater than the 600s backend keepalive timeout of the Google Cloud load balancer.
 
 # Datastore
 datastore_type = "cockroachdb"
