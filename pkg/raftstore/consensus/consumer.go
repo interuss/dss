@@ -26,7 +26,8 @@ var errSelfRemoved = stacktrace.NewError("this node was removed from the Raft gr
 type confChangeContext struct {
 	// ID is used to track the proposal until it is applied.
 	ID string
-	member
+	// URL is the URL of the node added by the config change.
+	URL string
 }
 
 // consumer drives the Raft Ready loop and applies committed entries and snapshots
@@ -335,11 +336,11 @@ func (c *consumer) applyConfigChange(data []byte) error {
 	c.confState = c.node.RaftNode().ApplyConfChange(cc)
 
 	if cc.GetType() == raftpb.ConfChangeAddNode {
-		var m proposalpb.Member
-		if err := proto.Unmarshal(cc.GetContext(), &m); err != nil {
+		var pbCtx proposalpb.ConfChangeContext
+		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal context of config change adding node %d", cc.GetNodeId())
 		}
-		c.membership.addNode(cc.GetNodeId(), member{URL: m.GetPeerUrl()})
+		c.membership.addNode(cc.GetNodeId(), member{URL: pbCtx.GetPeerUrl()})
 	}
 	return nil
 }
@@ -360,13 +361,13 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal config change context")
 		}
-		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetMember().GetPeerUrl()}
+		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl()}
 	}
 
 	if len(cc.GetChanges()) != 1 {
 		err = stacktrace.NewErrorWithCode(dsserr.BadRequest, "expected exactly one change, got %d", len(cc.GetChanges()))
 	} else {
-		err = c.membership.validateConfChange(cc.GetChanges()[0], cctx.member)
+		err = c.membership.validateConfChange(cc.GetChanges()[0], cctx.URL)
 	}
 	if err != nil {
 		c.logger.Warn("rejecting config change", zap.String("id", cctx.ID), zap.Error(err))
@@ -380,8 +381,13 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 
 	selfRemoved := false
 	switch change.GetType() {
-	case raftpb.ConfChangeAddNode:
-		c.membership.addNode(change.GetNodeId(), cctx.member)
+	case raftpb.ConfChangeAddNode, raftpb.ConfChangeAddLearnerNode:
+		learner := change.GetType() == raftpb.ConfChangeAddLearnerNode
+		if _, isMember := c.membership.member(change.GetNodeId()); isMember {
+			c.membership.setLearner(change.GetNodeId(), learner)
+		} else {
+			c.membership.addNode(change.GetNodeId(), member{URL: cctx.URL, Learner: learner})
+		}
 
 	case raftpb.ConfChangeRemoveNode:
 		c.membership.removeNode(change.GetNodeId())
