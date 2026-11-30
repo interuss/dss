@@ -6,12 +6,14 @@ option go_package = "github.com/interuss/dss/pkg/pb/raftpb";
 
 message Member {
     string peer_url = 1;
+    bool learner = 2;
 }
 
-// ConfChangeContext is used as the raftpb.ConfChangeV2.Context.
+// ConfChangeContext is used as the raftpb.ConfChange and raftpb.ConfChangeV2 Context.
 // It carries the information needed to apply the config change.
 message ConfChangeContext {
     // id is used to track the proposal until it is applied.
     string id = 1;
-    Member member = 2;
+    // peer_url is the URL of the node added by the config change.
+    string peer_url = 2;
 }

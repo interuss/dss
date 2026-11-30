@@ -24,6 +24,7 @@ const (
 type Member struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PeerUrl       string                 `protobuf:"bytes,1,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
+	Learner       bool                   `protobuf:"varint,2,opt,name=learner,proto3" json:"learner,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -65,13 +66,21 @@ func (x *Member) GetPeerUrl() string {
 	return ""
 }
 
-// ConfChangeContext is used as the raftpb.ConfChangeV2.Context.
+func (x *Member) GetLearner() bool {
+	if x != nil {
+		return x.Learner
+	}
+	return false
+}
+
+// ConfChangeContext is used as the raftpb.ConfChange and raftpb.ConfChangeV2 Context.
 // It carries the information needed to apply the config change.
 type ConfChangeContext struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id is used to track the proposal until it is applied.
-	Id            string  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Member        *Member `protobuf:"bytes,2,opt,name=member,proto3" json:"member,omitempty"`
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// peer_url is the URL of the node added by the config change.
+	PeerUrl       string `protobuf:"bytes,2,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -113,23 +122,24 @@ func (x *ConfChangeContext) GetId() string {
 	return ""
 }
 
-func (x *ConfChangeContext) GetMember() *Member {
+func (x *ConfChangeContext) GetPeerUrl() string {
 	if x != nil {
-		return x.Member
+		return x.PeerUrl
 	}
-	return nil
+	return ""
 }
 
 var File_group_proto protoreflect.FileDescriptor
 
 const file_group_proto_rawDesc = "" +
 	"\n" +
-	"\vgroup.proto\x12\x17dss.raftstore.consensus\"#\n" +
+	"\vgroup.proto\x12\x17dss.raftstore.consensus\"=\n" +
 	"\x06Member\x12\x19\n" +
-	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\"\\\n" +
+	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\x12\x18\n" +
+	"\alearner\x18\x02 \x01(\bR\alearner\">\n" +
 	"\x11ConfChangeContext\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
-	"\x06member\x18\x02 \x01(\v2\x1f.dss.raftstore.consensus.MemberR\x06memberB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bpeer_url\x18\x02 \x01(\tR\apeerUrlB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_group_proto_rawDescOnce sync.Once
@@ -149,12 +159,11 @@ var file_group_proto_goTypes = []any{
 	(*ConfChangeContext)(nil), // 1: dss.raftstore.consensus.ConfChangeContext
 }
 var file_group_proto_depIdxs = []int32{
-	0, // 0: dss.raftstore.consensus.ConfChangeContext.member:type_name -> dss.raftstore.consensus.Member
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0, // [0:0] is the sub-list for method output_type
+	0, // [0:0] is the sub-list for method input_type
+	0, // [0:0] is the sub-list for extension type_name
+	0, // [0:0] is the sub-list for extension extendee
+	0, // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_group_proto_init() }
