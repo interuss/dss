@@ -84,9 +84,6 @@ func Dial[R any](ctx context.Context, connParams params.ConnectParameters) (*Sto
 		return nil, stacktrace.Propagate(err, "Failed to parse connection config for pgx")
 	}
 
-	if connParams.SSL.Mode == "enable" {
-		config.ConnConfig.TLSConfig.ServerName = connParams.Host
-	}
 	config.MaxConns = int32(connParams.MaxOpenConns)
 	config.MaxConnIdleTime = (time.Duration(connParams.MaxConnIdleSeconds) * time.Second)
 	config.HealthCheckPeriod = (1 * time.Second)
