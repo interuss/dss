@@ -117,12 +117,12 @@ func serveMetrics(ctx context.Context, listeningAddress string) {
 	logger := logging.WithValuesFromContext(ctx, logging.Logger)
 
 	http.Handle("/metrics", promhttp.Handler())
+	logger.Info("Starting Prometheus endpoint", zap.String("listeningAddress", listeningAddress))
 	err := http.ListenAndServe(listeningAddress, nil)
 	if err != nil {
 		logger.Panic("error serving http", zap.Error(err))
 		return
 	}
-	logger.Info("Prometheus endpoint started", zap.String("listeningAddress", listeningAddress))
 }
 
 // Small helper to cache metrics
