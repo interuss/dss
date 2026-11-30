@@ -343,6 +343,9 @@ func (s *repo) GetDependentOperationalIntents(ctx context.Context, subscriptionI
 		}
 		dependentOps = append(dependentOps, opID)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, stacktrace.Propagate(err, "Error in rows query result")
+	}
 
 	return dependentOps, nil
 }
