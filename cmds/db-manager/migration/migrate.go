@@ -179,7 +179,7 @@ func migrate(cmd *cobra.Command, _ []string) error {
 		fullFilePath := filepath.Join(*path, sqlFile)
 		rawMigrationSQL, err := os.ReadFile(fullFilePath)
 		if err != nil {
-			return fmt.Errorf("failed to load SQL content from %s: %e", fullFilePath, err)
+			return fmt.Errorf("failed to load SQL content from %s: %w", fullFilePath, err)
 		}
 
 		migrationSQL := ""
