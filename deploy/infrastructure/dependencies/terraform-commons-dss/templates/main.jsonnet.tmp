@@ -94,6 +94,7 @@ local metadata = metadataBase {
     hostname: '${VAR_APP_HOSTNAME}',
     publicEndpoint: 'https://${VAR_APP_HOSTNAME}',
     dumpRequests: ${VAR_DUMP_REQUESTS},
+    idleTimeout: '${VAR_IDLE_TIMEOUT}',
     sslPolicy: '${VAR_SSL_POLICY}',
     cpuRequest: '${VAR_CORE_SERVICE_CPU_REQUEST}',
     memoryRequest: '${VAR_CORE_SERVICE_MEMORY_REQUEST}',

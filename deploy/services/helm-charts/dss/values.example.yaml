@@ -20,6 +20,7 @@ dss:
     enableDssMetrics: false
     locality: zone=interuss-example-google-ew1
     datastoreMaxOpenConns: 4
+    idleTimeout: ''
 
 cockroachdb:
   enabled: true

@@ -73,6 +73,7 @@ local metadata = metadataBase {
     hostname: 'VAR_APP_HOSTNAME',
     publicEndpoint: 'VAR_PUBLIC_ENDPOINT',
     dumpRequests: false,
+    idleTimeout: 'VAR_IDLE_TIMEOUT',
     sslPolicy: 'VAR_SSL_POLICY'
   },
   schema_manager+: {

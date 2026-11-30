@@ -90,6 +90,7 @@
     hostname: error 'must specify hostname',
     publicEndpoint: '',
     dumpRequests: false,
+    idleTimeout: '',
     certName: if $.cloud_provider == "aws" then error 'must specify certName for AWS cloud provider', # Only used by AWS
     sslPolicy: '', # SSL Policy Name. Only used by Google Cloud.
     preSharedCert: '', # Pre-shared certificate name. Only used by Google Cloud.

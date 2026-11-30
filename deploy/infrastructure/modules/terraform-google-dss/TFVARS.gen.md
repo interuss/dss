@@ -346,6 +346,15 @@ It dumps sensitive information to logs; intended only for debugging and/or devel
 <p>Example: <code>dss-core-service</code></p>
 </td>
                 </tr><tr>
+                    <td><a id="idle_timeout" href="#idle_timeout">idle_timeout</a></td>
+                    <td><code>string</code></td>
+                    <td><code>""</code></td>
+                    <td><p>Maximum amount of time the core-service waits for the next request on an idle keep-alive connection.
+Should be greater than the idle timeout of the load balancer in front of the core-service.
+The core-service default is used when empty.</p>
+<p>Example: <code>90s</code></p>
+</td>
+                </tr><tr>
                     <td><a id="image" href="#image">image</a></td>
                     <td><code>string</code></td>
                     <td><em>Required</em></td>

@@ -49,6 +49,7 @@ module "terraform-commons-dss" {
   datastore_type                       = var.datastore_type
   datastore_max_open_conns             = var.datastore_max_open_conns
   dump_requests                        = var.dump_requests
+  idle_timeout                         = var.idle_timeout
   should_init                          = var.should_init
   desired_rid_db_version               = var.desired_rid_db_version
   desired_scd_db_version               = var.desired_scd_db_version
