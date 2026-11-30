@@ -22,7 +22,8 @@ image_pull_secret = ""
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
-should_init = false
+should_init  = false
+idle_timeout = "620s"
 
 # CockroachDB
 crdb_image_tag      = "v24.1.3"

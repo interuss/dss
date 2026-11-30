@@ -51,6 +51,7 @@ Download & install the following tools to your workstation:
     4. Set the variables in `terraform.tfvars` according to your environment.
         1. See [TFVARS.gen.md](https://github.com/interuss/dss/blob/master/deploy/infrastructure/modules/terraform-aws-dss/TFVARS.gen.md) for variables descriptions.
         2. See [authentication documentation](../../background/authentication.md) for additional information.
+        3. Set `idle_timeout` to `360s`, greater than the 350 seconds idle timeout of the AWS Network Load Balancer TLS listener, to avoid sporadic connection errors.
     5. Initialize terraform: `terraform init`.
     6. Run `terraform plan` to check that the configuration is valid. It will display the resources which will be provisioned.
     7. Run `terraform apply` to deploy the cluster. (This operation may take up to 15 min.)

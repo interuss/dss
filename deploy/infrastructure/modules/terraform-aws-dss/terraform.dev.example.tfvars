@@ -23,6 +23,7 @@ image = "docker.io/interuss/dss:v0.25.0" # See https://hub.docker.com/r/interuss
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
+idle_timeout = "360s" # Greater than the 350s idle timeout of the AWS Network Load Balancer TLS listener.
 
 # Datastore
 datastore_type = "cockroachdb"

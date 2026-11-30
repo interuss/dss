@@ -47,7 +47,9 @@ The release notes should contain at least the following sections:
 
 ## Optional migration tasks
 
-* The idle timeout of the core-service HTTP server is now configurable and defaults to 90s (previously 30s).
+* The idle timeout of the core-service HTTP server is now configurable (`idle_timeout` in terraform, `dss.conf.idleTimeout` in helm, `backend.idleTimeout` in tanka) and defaults to 90s (previously 30s). It should be greater than the idle timeout of the load balancer in front of the core-service.
+  * On Google Cloud, set it to `620s` (backend keepalive timeout of the load balancer: 600s).
+  * On AWS, set it to `360s` (idle timeout of the Network Load Balancer TLS listener: 350s).
 
 ## Important information
 
