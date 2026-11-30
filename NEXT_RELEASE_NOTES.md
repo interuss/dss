@@ -47,6 +47,8 @@ The release notes should contain at least the following sections:
 
 ## Optional migration tasks
 
+* The idle timeout of the core-service HTTP server is now configurable and defaults to 90s (previously 30s).
+
 ## Important information
 
 * Volumes defined with circles now have the same area limits as volumes defined with polygons (2500 km²).

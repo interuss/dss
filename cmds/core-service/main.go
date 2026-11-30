@@ -56,6 +56,7 @@ var (
 	enableHTTP        = flag.Bool("enable_http", false, "DEPRECATED (replaced by allow_http_base_urls): Enables http scheme for Strategic Conflict Detection API")
 	legacyTimeout     = flag.Duration("server timeout", 10*time.Second, "DEPRECATED (replaced by server_timeout) Default timeout for server calls")
 	timeout           = flag.Duration("server_timeout", 10*time.Second, "Default timeout for server calls")
+	idleTimeout       = flag.Duration("idle_timeout", 90*time.Second, "Maximum amount of time to wait for the next request on an idle keep-alive connection. Should be greater than the idle timeout of the load balancer in front of the service")
 	locality          = flag.String("locality", "", "self-identification string of this DSS instance")
 	publicEndpoint    = flag.String("public_endpoint", "", "Public endpoint to access this DSS instance. Must be an absolute URI")
 
@@ -467,7 +468,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 		ReadHeaderTimeout: 15 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      *timeout + 5*time.Second,
-		IdleTimeout:       30 * time.Second,
+		IdleTimeout:       *idleTimeout,
 	}
 
 	signals := make(chan os.Signal, 1)
