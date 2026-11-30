@@ -504,7 +504,7 @@ Either a percentage of the memory available to the container or an absolute size
                 </tr><tr>
                     <td><a id="crdb_cluster_name" href="#crdb_cluster_name">crdb_cluster_name</a></td>
                     <td><code>string</code></td>
-                    <td><em>Required</em></td>
+                    <td><code>""</code></td>
                     <td><p>A string that specifies a CRDB cluster name. This is used together to ensure that all newly created
 nodes join the intended cluster when you are running multiple clusters.
 The CRDB cluster is automatically given a randomly-generated name if an empty string is provided.
@@ -557,7 +557,7 @@ Example: [&quot;0.db.dss.example.com&quot;, &quot;1.db.dss.example.com&quot;, &q
                 </tr><tr>
                     <td><a id="crdb_image_tag" href="#crdb_image_tag">crdb_image_tag</a></td>
                     <td><code>string</code></td>
-                    <td><em>Required</em></td>
+                    <td><code>"v24.1.3"</code></td>
                     <td><p>Version tag of the CockroachDB image.
 Until v.16, the recommended CockroachDB version is v21.2.7.
 From v.17, the recommended CockroachDB version is v24.1.3.</p>

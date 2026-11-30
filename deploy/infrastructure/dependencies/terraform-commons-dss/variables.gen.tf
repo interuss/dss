@@ -335,6 +335,8 @@ variable "crdb_image_tag" {
 
   Example: v24.1.3
   EOT
+
+  default = "v24.1.3"
 }
 
 
@@ -349,6 +351,8 @@ variable "crdb_cluster_name" {
 
   Example: interuss-us-production
   EOT
+
+  default = ""
 }
 
 
