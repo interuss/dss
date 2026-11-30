@@ -16,9 +16,9 @@ import (
 )
 
 // Member describes a member of the group.
-// It is passed as the context of the config changes adding a node.
 type Member struct {
-	URL string
+	URL     string
+	Learner bool
 }
 
 // Members maps the ID of members of the group to their membership properties.
@@ -27,7 +27,7 @@ type Members map[uint64]Member
 func (m Members) ToProto() map[uint64]*proposalpb.Member {
 	result := make(map[uint64]*proposalpb.Member, len(m))
 	for id, mem := range m {
-		result[id] = &proposalpb.Member{PeerUrl: mem.URL}
+		result[id] = &proposalpb.Member{PeerUrl: mem.URL, Learner: mem.Learner}
 	}
 	return result
 }
@@ -35,7 +35,7 @@ func (m Members) ToProto() map[uint64]*proposalpb.Member {
 func MembersFromProto(pb map[uint64]*proposalpb.Member) Members {
 	result := make(Members, len(pb))
 	for id, mem := range pb {
-		result[id] = Member{URL: mem.GetPeerUrl()}
+		result[id] = Member{URL: mem.GetPeerUrl(), Learner: mem.GetLearner()}
 	}
 	return result
 }
@@ -84,13 +84,20 @@ func (m *Membership) IsIDRemoved(id uint64) bool {
 	return ok
 }
 
+func (m *Membership) Member(id uint64) (Member, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	mem, ok := m.members[id]
+	return mem, ok
+}
+
 func (m *Membership) Nodes() map[uint64]node.Info {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	nodes := make(map[uint64]node.Info, len(m.members)+len(m.removed))
 	for id, mem := range m.members {
-		nodes[id] = node.Info{ID: id, URL: mem.URL, State: node.Member}
+		nodes[id] = node.Info{ID: id, URL: mem.URL, State: node.Member, Learner: mem.Learner}
 	}
 	for id, mem := range m.removed {
 		nodes[id] = node.Info{ID: id, URL: mem.URL, State: node.Removed}
@@ -113,6 +120,18 @@ func (m *Membership) AddNode(nodeID uint64, mem Member) {
 	if nodeID != m.nodeID {
 		m.transport.AddPeer(nodeID, mem.URL)
 	}
+}
+
+// SetLearner sets whether member nodeID is a learner or a voter. It does nothing if nodeID is not a member.
+func (m *Membership) SetLearner(nodeID uint64, learner bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	mem, ok := m.members[nodeID]
+	if !ok {
+		return
+	}
+	mem.Learner = learner
+	m.members[nodeID] = mem
 }
 
 // RemoveNode moves nodeID from the members to the removed nodes, which retires its ID, and removes it from the peers
@@ -162,13 +181,13 @@ func (m *Membership) Restore(members Members, removed Members) error {
 }
 
 // ValidateConfChange checks that applying change keeps the membership valid.
-// When adding a node, mem describes it.
+// nodeURL is the URL of the node added by change, and is empty for a change to an existing node (a promotion, a demotion or a removal).
 // NB: This method must remain deterministic as it is called by every node when the change is applied.
 // It uses members and not the ConfState, which can be more recent than the members after restoring
 // a snapshot received from the leader (see updateSnapshotConfState).
 // A rejected change is reported as a dsserr.BadRequest error, or a dsserr.AlreadyExists error if the URL of the node
 // is already used by a member.
-func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, mem Member) error {
+func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL string) error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -180,39 +199,64 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, mem Mem
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node ID %d was removed from the group and cannot be reused", change.GetNodeId())
 	}
 
+	voters := 0
+	for _, peer := range m.members {
+		if !peer.Learner {
+			voters++
+		}
+	}
+
 	existing, isMember := m.members[change.GetNodeId()]
 	switch change.GetType() {
-	case raftpb.ConfChangeAddNode:
-		if isMember && existing.URL != mem.URL {
-			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "the ID %d of the node at %q is already used by member %q: restart the node with an empty data directory to generate a new ID", change.GetNodeId(), mem.URL, existing.URL)
+	case raftpb.ConfChangeAddNode, raftpb.ConfChangeAddLearnerNode:
+		// A change without nodeURL promotes or demotes an existing member, and is a no-op if it already has the role.
+		isRoleChange := nodeURL == ""
+		if isRoleChange {
+			if !isMember {
+				return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is not a member of the group", change.GetNodeId())
+			}
+			learner := change.GetType() == raftpb.ConfChangeAddLearnerNode
+			if learner && !existing.Learner && voters-1 < minVoters {
+				return stacktrace.NewErrorWithCode(dsserr.BadRequest, "demoting node %d would leave %d voters, below the minimum of %d", change.GetNodeId(), voters-1, minVoters)
+			}
+			return nil
+		}
+		if isMember && nodeURL != existing.URL {
+			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "the ID %d of the node at %q is already used by member %q: restart the node with an empty data directory to generate a new ID", change.GetNodeId(), nodeURL, existing.URL)
 		}
 		if isMember {
 			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is already a member of the group", change.GetNodeId())
 		}
-		urls, err := types.NewURLs([]string{mem.URL})
-		if err != nil {
-			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "invalid URL %q for node %d: %v", mem.URL, change.GetNodeId(), err)
-		}
-		for id, other := range m.members {
-			if other.URL == mem.URL {
-				return stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the URL %q of node %d is already used by member %d", mem.URL, change.GetNodeId(), id)
-			}
-			if otherURL, err := url.Parse(other.URL); err != nil || otherURL.Scheme != urls[0].Scheme {
-				return stacktrace.NewErrorWithCode(dsserr.BadRequest, "the URL %q of node %d does not use the scheme of member %d at %q: nodes with and without --raft_insecure cannot be in the same group", mem.URL, change.GetNodeId(), id, other.URL)
-			}
-		}
+		return validateAddition(m.members, change.GetNodeId(), nodeURL)
 
 	case raftpb.ConfChangeRemoveNode:
 		if !isMember {
 			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is not a member of the group", change.GetNodeId())
 		}
-		if len(m.members)-1 < minVoters {
-			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "removing node %d would leave %d voters, below the minimum of %d", change.GetNodeId(), len(m.members)-1, minVoters)
+		if !existing.Learner && voters-1 < minVoters {
+			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "removing node %d would leave %d voters, below the minimum of %d", change.GetNodeId(), voters-1, minVoters)
 		}
 
 	default:
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "unsupported config change type %s", change.GetType())
 	}
 
+	return nil
+}
+
+// validateAddition checks a change adding the new node nodeID at nodeURL to members.
+func validateAddition(members Members, nodeID uint64, nodeURL string) error {
+	urls, err := types.NewURLs([]string{nodeURL})
+	if err != nil {
+		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "invalid URL %q for node %d: %v", nodeURL, nodeID, err)
+	}
+	for id, other := range members {
+		if other.URL == nodeURL {
+			return stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the URL %q of node %d is already used by member %d", nodeURL, nodeID, id)
+		}
+		if otherURL, err := url.Parse(other.URL); err != nil || otherURL.Scheme != urls[0].Scheme {
+			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "the URL %q of node %d does not use the scheme of member %d at %q: nodes with and without --raft_insecure cannot be in the same group", nodeURL, nodeID, id, other.URL)
+		}
+	}
 	return nil
 }

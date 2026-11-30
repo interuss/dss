@@ -20,9 +20,10 @@ const (
 
 // Info describes a DSS node in a Raft group.
 type Info struct {
-	ID    uint64
-	URL   string
-	State State
+	ID      uint64
+	URL     string
+	State   State
+	Learner bool
 }
 
 // NodeState holds the raft node along with the state of this node in the group. It is safe for concurrent use.
