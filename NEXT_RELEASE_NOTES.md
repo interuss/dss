@@ -45,6 +45,8 @@ The release notes should contain at least the following sections:
 
 ## Mandatory migration tasks
 
+* `--accepted_jwt_audiences` is now mandatory
+
 ## Optional migration tasks
 
 * The idle timeout of the core-service HTTP server is now configurable (`idle_timeout` in terraform, `dss.conf.idleTimeout` in helm, `backend.idleTimeout` in tanka) and defaults to 90s (previously 30s). It should be greater than the idle timeout of the load balancer in front of the core-service.
