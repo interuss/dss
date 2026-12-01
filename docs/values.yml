@@ -12,7 +12,7 @@ values:
 
   # Exchanged with the other USSs of the pool
   pool_nodes: Public addresses of the datastore nodes of the other instances, to set in the `*_external_nodes` variable of your datastore; empty if none.
-  existing_pool_cas: CA bundle of the existing pool, from any member; empty if none.
+  existing_pool_cas: CA bundle of the existing pool; empty if none.
   instance_ca: CA certificate of this instance
   instance_nodes: Public addresses of the datastore nodes of this instance, to give to the pool.
   pool_ca_bundle: CA bundle trusted by this instance, including its own CA.
