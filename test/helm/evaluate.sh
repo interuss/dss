@@ -4,8 +4,6 @@
 # so that a change to the chart, its schema or its example values that breaks a
 # documented configuration fails before release.
 #
-# Requires helm (see deploy/services/helm-charts/dss/README.md) and network
-# access to download the chart dependencies.
 
 set -eo pipefail
 
