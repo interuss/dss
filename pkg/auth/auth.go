@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
@@ -28,7 +30,7 @@ import (
 
 // KeyResolver abstracts resolving keys.
 type KeyResolver interface {
-	// ResolveKeys returns a public or private key, most commonly an rsa.PublicKey.
+	// ResolveKeys returns public keys (*rsa.PublicKey, *ecdsa.PublicKey or ed25519.PublicKey).
 	ResolveKeys(context.Context) ([]any, error)
 }
 
@@ -47,7 +49,7 @@ type FromFileKeyResolver struct {
 	keys     []any
 }
 
-// ResolveKeys resolves an RSA public key from file for verifying JWTs.
+// ResolveKeys resolves public keys from files for verifying JWTs.
 func (r *FromFileKeyResolver) ResolveKeys(context.Context) ([]any, error) {
 	if r.keys != nil {
 		return r.keys, nil
@@ -66,11 +68,12 @@ func (r *FromFileKeyResolver) ResolveKeys(context.Context) ([]any, error) {
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "Error parsing key as x509 public key")
 		}
-		key, ok := parsedKey.(*rsa.PublicKey)
-		if !ok {
-			return nil, stacktrace.NewError("Could not create RSA public key from %s", f)
+		switch parsedKey.(type) {
+		case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey:
+			r.keys = append(r.keys, parsedKey)
+		default:
+			return nil, stacktrace.NewError("Unsupported public key type %T in %s", parsedKey, f)
 		}
-		r.keys = append(r.keys, key)
 	}
 	return r.keys, nil
 }
@@ -83,7 +86,7 @@ type JWKSResolver struct {
 	KeyIDs []string
 }
 
-// ResolveKeys resolves an RSA public key from file for verifying JWTs.
+// ResolveKeys resolves public keys from a JWKS endpoint for verifying JWTs.
 func (r *JWKSResolver) ResolveKeys(ctx context.Context) ([]any, error) {
 	req := http.Request{
 		Method: http.MethodGet,
@@ -140,8 +143,8 @@ type Configuration struct {
 	AcceptedAudiences  []string      // AcceptedAudiences enforces the aud keyClaim on the jwt. An empty string allows no aud keyClaim.
 }
 
-// NewRSAAuthorizer returns an Authorizer instance using values from configuration.
-func NewRSAAuthorizer(ctx context.Context, configuration Configuration) (*Authorizer, error) {
+// NewAuthorizer returns an Authorizer instance using values from configuration.
+func NewAuthorizer(ctx context.Context, configuration Configuration) (*Authorizer, error) {
 	logger := logging.WithValuesFromContext(ctx, logging.Logger)
 
 	keys, err := configuration.KeyResolver.ResolveKeys(ctx)

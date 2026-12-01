@@ -2,12 +2,18 @@ package auth
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
@@ -108,7 +114,7 @@ func TestNewRSAAuthClient(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, tmpfile.Close())
 	// Test catches previous segfault.
-	_, err = NewRSAAuthorizer(ctx, Configuration{
+	_, err = NewAuthorizer(ctx, Configuration{
 		KeyResolver: &FromFileKeyResolver{
 			KeyFiles: []string{tmpfile.Name()},
 		},
@@ -154,7 +160,7 @@ func TestRSAAuthInterceptor(t *testing.T) {
 		{rsaTokenReq(key, 100, 50), dsserr.Unauthenticated},
 	}
 
-	a, err := NewRSAAuthorizer(t.Context(), Configuration{
+	a, err := NewAuthorizer(t.Context(), Configuration{
 		KeyResolver: &fromMemoryKeyResolver{
 			Keys: []any{&key.PublicKey},
 		},
@@ -179,6 +185,62 @@ func TestRSAAuthInterceptor(t *testing.T) {
 				t.Logf("%v", res.Error)
 				t.Errorf("expected: %v, got: %v, with message %s", test.code, stacktrace.GetCode(res.Error), res.Error.Error())
 			}
+		})
+	}
+}
+
+func TestFromFileKeyResolverKeyTypes(t *testing.T) {
+	jwt.TimeFunc = func() time.Time {
+		return time.Unix(42, 0)
+	}
+
+	defer func() {
+		jwt.TimeFunc = time.Now
+	}()
+
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	edPub, edKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	for _, c := range []struct {
+		name   string
+		method jwt.SigningMethod
+		priv   any
+		pub    any
+	}{
+		{"RS256", jwt.SigningMethodRS256, rsaKey, &rsaKey.PublicKey},
+		{"ES256", jwt.SigningMethodES256, ecKey, &ecKey.PublicKey},
+		{"EdDSA", jwt.SigningMethodEdDSA, edKey, edPub},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			der, err := x509.MarshalPKIXPublicKey(c.pub)
+			require.NoError(t, err)
+			keyFile := filepath.Join(t.TempDir(), "key.pem")
+			require.NoError(t, os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), 0o600))
+
+			a, err := NewAuthorizer(t.Context(), Configuration{
+				KeyResolver:        &FromFileKeyResolver{KeyFiles: []string{keyFile}},
+				KeyRefreshInterval: 1 * time.Hour,
+				AcceptedAudiences:  []string{"test-aud"},
+			})
+			require.NoError(t, err)
+
+			token, err := jwt.NewWithClaims(c.method, jwt.MapClaims{
+				"exp": 100,
+				"nbf": 20,
+				"sub": "real_owner",
+				"iss": "baz",
+				"aud": "test-aud",
+			}).SignedString(c.priv)
+			require.NoError(t, err)
+			req := &http.Request{Header: make(http.Header)}
+			req.Header.Set("Authorization", "Bearer "+token)
+
+			_, err = a.extractClaims(req)
+			require.NoError(t, err)
 		})
 	}
 }
@@ -348,7 +410,7 @@ func TestRSAAuthAudiences(t *testing.T) {
 	for i, test := range tests {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 
-			a, err := NewRSAAuthorizer(t.Context(), Configuration{
+			a, err := NewAuthorizer(t.Context(), Configuration{
 				KeyResolver: &fromMemoryKeyResolver{
 					Keys: []any{&key.PublicKey},
 				},
@@ -534,7 +596,7 @@ func TestKeyRefreshFailureKeepsCachedKeys(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	a, err := NewRSAAuthorizer(ctx, Configuration{
+	a, err := NewAuthorizer(ctx, Configuration{
 		KeyResolver:        resolver,
 		KeyRefreshInterval: 1 * time.Millisecond,
 		KeyTTL:             1 * time.Hour,
@@ -564,7 +626,7 @@ func TestKeyRefreshFailurePanicsAfterMaxCacheAge(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	_, err = NewRSAAuthorizer(ctx, Configuration{
+	_, err = NewAuthorizer(ctx, Configuration{
 		KeyResolver:        resolver,
 		KeyRefreshInterval: 1 * time.Millisecond,
 		KeyTTL:             200 * time.Millisecond,
@@ -593,7 +655,7 @@ func TestKeyRefreshFailurePanicsImmediatelyWithoutMaxCacheAge(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	_, err = NewRSAAuthorizer(ctx, Configuration{
+	_, err = NewAuthorizer(ctx, Configuration{
 		KeyResolver:        resolver,
 		KeyRefreshInterval: 1 * time.Millisecond,
 	})
@@ -618,7 +680,7 @@ func TestKeyRefreshFailurePanicsOnNonRetryableError(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	_, err = NewRSAAuthorizer(ctx, Configuration{
+	_, err = NewAuthorizer(ctx, Configuration{
 		KeyResolver:        resolver,
 		KeyRefreshInterval: 1 * time.Millisecond,
 		KeyTTL:             1 * time.Hour,
