@@ -607,9 +607,6 @@ func validateAndReturnOIRUpsertParams(
 		return nil, stacktrace.Propagate(err, "Invalid extents")
 	}
 
-	if ovn == "" && params.State != restapi.OperationalIntentState_Accepted {
-		return nil, stacktrace.NewError("Invalid state for initial version: `%s`", params.State)
-	}
 	valid.OVN = scdmodels.OVN(ovn)
 
 	if params.RequestedOvnSuffix != nil {
