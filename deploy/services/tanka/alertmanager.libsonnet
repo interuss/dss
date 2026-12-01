@@ -49,7 +49,7 @@ local alertmanagerConfig(metadata) = {
             containers: [
               {
                 name: 'alertmanager',
-                image: 'prom/alertmanager',
+                image: 'prom/alertmanager:v0.35.0@sha256:e638797febd034838eca8b98cdbd46f951e9bf7f178777aa8669167406a9946c',
                 args: [
                   '--config.file=/etc/alertmanager/alertmanager.yaml',
                 ],
