@@ -16,12 +16,12 @@ local metadata = metadataBase {
   datastoreMaxOpenConns: 4,
   locality: 'minikube',
   cockroach+: {
-    image: 'cockroachdb/cockroach:v24.1.3',
+    image: 'cockroachdb/cockroach:v24.1.3@sha256:1936a3bf5a7121bca0ae78094f87073b96a513369661279698f6ef3985d4eb63',
     nodeIPs: ['', '', ''],
     shouldInit: true,
   },
   yugabyte+: {
-    image: 'interuss/yugabyte:2025.1.2.1-interuss',
+    image: 'interuss/yugabyte:2025.1.2.1-interuss@sha256:be167ef273d53fc8d8772e81b773d43d5dcef042aa2054aa374f9dfe4210038a',
     masterNodeIPs: ['', '', ''],
     tserverNodeIPs: ['', '', ''],
     placement: {

@@ -111,7 +111,7 @@
     },
   },
   prometheus: {
-    image: 'prom/prometheus:v3.8.1',
+    image: 'prom/prometheus:v3.8.1@sha256:2b6f734e372c1b4717008f7d0a0152316aedd4d13ae17ef1e3268dbfaf68041b',
     expose_external: false,
     IP: '',  // This is the static external ip address for promethus ingress, leaving blank means your cloud provider will assign an ephemeral IP
     retention: '15d',

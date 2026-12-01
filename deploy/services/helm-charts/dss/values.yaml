@@ -63,7 +63,7 @@ yugabyte:
 
   Image: # Ensure you use an image with mtls working, see https://github.com/yugabyte/yugabyte-db/commit/89685fa888daca54eb3164a8c301e3bda8cf41b0
     repository: interuss/yugabyte
-    tag: 2025.1.2.1-interuss
+    tag: 2025.1.2.1-interuss@sha256:be167ef273d53fc8d8772e81b773d43d5dcef042aa2054aa374f9dfe4210038a
 
   nameOverride: dss-yugabyte
 
