@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # This startup script is meant to be invoked from within a Docker container
-# started by docker-compose_dss.yaml, not on a local system.
+# started by docker-compose-dss.yaml, not on a local system.
 
 DEBUG_ON=${1:-0}
 

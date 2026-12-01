@@ -51,6 +51,7 @@ updates:
 
   - package-ecosystem: "docker-compose"
     directories:
+      - "/build/dev/"
       - "/build/dev/ci_infra/"
       - "/release/compat/"
     cooldown:
