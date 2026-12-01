@@ -7,7 +7,7 @@ networks:
 services:
 
   crdb:
-    image: cockroachdb/cockroach:v24.1.3@sha256:1936a3bf5a7121bca0ae78094f87073b96a513369661279698f6ef3985d4eb63
+    image: cockroachdb/cockroach:v26.4.1@sha256:13331054ac7b815bcf7d4396e3416d3ef53522be308b5c4a8155079f35fe58a1
     command: start-single-node --insecure
     healthcheck:
       test: curl -f 'http://localhost:8080/health?ready=1' || exit 1
