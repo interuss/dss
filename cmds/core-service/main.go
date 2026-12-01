@@ -373,10 +373,10 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 	// Initialize access token validation
 	keyResolver, err := createKeyResolver()
 	if err != nil {
-		return stacktrace.Propagate(err, "Error creating RSA authorizer")
+		return stacktrace.Propagate(err, "Error creating authorizer")
 	}
 
-	authorizer, err := auth.NewRSAAuthorizer(
+	authorizer, err := auth.NewAuthorizer(
 		ctx, auth.Configuration{
 			KeyResolver:        keyResolver,
 			KeyRefreshInterval: *jwksRefreshInterval,
@@ -385,7 +385,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 		},
 	)
 	if err != nil {
-		return stacktrace.Propagate(err, "Error creating RSA authorizer")
+		return stacktrace.Propagate(err, "Error creating authorizer")
 	}
 
 	multiRouter := api.MultiRouter{}
