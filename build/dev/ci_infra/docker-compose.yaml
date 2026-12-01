@@ -55,7 +55,7 @@ services:
       start_interval: 5s
 
   dss_loadbalancer:
-    image: haproxy:2.9.15-alpine@sha256:3e29449a6beed63262e36104adf531b4e41b359f61937303f5ea8607987b3748
+    image: haproxy:3.4.0-alpine@sha256:f5437564f819793be4614085ee0bafae45d0579fa2b97f9c76449e60436476e0
     profiles: [lb]
     entrypoint: /startup/lb-entrypoint.sh
     hostname: dss.lb.localutm
