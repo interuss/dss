@@ -264,7 +264,7 @@ down-locally:
 .PHONY: dss-tests
 dss-tests: test-go-units test-go-units-crdb build-dss down-locally start-locally probe-locally collect-local-logs down-locally
 
-# Lint the Helm chart and render it for every datastore and cloud provider (requires helm)
+# Lint the Helm chart and render it for every datastore and cloud provider
 .PHONY: evaluate-helm
 evaluate-helm:
 	test/helm/evaluate.sh
