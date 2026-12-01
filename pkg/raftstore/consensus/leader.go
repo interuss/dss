@@ -3,6 +3,11 @@ package consensus
 import (
 	"context"
 	"sync"
+	"time"
+
+	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"go.etcd.io/raft/v3"
+	"go.uber.org/zap"
 )
 
 // leaderRoutines runs routines while this node is the leader of the group.
@@ -51,4 +56,43 @@ func (l *leaderRoutines) start(r leaderRoutine) {
 	cancelOthers := l.cancel
 	l.cancel = func() { cancelOthers(); cancel() }
 	go r.fn(ctx)
+}
+
+// transferLeadership hands the leadership over to the most up-to-date active voter if this node is the leader.
+func (c *Consensus) transferLeadership(ctx context.Context) {
+	raftNode, state := c.node.Get()
+	if state != node.Member {
+		return
+	}
+	status := raftNode.Status()
+	if status.RaftState != raft.StateLeader {
+		return
+	}
+	var transferee, match uint64
+	for id, pr := range status.Progress {
+		if id != c.nodeID && !pr.IsLearner && pr.RecentActive && pr.Match >= match {
+			transferee, match = id, pr.Match
+		}
+	}
+	if transferee == raft.None {
+		c.logger.Warn("no active voter to transfer the leadership to before stopping")
+		return
+	}
+	c.logger.Info("transferring leadership before stopping", zap.Uint64("transferee", transferee))
+	transferCtx, cancel := context.WithTimeout(ctx, 2*time.Duration(c.config.ElectionTick)*c.tickInterval)
+	defer cancel()
+	raftNode.TransferLeadership(transferCtx, c.nodeID, transferee)
+	for transferCtx.Err() == nil {
+		st := raftNode.Status()
+		// no transfer pending and a leader is known
+		if (st.RaftState != raft.StateLeader || st.LeadTransferee == raft.None) && st.Lead != raft.None {
+			break
+		}
+		time.Sleep(c.tickInterval)
+	}
+	if lead := raftNode.Status().Lead; lead == transferee {
+		c.logger.Info("leadership transferred", zap.Uint64("leader", lead))
+	} else {
+		c.logger.Warn("leadership transfer failed", zap.Uint64("transferee", transferee), zap.Uint64("leader", lead))
+	}
 }
