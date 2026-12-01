@@ -1,9 +1,15 @@
 # Deploy support services
 
-In addition to the main services constituting a DSS instance, this page describes how to set up any permanent or recurring operations necessary to achieve requirements.
+In addition to the main services constituting a DSS instance, this page describes the permanent or recurring operations necessary to achieve requirements.
 
-* If needed, [monitor metrics](../../operations/monitoring.md) of your DSS instance.
-* If needed, track the availability of your DSS instance using [health checks](../../operations/healthchecks.md).
+## Required: database cleanup
+
+Without cleanup, expired entities accumulate and degrade performance over time, so a DSS instance is not fully deployed until its cleanup runs. See [Database cleanup](../../operations/cleanup.md).
+
+## Recommended
+
+* [Monitor metrics](../../operations/monitoring.md) of your DSS instance.
+* Track the availability of your DSS instance using [health checks](../../operations/healthchecks.md).
 
 ## Next steps
 

@@ -1,55 +1,39 @@
 // https://github.com/squidfunk/mkdocs-material/discussions/5235
+// Remembers ticked checkboxes per page. With navigation.instant, pages are
+// swapped without a reload, so ticks are restored on Material's document$
+// (emitted on every page view) instead of window "load".
 
-const allLists = Array.from(document.querySelectorAll(".task-list"))
 const LOCALSTORAGE_KEY = "checkedItems"
 
-window.addEventListener('load', () => {
-    const path = window.location.pathname
-    let checkedItems = localStorage.getItem(LOCALSTORAGE_KEY)
+function readCheckedItems() {
+    try {
+        return JSON.parse(localStorage.getItem(LOCALSTORAGE_KEY)) || []
+    } catch (e) {
+        return []
+    }
+}
 
-    if (!checkedItems)
-        checkedItems = []
-    else
-        checkedItems = JSON.parse(checkedItems)
+function itemKey(item) {
+    const lists = Array.from(document.querySelectorAll(".task-list"))
+    const listIndex = lists.indexOf(item.parentElement)
+    return `${window.location.pathname}:${listIndex}:${item.textContent}`
+}
 
-    allLists.forEach((list, listIndex) => {
-        const items = Array.from(list.querySelectorAll(".task-list-item"))
-        items.forEach((item) => {
-            const text = item.textContent
-            const itemKey = `${path}:${listIndex}:${text}`
-
-            if (checkedItems.includes(itemKey)) {
-                const checkbox = item.querySelector('input[type="checkbox"]')
-                checkbox.checked = true
-            }
-        })
+document$.subscribe(() => {
+    const checkedItems = readCheckedItems()
+    document.querySelectorAll(".task-list-item").forEach((item) => {
+        const checkbox = item.querySelector('input[type="checkbox"]')
+        if (checkbox && checkedItems.includes(itemKey(item)))
+            checkbox.checked = true
     })
 })
 
-document.body.addEventListener('click', (e) => {
-    if (!e.target.matches('.task-list-item label input'))
+document.addEventListener("click", (e) => {
+    if (!e.target.matches(".task-list-item label input"))
         return
-
-    const checkbox = e.target
-    const checked = checkbox.checked
-    const li = checkbox.parentElement.parentElement
-    const text = li.textContent
-    const list = li.parentElement
-    const listIndex = allLists.indexOf(list)
-    const path = window.location.pathname
-
-    const itemKey = `${path}:${listIndex}:${text}`
-
-    let checkedItems = JSON.parse(localStorage.getItem(LOCALSTORAGE_KEY))
-
-    if (!checkedItems)
-        checkedItems = []
-
-    // Ensure we don't have duplicates by always removing the item first
-    checkedItems = checkedItems.filter(i => i !== itemKey)
-
-    if (checked)
-        checkedItems.push(itemKey)
-
+    const key = itemKey(e.target.closest(".task-list-item"))
+    const checkedItems = readCheckedItems().filter(i => i !== key)
+    if (e.target.checked)
+        checkedItems.push(key)
     localStorage.setItem(LOCALSTORAGE_KEY, JSON.stringify(checkedItems))
 })
