@@ -95,7 +95,7 @@ terraform-lint:
 .PHONY: hygiene-tests
 hygiene-tests: check-hygiene
 
-# This mirrors the hygiene-infrastructure-tests continuous integration workflow job (.github/workflows/ci.yml)
+# This mirrors the infra-hygiene-tests continuous integration workflow job (.github/workflows/ci.yml)
 .PHONY: hygiene-infrastructure-tests
 hygiene-infrastructure-tests: terraform-lint evaluate-helm evaluate-tanka
 
