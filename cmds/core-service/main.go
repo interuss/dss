@@ -275,9 +275,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 	}
 
 	if len(*jwtAudiences) == 0 {
-		// TODO: Make this flag required once all parties can set audiences
-		// correctly.
-		logger.Warn("missing required --accepted_jwt_audiences")
+		return stacktrace.NewError("missing required --accepted_jwt_audiences")
 	}
 
 	var (
