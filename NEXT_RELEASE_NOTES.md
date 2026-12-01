@@ -54,6 +54,7 @@ The release notes should contain at least the following sections:
 ## Important information
 
 * Volumes defined with circles now have the same area limits as volumes defined with polygons (2500 km²).
+* Grafana version deployed by Tanka and Helm has been upgraded to version 13.3. Please ensure your custom configuration is compatible.
 
 ## Minimal database schema version
 
