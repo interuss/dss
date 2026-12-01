@@ -47,6 +47,16 @@ cockroachdb:
   ingress:
     enabled: false
 
+waitForHttp:
+  image:
+    repository: alpine
+    tag: 3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+
+yugabyteProxy:
+  image:
+    repository: haproxy
+    tag: 3.3.19@sha256:b9d0f5dda14e99796add7b0b0a25eefc0ae1e85e96fa98e8bc30eed33395fa19
+
 yugabyte:
   enabled: false
   # See https://github.com/yugabyte/charts/blob/master/stable/yugabyte/values.yaml
@@ -401,7 +411,8 @@ prometheus:
 grafana:
 
   image:
-    tag: "13.0-ubuntu-slim"
+    repository: grafana/grafana
+    tag: 13.0.14-ubuntu-slim@sha256:710b982dbe83372a5720007419e8453504aeaf6cc5079bd25e5be8e1c091907f
 
   datasources:
     datasources.yaml:

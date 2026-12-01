@@ -1,7 +1,7 @@
 # See values.schema.json for schema description
 
 dss:
-  image: docker.io/interuss/dss:v0.24.0 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
+  image: docker.io/interuss/dss:v0.24.0@sha256:bd0e3ad78c388e1a8a9b69ce05c5d72bcedbf953fe46eb129f07c2c85b61eb73 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
   # When running local images in minikube, uncomment the following line
   # imagePullPolicy: Never
   conf:
@@ -26,7 +26,8 @@ cockroachdb:
   enabled: true
   # See https://github.com/cockroachdb/helm-charts/blob/master/cockroachdb-legacy/values.yaml
   image:
-    tag: v24.1.3
+    repository: cockroachdb/cockroach
+    tag: v24.1.3@sha256:1936a3bf5a7121bca0ae78094f87073b96a513369661279698f6ef3985d4eb63
   fullnameOverride: dss-cockroachdb
   conf:
     join: []

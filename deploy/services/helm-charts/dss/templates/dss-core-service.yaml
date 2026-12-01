@@ -6,9 +6,9 @@
 {{- $datastorePort :=  (include "datastorePort" .) -}}
 {{- $datastoreUser :=  (include "datastoreUser" .) -}}
 
-{{- $waitForDatastore := include "init-container-wait-for-http" (dict "serviceName" "cockroachdb" "url" (printf "http://%s:8080/health" $datastoreHost)) -}}
+{{- $waitForDatastore := include "init-container-wait-for-http" (dict "serviceName" "cockroachdb" "url" (printf "http://%s:8080/health" $datastoreHost) "image" (printf "%s:%s" $.Values.waitForHttp.image.repository $.Values.waitForHttp.image.tag)) -}}
 {{- if .Values.yugabyte.enabled }}
-{{- $waitForDatastore = include "init-container-wait-for-http" (dict "serviceName" "yb-tserver" "url" (printf "http://%s:9000/status" $datastoreHost)) -}}
+{{- $waitForDatastore = include "init-container-wait-for-http" (dict "serviceName" "yb-tserver" "url" (printf "http://%s:9000/status" $datastoreHost) "image" (printf "%s:%s" $.Values.waitForHttp.image.repository $.Values.waitForHttp.image.tag)) -}}
 {{- end -}}
 
 {{- $waitForRIDSchema := include "init-container-wait-for-schema" (dict "schemaName" "rid" "datastoreImage" $datastoreImage "datastorePort" $datastorePort "datastoreHost" $datastoreHost "cockroachdbEnabled" .Values.cockroachdb.enabled ) -}}
