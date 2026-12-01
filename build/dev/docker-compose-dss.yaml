@@ -6,7 +6,7 @@
 services:
 
   local-dss-crdb:
-    image: cockroachdb/cockroach:v24.1.3
+    image: cockroachdb/cockroach:v24.1.3@sha256:1936a3bf5a7121bca0ae78094f87073b96a513369661279698f6ef3985d4eb63
     command: start-single-node --insecure
     ports:
       - "26257:26257"
@@ -22,7 +22,7 @@ services:
       start_interval: 5s
 
   local-dss-ybdb:
-    image: yugabytedb/yugabyte:2.25.2.0-b359
+    image: yugabytedb/yugabyte:2.25.2.0-b359@sha256:f1b868431c9f71013f451df8cc63c59886568bb1254e4cb6f98de14d0232a3ad
     # ysql_output_buffer_size needs to be increased to allow ysql to retry read restart errors. https://docs.yugabyte.com/preview/reference/configuration/yb-tserver/#ysql-output-buffer-size
     command: bin/yugabyted start --background=false --tserver_flags="ysql_output_buffer_size=1048576"
     ports:
@@ -251,7 +251,7 @@ services:
       start_interval: 5s
 
   local-dss-jaeger:
-    image: jaegertracing/jaeger:2.20.0
+    image: jaegertracing/jaeger:2.20.0@sha256:46a886260e04002d8f45e213fc39063fa11a50446048fdaa64786fc0840cb9f8
     ports:
       - "16686:16686"
       - "4317:4317"
@@ -261,7 +261,7 @@ services:
     profiles: ["with-monitoring"]
 
   local-dss-prometheus:
-    image: prom/prometheus:v3.13.1
+    image: prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
     ports:
@@ -276,7 +276,7 @@ services:
     profiles: ["with-monitoring"]
 
   local-dss-grafana:
-    image: grafana/grafana:13.0-ubuntu-slim
+    image: grafana/grafana:13.0.14-ubuntu-slim@sha256:710b982dbe83372a5720007419e8453504aeaf6cc5079bd25e5be8e1c091907f
     ports:
       - "3000:3000"
     volumes:
