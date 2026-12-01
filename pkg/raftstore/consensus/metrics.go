@@ -16,6 +16,28 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
+const (
+	metricProposalDurationSeconds   = "raft_proposal_duration_seconds"
+	metricSnapshotDurationSeconds   = "raft_snapshot_duration_seconds"
+	metricTerm                      = "raft_term"
+	metricCommitIndex               = "raft_commit_index"
+	metricAppliedIndex              = "raft_applied_index"
+	metricLeaderID                  = "raft_leader_id"
+	metricIsLeader                  = "raft_is_leader"
+	metricState                     = "raft_state"
+	metricSnapshotIndex             = "raft_snapshot_index"
+	metricLogEntries                = "raft_log_entries"
+	metricProposalsPending          = "raft_proposals_pending"
+	metricFollowerLagEntries        = "raft_follower_lag_entries"
+	metricPeerLatencySeconds        = "raft_peer_latency_seconds"
+	metricPeerLatencyAverageSeconds = "raft_peer_latency_average_seconds"
+	metricPeerLatencyStddevSeconds  = "raft_peer_latency_stddev_seconds"
+	metricPeerLatencyMinSeconds     = "raft_peer_latency_min_seconds"
+	metricPeerLatencyMaxSeconds     = "raft_peer_latency_max_seconds"
+	metricPeerSendSuccessTotal      = "raft_peer_send_success_total"
+	metricPeerSendFailTotal         = "raft_peer_send_fail_total"
+)
+
 var durationBuckets = []float64{0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
 
 // metrics manages OpenTelemetry instruments and status observations for a Raft group node.
@@ -40,19 +62,19 @@ func newMetrics(
 ) (*metrics, error) {
 	meter := otel.Meter("raftstore")
 
-	proposalDuration, err := meter.Float64Histogram("raft_proposal_duration_seconds", metric.WithExplicitBucketBoundaries(durationBuckets...))
+	proposalDuration, err := meter.Float64Histogram(metricProposalDurationSeconds, metric.WithExplicitBucketBoundaries(durationBuckets...))
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to create histogram")
 	}
-	snapshotDuration, err := meter.Float64Histogram("raft_snapshot_duration_seconds", metric.WithExplicitBucketBoundaries(durationBuckets...))
+	snapshotDuration, err := meter.Float64Histogram(metricSnapshotDurationSeconds, metric.WithExplicitBucketBoundaries(durationBuckets...))
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to create histogram")
 	}
 
 	gauges := map[string]metric.Int64ObservableGauge{}
 	for _, name := range []string{
-		"raft_term", "raft_commit_index", "raft_applied_index", "raft_leader_id", "raft_is_leader", "raft_state",
-		"raft_snapshot_index", "raft_log_entries", "raft_proposals_pending", "raft_follower_lag_entries",
+		metricTerm, metricCommitIndex, metricAppliedIndex, metricLeaderID, metricIsLeader, metricState,
+		metricSnapshotIndex, metricLogEntries, metricProposalsPending, metricFollowerLagEntries,
 	} {
 		gauges[name], err = meter.Int64ObservableGauge(name)
 		if err != nil {
@@ -61,19 +83,19 @@ func newMetrics(
 	}
 	latencies := map[string]metric.Float64ObservableGauge{}
 	for _, name := range []string{
-		"raft_peer_latency_seconds", "raft_peer_latency_average_seconds", "raft_peer_latency_stddev_seconds",
-		"raft_peer_latency_min_seconds", "raft_peer_latency_max_seconds",
+		metricPeerLatencySeconds, metricPeerLatencyAverageSeconds, metricPeerLatencyStddevSeconds,
+		metricPeerLatencyMinSeconds, metricPeerLatencyMaxSeconds,
 	} {
 		latencies[name], err = meter.Float64ObservableGauge(name)
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "failed to create gauge %s", name)
 		}
 	}
-	sendSuccess, err := meter.Int64ObservableCounter("raft_peer_send_success_total")
+	sendSuccess, err := meter.Int64ObservableCounter(metricPeerSendSuccessTotal)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to create counter")
 	}
-	sendFail, err := meter.Int64ObservableCounter("raft_peer_send_fail_total")
+	sendFail, err := meter.Int64ObservableCounter(metricPeerSendFailTotal)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to create counter")
 	}
@@ -98,7 +120,7 @@ func newMetrics(
 	m.registration, err = meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
 		attrs := metric.WithAttributes(m.baseAttrs...)
 
-		o.ObserveInt64(gauges["raft_snapshot_index"], int64(snapshotIndex.Load()), attrs)
+		o.ObserveInt64(gauges[metricSnapshotIndex], int64(snapshotIndex.Load()), attrs)
 
 		firstIndex, err := storage.FirstIndex()
 		if err != nil {
@@ -108,10 +130,10 @@ func newMetrics(
 		if err != nil {
 			return stacktrace.Propagate(err, "failed to get last index")
 		}
-		o.ObserveInt64(gauges["raft_log_entries"], int64(lastIndex+1-firstIndex), attrs)
+		o.ObserveInt64(gauges[metricLogEntries], int64(lastIndex+1-firstIndex), attrs)
 
-		o.ObserveInt64(gauges["raft_proposals_pending"], int64(tracker.pendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "write"))...))
-		o.ObserveInt64(gauges["raft_proposals_pending"], int64(readTracker.pendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "read"))...))
+		o.ObserveInt64(gauges[metricProposalsPending], int64(tracker.pendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "write"))...))
+		o.ObserveInt64(gauges[metricProposalsPending], int64(readTracker.pendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "read"))...))
 
 		raftNode := nodeState.RaftNode()
 		if raftNode == nil {
@@ -120,17 +142,17 @@ func newMetrics(
 		}
 		status := raftNode.Status()
 
-		o.ObserveInt64(gauges["raft_term"], int64(status.GetTerm()), attrs)
-		o.ObserveInt64(gauges["raft_commit_index"], int64(status.GetCommit()), attrs)
-		o.ObserveInt64(gauges["raft_applied_index"], int64(status.Applied), attrs)
-		o.ObserveInt64(gauges["raft_leader_id"], 1, metric.WithAttributes(m.attributes(attribute.String("leader_id", types.ID(status.Lead).String()))...))
+		o.ObserveInt64(gauges[metricTerm], int64(status.GetTerm()), attrs)
+		o.ObserveInt64(gauges[metricCommitIndex], int64(status.GetCommit()), attrs)
+		o.ObserveInt64(gauges[metricAppliedIndex], int64(status.Applied), attrs)
+		o.ObserveInt64(gauges[metricLeaderID], 1, metric.WithAttributes(m.attributes(attribute.String("leader_id", types.ID(status.Lead).String()))...))
 
 		isLeader := int64(0)
 		if status.RaftState == raft.StateLeader {
 			isLeader = 1
 		}
-		o.ObserveInt64(gauges["raft_is_leader"], isLeader, attrs)
-		o.ObserveInt64(gauges["raft_state"], 1, metric.WithAttributes(m.attributes(attribute.String("state", status.RaftState.String()))...))
+		o.ObserveInt64(gauges[metricIsLeader], isLeader, attrs)
+		o.ObserveInt64(gauges[metricState], 1, metric.WithAttributes(m.attributes(attribute.String("state", status.RaftState.String()))...))
 
 		if status.RaftState != raft.StateLeader {
 			return nil
@@ -144,7 +166,7 @@ func newMetrics(
 			if status.GetCommit() > pr.Match {
 				lag = status.GetCommit() - pr.Match
 			}
-			o.ObserveInt64(gauges["raft_follower_lag_entries"], int64(lag), metric.WithAttributes(m.attributes(attribute.String("peer_id", types.ID(id).String()))...))
+			o.ObserveInt64(gauges[metricFollowerLagEntries], int64(lag), metric.WithAttributes(m.attributes(attribute.String("peer_id", types.ID(id).String()))...))
 		}
 
 		type peerStats struct {
@@ -163,11 +185,11 @@ func newMetrics(
 		const msToSeconds = 1.0 / 1000.0
 		for peerID, fs := range followers {
 			peerAttrs := metric.WithAttributes(m.attributes(attribute.String("peer_id", peerID))...)
-			o.ObserveFloat64(latencies["raft_peer_latency_seconds"], fs.latency.Current*msToSeconds, peerAttrs)
-			o.ObserveFloat64(latencies["raft_peer_latency_average_seconds"], fs.latency.Average*msToSeconds, peerAttrs)
-			o.ObserveFloat64(latencies["raft_peer_latency_stddev_seconds"], fs.latency.StandardDeviation*msToSeconds, peerAttrs)
-			o.ObserveFloat64(latencies["raft_peer_latency_min_seconds"], fs.latency.Minimum*msToSeconds, peerAttrs)
-			o.ObserveFloat64(latencies["raft_peer_latency_max_seconds"], fs.latency.Maximum*msToSeconds, peerAttrs)
+			o.ObserveFloat64(latencies[metricPeerLatencySeconds], fs.latency.Current*msToSeconds, peerAttrs)
+			o.ObserveFloat64(latencies[metricPeerLatencyAverageSeconds], fs.latency.Average*msToSeconds, peerAttrs)
+			o.ObserveFloat64(latencies[metricPeerLatencyStddevSeconds], fs.latency.StandardDeviation*msToSeconds, peerAttrs)
+			o.ObserveFloat64(latencies[metricPeerLatencyMinSeconds], fs.latency.Minimum*msToSeconds, peerAttrs)
+			o.ObserveFloat64(latencies[metricPeerLatencyMaxSeconds], fs.latency.Maximum*msToSeconds, peerAttrs)
 			o.ObserveInt64(sendSuccess, int64(fs.counts.Success), peerAttrs)
 			o.ObserveInt64(sendFail, int64(fs.counts.Fail), peerAttrs)
 		}

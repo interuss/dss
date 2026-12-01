@@ -21,6 +21,11 @@ import (
 	"go.uber.org/zap"
 )
 
+const (
+	metricPeerTLSHandshakeFailures = "raft_peer_tls_handshake_failures"
+	metricTrustedCANotAfterSeconds = "raft_trusted_ca_not_after_seconds"
+)
+
 // NewTLSInfo returns the mutual TLS settings between Raft nodes, empty when mutual TLS is disabled.
 // A peer must present a certificate signed by a CA of the CA file. The certificate is not matched against the
 // peer's source IP, which differs from the addresses in the certificate behind NAT or a load balancer.
@@ -48,9 +53,9 @@ func newListener(ctx context.Context, addr string, tlsInfo etcdtransport.TLSInfo
 		return nil, err
 	}
 
-	failures, err := otel.Meter("raftstore").Int64Counter("raft_peer_tls_handshake_failures", metric.WithDescription("Connections from Raft peers rejected during the TLS handshake, by reason"))
+	failures, err := otel.Meter("raftstore").Int64Counter(metricPeerTLSHandshakeFailures, metric.WithDescription("Connections from Raft peers rejected during the TLS handshake, by reason"))
 	if err != nil {
-		return nil, stacktrace.Propagate(err, "failed to create the raft_peer_tls_handshake_failures metric")
+		return nil, stacktrace.Propagate(err, "failed to create the %s metric", metricPeerTLSHandshakeFailures)
 	}
 	// A peer retries many times per second, so each reason is logged at most once every 5 seconds, with the number of
 	// failures removed since. The metric counts all.
@@ -118,9 +123,9 @@ func checkCertificates(ctx context.Context, tlsInfo etcdtransport.TLSInfo, logge
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to load the CAs from %s", tlsInfo.TrustedCAFile)
 	}
-	notAfter, err := otel.Meter("raftstore").Int64Gauge("raft_trusted_ca_not_after_seconds", metric.WithDescription("Expiry of CAs in seconds since the Unix epoch by subject and serial"))
+	notAfter, err := otel.Meter("raftstore").Int64Gauge(metricTrustedCANotAfterSeconds, metric.WithDescription("Expiry of CAs in seconds since the Unix epoch by subject and serial"))
 	if err != nil {
-		return stacktrace.Propagate(err, "failed to create the raft_trusted_ca_not_after_seconds metric")
+		return stacktrace.Propagate(err, "failed to create the %s metric", metricTrustedCANotAfterSeconds)
 	}
 	unexpired := 0
 	for _, ca := range cas {
