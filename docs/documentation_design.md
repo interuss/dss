@@ -67,3 +67,30 @@ The deployment journey is split into four modules which are intended to be mostl
 * Services is all the necessary executables, including support services like database eviction and monitoring.
 * Verification is the check that the final product produced from all the previous modules was successfully deployed and is suitable for purpose.
     * The configuration or other characteristics of the DSS deployment should not change after verification starts since doing so would mean the verification did not verify the final form of the deployment.
+
+## How to edit procedural pages
+
+A procedural page has a short front matter and states what it needs and gives with two boxes. These boxes are what readers see; a check reads the same boxes, there is no other place to keep in sync.
+
+```markdown
+---
+kind: procedure            # procedure, background or reference
+applies_to: [joining-instance, yugabytedb]
+---
+
+!!! inputs "Before you start"
+    - `existing_pool_cas`: from any member of the pool.
+    - `cluster_context`
+
+(steps)
+
+!!! outputs "You now have"
+    - `instance_ca`
+```
+
+* A value is named after its Terraform variable or output when it has one (e.g. `app_hostname`, `cluster_context`), described in [TFVARS.gen.md](https://github.com/interuss/dss/blob/master/deploy/infrastructure/modules/terraform-google-dss/TFVARS.gen.md). Other values are declared once in [`values.yml`](https://github.com/interuss/dss/blob/master/docs/values.yml); add a line there when you introduce one.
+* A page not written yet stays commented out in `journeys.yml`; uncomment its line in the PR that writes it.
+* The order of pages of each role is in [`journeys.yml`](https://github.com/interuss/dss/blob/master/docs/journeys.yml); adding a step to a journey is adding one line.
+* Use `!!! wait` before a step that needs another USS to act first, and `!!! check` for a verification with its expected result.
+* Tabs for a choice use exactly these labels, all of them, in this order: `CockroachDB`, `YugabyteDB`, `Raftstore`; `Helm`, `Tanka`; `AWS`, `Google Cloud`, `Existing cluster`, `Minikube`.
+* `make check-docs` reports any page that needs a value no earlier page of its journey provides, and any unknown value name.
