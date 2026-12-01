@@ -108,7 +108,7 @@ local alertingConfig(metadata) = {
             containers: [
               {
                 name: 'grafana',
-                image: 'grafana/grafana:13.0.14-ubuntu-slim@sha256:710b982dbe83372a5720007419e8453504aeaf6cc5079bd25e5be8e1c091907f',
+                image: 'grafana/grafana:13.3.1-ubuntu-slim@sha256:13da06654d5b214afb9f961ea8c3cc041d0d2dc15e14901a818c05e07d5b65c9',
                 ports: [
                   {
                     name: 'grafana',

@@ -359,7 +359,7 @@ local yugabyteLB(metadata, name, ip) =
                   }
                 ],
                 soloContainer:: base.Container('yugabyte-proxy') {
-                  image: "haproxy:3.3.19@sha256:b9d0f5dda14e99796add7b0b0a25eefc0ae1e85e96fa98e8bc30eed33395fa19",
+                  image: "haproxy:3.4.7@sha256:f6d2ee87b47192d9cc8c22e88fef405122ff339859644883edc2a7d1827f87b3",
                   imagePullPolicy: 'Always',
                   ports: [
                     {
