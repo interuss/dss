@@ -36,7 +36,7 @@ services:
       start_interval: 5s
 
   oauth:
-    image: interuss/dummy-oauth
+    image: interuss/dummy-oauth:latest@sha256:efba816455008f26b9349b23bb133453bc47bfffe0de5942a4b960daf8983e6e
     command: -private_key_file /var/test-certs/auth2.key
     volumes:
       - $PWD/../../test-certs:/var/test-certs:ro
@@ -55,7 +55,7 @@ services:
       start_interval: 5s
 
   dss_loadbalancer:
-    image: haproxy:2.9-alpine
+    image: haproxy:2.9.15-alpine@sha256:3e29449a6beed63262e36104adf531b4e41b359f61937303f5ea8607987b3748
     profiles: [lb]
     entrypoint: /startup/lb-entrypoint.sh
     hostname: dss.lb.localutm
