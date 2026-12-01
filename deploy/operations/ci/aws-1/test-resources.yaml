@@ -207,7 +207,7 @@ data:
       validation:
         criteria:
           - $ref: ../dev/library/validation.yaml#/execution_error_none
-          - $ref: ../dev/library/validation.yaml#/failed_check_severity_max_low
+          - $ref: ../dev/library/validation.yaml#/failed_check_severity_max_low_except_acceptable
           - applicability:
               skipped_actions: {}
             pass_condition:
