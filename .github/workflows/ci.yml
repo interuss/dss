@@ -46,7 +46,7 @@ jobs:
       run: |
         git diff --exit-code
 
-  infra-hygiene-tests:
+  infrastructure-hygiene-tests:
     name: Infrastructure hygiene tests
     runs-on: ubuntu-latest
     steps:
