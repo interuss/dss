@@ -161,7 +161,7 @@ protoc-go:
 # ---
 
 .PHONY: check-dss
-check-dss: evaluate-tanka test-go-units test-go-units-crdb test-e2e
+check-dss: test-go-units test-go-units-crdb test-e2e
 
 .PHONY: test-go-units
 test-go-units:

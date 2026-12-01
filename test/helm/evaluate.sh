@@ -42,8 +42,8 @@ for provider in google aws minikube; do
 			--set "cockroachdb.enabled=$([[ ${datastore} == cockroachdb ]] && echo true || echo false)"
 			--set "yugabyte.enabled=$([[ ${datastore} == yugabyte ]] && echo true || echo false)"
 			--set "raft.enabled=$([[ ${datastore} == raft ]] && echo true || echo false)")
-		helm_cmd lint "${CHART}" "${args[@]}" >/dev/null
-		helm_cmd template dss "${CHART}" "${args[@]}" >/dev/null
+		helm_cmd lint "${CHART}" "${args[@]}"
+		helm_cmd template dss "${CHART}" "${args[@]}"
 		echo "Rendered: cloudProvider=${provider} datastore=${datastore}"
 	done
 done
