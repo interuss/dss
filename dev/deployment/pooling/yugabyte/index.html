@@ -717,7 +717,7 @@
   <a href="#single-dss-instance-in-minikube" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Single DSS instance in minikube`
+        Single DSS instance in minikube
       
     </span>
   </a>
@@ -2257,7 +2257,7 @@
   <a href="#single-dss-instance-in-minikube" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Single DSS instance in minikube`
+        Single DSS instance in minikube
       
     </span>
   </a>
@@ -2615,7 +2615,7 @@
 <h2 id="certificates-management">Certificates management<a class="headerlink" href="#certificates-management" title="Permanent link">¶</a></h2>
 <h3 id="introduction">Introduction<a class="headerlink" href="#introduction" title="Permanent link">¶</a></h3>
 <p>The <code>dss-certs.py</code> helps you manage the set of certificates used for your DSS deployment.</p>
-<p>Should this DSS beeing part of a pool, the script also provide some helpers to manage the set of CA certificates in the pool.</p>
+<p>If this DSS instance is part of a pool, the script also provides helpers to manage the set of CA certificates in the pool.</p>
 <p>To run the script, just run <code>./dss-certs.py</code>. The python script don't require any dependencies, just a recent version of python 3 and <a href="https://www.openssl.org/">OpenSSL</a>, used to generate the certificates.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -2633,7 +2633,7 @@ generated in the workspace folder (<code>terraform output -raw workspace_locatio
 <a href="#common-parameters">common parameters</a> instead.</p>
 </div>
 <h3 id="quick-start-guide">Quick start guide<a class="headerlink" href="#quick-start-guide" title="Permanent link">¶</a></h3>
-<h4 id="single-dss-instance-in-minikube">Single DSS instance in minikube`<a class="headerlink" href="#single-dss-instance-in-minikube" title="Permanent link">¶</a></h4>
+<h4 id="single-dss-instance-in-minikube">Single DSS instance in minikube<a class="headerlink" href="#single-dss-instance-in-minikube" title="Permanent link">¶</a></h4>
 <ul>
 <li><code>./dss-certs.py --name test --cluster-context dss-local-cluster --namespace default init</code></li>
 <li><code>./dss-certs.py --name test --cluster-context dss-local-cluster --namespace default apply</code></li>
@@ -2655,8 +2655,10 @@ generated in the workspace folder (<code>terraform output -raw workspace_locatio
 <li><code>./dss-certs.py --name dss-instance-2 --cluster-context dss-local-cluster --namespace ns2 apply</code></li>
 <li><code>./dss-certs.py --name dss-instance-3 --cluster-context dss-local-cluster --namespace ns3 apply</code></li>
 </ul>
-<div class="admonition roll out restart required">
-<p class="admonition-title">Roll</p>
+<div class="admonition warning">
+<p class="admonition-title">Restart required</p>
+<p>The YugabyteDB nodes read their certificates only at startup. After
+<code>apply</code>, restart the YugabyteDB master and tserver pods of each instance.</p>
 </div>
 <h3 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">¶</a></h3>
 <h4 id="common-parameters">Common parameters<a class="headerlink" href="#common-parameters" title="Permanent link">¶</a></h4>
@@ -2731,14 +2733,14 @@ be sent to others instances, use <code>./dss-certs.sh get-ca</code> To import th
 others DSS instance, use <code>./dss-certs.sh add-pool-ca</code> Finally, apply
 certificates on the kubernetes cluster with <code>./dss-certs.sh apply</code></p>
 </div>
-<p>Ensure placement info is how you want it. See the section below for placement
-requirements.</p>
+<p>Ensure placement info is how you want it: see
+<a href="../../../background/pooling-yugabyte/#placement">placement</a>.</p>
 <h3 id="joining-an-existing-pool-with-a-new-instance">Joining an existing pool with a new instance<a class="headerlink" href="#joining-an-existing-pool-with-a-new-instance" title="Permanent link">¶</a></h3>
-<p>When a new SS instance
+<p>When a new DSS instance
 will be joining an existing cluster, they will need to request all CAs that
 the pool is currently using (any one member of the pool may provide it). The
 joining USS will also need a list of Yugabyte node addresses.</p>
-<p>The joining USS must create his own CA with <code>./dss-certs.sh init</code> and retrieve
+<p>The joining USS must create its own CA with <code>./dss-certs.sh init</code> and retrieve
 it with <code>./dss-certs.sh get-ca</code>. This certificate must be provided to each
 existing DSS instance in the pool that will import it with <code>./dss-certs.sh
 add-pool-ca</code> and <code>./dss-certs.sh apply</code>.</p>
@@ -2751,7 +2753,7 @@ individual CA.</p>
 comparing the pool CA hash. It is displayed after adding certificates or using
 the <code>./dss-certs.sh list-pool-ca</code>.</p>
 <p>When CAs have been exchanged and configured everywhere, the joining participant
-can bring his system online (e.g. by applying helm charts onto his cluster). The
+can bring its system online (e.g. by applying helm charts onto its cluster). The
 <code>yugabyte_external_nodes</code> setting shall be set <strong>before</strong> starting the Yugabyte
 cluster.</p>
 <p>New nodes shall be allowed into the cluster. For each new Yugabyte master node,
@@ -2791,8 +2793,8 @@ on the full pool (including the newly-added instance).</p>
 participants in the pool, and each other participant should add those addresses
 to the <code>yugabyte_external_nodes</code> list their Yugabyte nodes will attempt to
 contact upon restart.</p>
-<p>Ensure placement info is how you want it. See the section below for placement
-requirements.</p>
+<p>Ensure placement info is how you want it: see
+<a href="../../../background/pooling-yugabyte/#placement">placement</a>.</p>
 
 
 
@@ -2813,7 +2815,7 @@ requirements.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 27, 2026 15:06:45 UTC">November 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 11:25:41 UTC">December 1, 2026</span>
   </span>
 
     
