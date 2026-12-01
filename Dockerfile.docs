@@ -1,6 +1,6 @@
 # This Dockerfile is used to build the documentation to be served locally
 
-FROM python:3.13.18@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390
+FROM python:3.15.1@sha256:dc005c4de6908d750269a5ee683da95b4cfb5bf419f69b8e95d98d9e44bb2841
 
 RUN git config --global --add safe.directory /app
 
