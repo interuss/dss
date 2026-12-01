@@ -161,9 +161,10 @@ func (c *Consensus) startNode(newNode func() raft.Node) (bool, node.State) {
 	return started, state
 }
 
-// Stop stops the Raft node and closes its WAL. Call it only once.
+// Attempt to transfer leadership,  stops the Raft node and closes its WAL. Call it only once.
 func (c *Consensus) Stop(ctx context.Context) error {
 	c.logger.Info("stopping consensus")
+	c.transferLeadership(ctx)
 	if err := c.metrics.unregister(); err != nil {
 		c.logger.Error("failed to unregister raft metrics", zap.Error(err))
 	}
