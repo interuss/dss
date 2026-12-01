@@ -235,10 +235,10 @@ spec:
           emptyDir: {}
       initContainers:
         - name: wait-for-dss-public
-          image: alpine:3.24.4
+          image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
           command: [ 'sh', '-c', "until wget -nv https://dss.ci.aws-interuss.uspace.dev/healthy; do echo waiting for dss to be available from the public internet; sleep 2; done" ]
       containers:
-        - image: interuss/monitoring:v0.33.0
+        - image: interuss/monitoring:v0.33.0@sha256:009fdb3c25c7bd424cffe1648b89b99e6974ab616e1d0f6532c7765be83fb9ea
           name: uss-qualifier
           workingDir: /app/monitoring/uss_qualifier
           volumeMounts:
@@ -284,7 +284,7 @@ spec:
           secret:
             secretName: dummy-oauth-certs
       containers:
-        - image: interuss/dummy-oauth:latest
+        - image: interuss/dummy-oauth:latest@sha256:efba816455008f26b9349b23bb133453bc47bfffe0de5942a4b960daf8983e6e
           name: dummy-oauth
           volumeMounts:
             - mountPath: /build/test-certs/
