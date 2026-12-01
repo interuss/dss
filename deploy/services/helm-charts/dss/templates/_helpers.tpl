@@ -33,7 +33,7 @@ yugabyte
 
 {{- define "init-container-wait-for-http" -}}
 - name: wait-for-{{.serviceName}}
-  image: alpine:3.24.4
+  image: {{.image}}
   command: [ 'sh', '-c', "until wget -nv {{.url}}; do echo waiting for {{.serviceName}}; sleep 2; done" ]
 {{- end -}}
 

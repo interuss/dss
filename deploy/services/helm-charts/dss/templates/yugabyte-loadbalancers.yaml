@@ -75,7 +75,7 @@ spec:
     spec:
       containers:
         - name: yugabyte-proxy
-          image: "haproxy:3.3"
+          image: "{{ $.Values.yugabyteProxy.image.repository }}:{{ $.Values.yugabyteProxy.image.tag }}"
           imagePullPolicy: "Always"
           ports:
             - containerPort: 7100

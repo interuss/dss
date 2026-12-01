@@ -44,6 +44,7 @@ updates:
       - "/deploy/infrastructure/utils/"
       - "/deploy/operations/"
       - "/deploy/operations/ci/aws-1/"
+      - "/deploy/services/helm-charts/dss/"
     cooldown:
       default-days: 7
     schedule:
