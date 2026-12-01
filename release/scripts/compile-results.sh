@@ -17,13 +17,13 @@ DATASTORES=(
     "raft        raft Raft"
 )
 
-# Extract "v0.22.0" from: image = "docker.io/interuss/dss:v0.22.0"
+# Extract "v0.25.0" from: image = "docker.io/interuss/dss:v0.25.0"
 get_release_version_from_vars() {
     grep -E '^[[:space:]]*image[[:space:]]*=' "$1" 2>/dev/null | head -1 \
         | sed -E 's/.*"[^"]*:([^"]+)".*/\1/'
 }
 
-# Extract "v0.31.0" from "codebase_version": "Interuss/monitoring/v0.31.0"
+# Extract "v0.38.0" from "codebase_version": "Interuss/monitoring/v0.38.0"
 get_monitoring_version_from_report() {
     [[ -f "$1" ]] || { echo "unknown"; return; }
     grep -oE '"codebase_version"[[:space:]]*:[[:space:]]*"[^"]+"' "$1" | head -1 \

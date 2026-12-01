@@ -1,7 +1,7 @@
 # See values.schema.json for schema description
 
 dss:
-  image: docker.io/interuss/dss:v0.24.0@sha256:bd0e3ad78c388e1a8a9b69ce05c5d72bcedbf953fe46eb129f07c2c85b61eb73 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
+  image: docker.io/interuss/v0.25.0@sha256:b285bf19a61668539b7c4d475ebc426b5da9813a296777d0ec7f368f86f64f84 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
   # When running local images in minikube, uncomment the following line
   # imagePullPolicy: Never
   conf:
@@ -73,7 +73,7 @@ raft:
   # Same on every node of the pool
   clusterID: 1
   # Required: mutual TLS material of the Raft listeners
-  tlsSecret: dss.raft.certs 
+  tlsSecret: dss.raft.certs
 
 loadBalancers:
   # One entry per raft.nodes entry, matched by index (first entry = first node).
