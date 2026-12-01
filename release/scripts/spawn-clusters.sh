@@ -9,7 +9,7 @@ source "$SCRIPT_DIR/common.sh"
 MODULES_DIR="$REPO_ROOT/deploy/infrastructure/modules"
 MODULE_FILES=(main.tf output.tf variables.gen.tf)
 
-[[ -n "${IMAGE:-}" ]] || die 'IMAGE env var is required (e.g. export IMAGE=docker.io/interuss/dss:v0.22.0)'
+[[ -n "${IMAGE:-}" ]] || die 'IMAGE env var is required (e.g. export IMAGE=docker.io/interuss/dss:v0.25.0)'
 [[ -n "${ZONE_ID:-}" ]] || die 'ZONE_ID env var is required (e.g. export ZONE_ID=0AWSZONEID0)'
 [[ -n "${GOOGLE_PROJECT_NAME:-}" ]] || die 'GOOGLE_PROJECT_NAME env var is required (e.g. export GOOGLE_PROJECT_NAME=interuss)'
 [[ -n "${ZONE_NAME:-}" ]] || die 'ZONE_NAME env var is required (e.g. export ZONE_NAME=zonename)'

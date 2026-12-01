@@ -362,7 +362,7 @@ The core-service default is used when empty.</p>
 <p>Official public images are available on Docker Hub: https://hub.docker.com/r/interuss/dss/tags
 See <a href="../../../../build/README.md#docker-images">/build/README.md</a> Docker images section to learn
 how to build and publish your own image.</p>
-<p>Example: <code>docker.io/interuss/dss:latest</code> or <code>docker.io/interuss/dss:v0.14.0</code></p>
+<p>Example: <code>docker.io/interuss/dss:latest</code> or <code>docker.io/interuss/dss:v0.25.0</code></p>
 </td>
                 </tr><tr>
                     <td><a id="image_pull_secret" href="#image_pull_secret">image_pull_secret</a></td>
@@ -443,7 +443,7 @@ With Tanka, the schema manager jobs are always deployed when <code>should_init</
                     <td><code>string</code></td>
                     <td><code>""</code></td>
                     <td><p>Image used by the schema manager and evict jobs. When empty, <code>image</code> is used.</p>
-<p>Example: <code>docker.io/interuss/dss:v0.15.0</code></p>
+<p>Example: <code>docker.io/interuss/dss:v0.25.0</code></p>
 </td>
                 </tr><tr>
                     <td><a id="should_init" href="#should_init">should_init</a></td>

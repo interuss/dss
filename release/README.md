@@ -38,7 +38,7 @@ unset GOOGLE_CLOUD_PROJECT                            # avoids auth issues if ot
 _Note: change `v0.22.0` below to the DSS release candidate version being validated._
 
 ```shell
-export IMAGE=docker.io/interuss/dss:v0.22.0
+export IMAGE=docker.io/interuss/dss:v0.25.0
 export ZONE_ID=(AWS zone id)
 export GOOGLE_PROJECT_NAME=(google project name)
 export ZONE_NAME=(google zone name)
@@ -69,7 +69,7 @@ Steps 4 to 6 of the procedure run on an AWS EC2 instance:
     _Note: change `v0.22.0` below to the DSS release candidate version being validated._
 
     ```shell
-    export IMAGE=docker.io/interuss/dss:v0.22.0
+    export IMAGE=docker.io/interuss/dss:v0.25.0
     export MONITORING_IMAGE=docker.io/interuss/monitoring:latest
     export DUMMY_OAUTH_IMAGE=docker.io/interuss/dummy-oauth
     ```
