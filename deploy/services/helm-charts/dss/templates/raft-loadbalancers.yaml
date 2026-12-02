@@ -28,13 +28,13 @@ metadata:
     }}
   labels:
     app: {{$.Release.Name}}-core-service
-    name: {{$.Release.Name}}-raft-external-node-{{$i}}
-  name: {{$.Release.Name}}-raft-external-node-{{$i}}
+    name: raft-external-node-{{$i}}
+  name: raft-external-node-{{$i}}
   namespace: {{ $.Release.Namespace }}
 spec:
   {{- include (printf "%s-lb-spec" $cloudProvider) (dict "ip" $ip) | nindent 2}}
   ports:
-    - name: {{$.Release.Name}}-raft-external-node-{{$i}}
+    - name: raft-external-node-{{$i}}
       port: {{ $port }}
       targetPort: {{ $port }}
   publishNotReadyAddresses: true
