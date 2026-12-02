@@ -51,6 +51,8 @@ type storage struct {
 	purgeStopOnce  sync.Once
 	walPurgeDoneC  <-chan struct{}
 	snapPurgeDoneC <-chan struct{}
+	// purgeErrC receives the error of a purge that stopped
+	purgeErrC chan error
 }
 
 // newStorage initializes the storage by loading the latest snapshot and wal entries from the disk
@@ -220,6 +222,8 @@ func loadSnapshot(logger *zap.Logger, walPath string, snapshotter *snap.Snapshot
 
 func (s *storage) startPurge(p params.PurgeParameters) {
 	s.purgeStopC = make(chan struct{})
+	// purgeErrC is buffered for both WAL and snapshot purges so that they never block.
+	s.purgeErrC = make(chan error, 2)
 	s.purgeWALs(p.MaxWALs, p.Interval)
 	s.purgeSnapshots(p.MaxSnapshots, p.Interval)
 }
@@ -229,13 +233,15 @@ func (s *storage) purgeWALs(maxFiles uint, interval time.Duration) {
 	if maxFiles == 0 {
 		return
 	}
+
+	// The WAL holds a flock on the segments not yet released by ReleaseLockTo, so purging with flock never deletes a segment not covered by a snapshot.
 	doneC, errC := fileutil.PurgeFileWithDoneNotify(s.logger, s.walPath, walSuffix, maxFiles, interval, s.purgeStopC)
 	s.walPurgeDoneC = doneC
 	go func() {
 		<-doneC
 		select {
 		case err := <-errC:
-			s.logger.Error("stopped purging old WAL segments", zap.Error(err))
+			s.purgeErrC <- stacktrace.Propagate(err, "stopped purging old WAL segments")
 		default:
 		}
 	}()
@@ -246,13 +252,15 @@ func (s *storage) purgeSnapshots(maxFiles uint, interval time.Duration) {
 	if maxFiles == 0 {
 		return
 	}
+
+	// The snapshotter doesn't lock its files, so flock would not protect anything. The newest snapshots are kept.
 	doneC, errC := fileutil.PurgeFileWithoutFlock(s.logger, s.snapPath, snapSuffix, maxFiles, interval, s.purgeStopC)
 	s.snapPurgeDoneC = doneC
 	go func() {
 		<-doneC
 		select {
 		case err := <-errC:
-			s.logger.Error("stopped purging old snapshots", zap.Error(err))
+			s.purgeErrC <- stacktrace.Propagate(err, "stopped purging old snapshots")
 		default:
 		}
 	}()
@@ -302,6 +310,7 @@ func (s *storage) archive(nodeID uint64) error {
 }
 
 // save saves the given snapshot to the snapshotter and the wal.
+// The caller is responsible for calling wal.ReleaseLockTo(snapshot.Metadata.Index) after the snapshot is persisted to disk.
 func (s *storage) save(snapshot *raftpb.Snapshot) error {
 	err := s.snapper.SaveSnap(snapshot)
 	if err != nil {

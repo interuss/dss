@@ -145,8 +145,12 @@ func init() {
 	flag.Uint64Var(&connectParameters.MaxSizePerMsg, "raft_max_size_per_msg", defaultMaxSizePerMsg, "Maximum bytes in a single Raft message sent to a peer. Smaller values lower the recovery cost but increase the number of messages sent, affecting throughput during replication.")
 	flag.IntVar(&connectParameters.MaxInflightMsgs, "raft_max_inflight_msgs", defaultMaxInflightMsgs, "Maximum number of in-flight Raft messages during optimistic replication phase. This should be set to avoid overflowing the transport layer sending buffer.")
 
-	flag.UintVar(&connectParameters.Purge.MaxWALs, "raft_max_wals", defaultMaxWALs, "Maximum number of WAL segment files to retain per Raft group (0 is unlimited). Only the segments covered by a snapshot are deleted.")
-	flag.UintVar(&connectParameters.Purge.MaxSnapshots, "raft_max_snapshots", defaultMaxSnapshots, "Maximum number of snapshot files to retain per Raft group (0 is unlimited).")
+	flag.UintVar(&connectParameters.Purge.MaxWALs, "raft_max_wals", defaultMaxWALs, "Maximum number of WAL segment files to retain per Raft group (0 is unlimited). "+
+		"The WAL is split into segment files of 64 MB each, preallocated on creation (not configurable), plus one spare preallocated segment, "+
+		"so the WAL of a group uses about (this value + 1) x 64 MB. "+
+		"Only the segments covered by a snapshot are deleted, so the WAL grows beyond this value until the next snapshot (see --raft_snapshot_interval_entries).")
+	flag.UintVar(&connectParameters.Purge.MaxSnapshots, "raft_max_snapshots", defaultMaxSnapshots, "Maximum number of snapshot files to retain per Raft group (0 is unlimited, 1 is not allowed). "+
+		"Each snapshot file is a full copy of the data of the group, so the snapshots of a group use about this value x the size of its data.")
 	flag.DurationVar(&connectParameters.Purge.Interval, "raft_purge_interval", defaultPurgeInterval, "Interval between two deletions of the WAL segment and snapshot files exceeding --raft_max_wals and --raft_max_snapshots.")
 
 	flag.StringVar(&connectParameters.TLSCertFile, "raft_tls_cert_file", "", "PEM certificate of this node, presented to the other Raft nodes. Required with --raft_tls_key_file and --raft_tls_ca_file for mutual TLS between Raft nodes, unless --raft_insecure is set. Peer URLs must then use https.")
@@ -172,6 +176,10 @@ func GetConnectParameters(subfolder string) (ConnectParameters, error) {
 	}
 	if p.Purge.Interval <= 0 {
 		return ConnectParameters{}, stacktrace.NewError("--raft_purge_interval must be positive")
+	}
+	// With a single snapshot retained, a crash between the snapshot creation and the WAL record could leave no snapshot file matching the WAL.
+	if p.Purge.MaxSnapshots == 1 {
+		return ConnectParameters{}, stacktrace.NewError("--raft_max_snapshots must not be 1")
 	}
 	p.DataDir = filepath.Join(connectParameters.DataDir, subfolder)
 	p.Group = subfolder
