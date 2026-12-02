@@ -122,6 +122,6 @@ spec:
   publishNotReadyAddresses: true
   selector:
     app: yugabyte-proxy-{{$i}}
-  type: LoadBalancer
+  type: {{ if and (eq $cloudProvider "minikube") (eq $lb.ip "") }}ClusterIP{{ else }}LoadBalancer{{ end }}
 {{- end }}
 {{- end }}

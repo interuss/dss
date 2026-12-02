@@ -225,7 +225,7 @@
           "items": {
             "properties": {
               "ip": {
-                "description": "Public ip or cloud resource name.",
+                "description": "Public ip or cloud resource name. May be empty on minikube: a plain in-cluster (ClusterIP) service is rendered instead of a load balancer.",
                 "type": "string"
               },
               "subnet": {
@@ -243,7 +243,7 @@
           "items": {
             "properties": {
               "ip": {
-                "description": "Public ip or cloud resource name.",
+                "description": "Public ip or cloud resource name. May be empty on minikube: a plain in-cluster (ClusterIP) service is rendered instead of a load balancer.",
                 "type": "string"
               },
               "subnet": {
@@ -261,7 +261,7 @@
           "items": {
             "properties": {
               "ip": {
-                "description": "Public ip or cloud resource name.",
+                "description": "Public ip or cloud resource name. May be empty on minikube: a plain in-cluster (ClusterIP) service is rendered instead of a load balancer.",
                 "type": "string"
               },
               "subnet": {
@@ -280,7 +280,7 @@
           "items": {
             "properties": {
               "ip": {
-                "description": "Public ip or cloud resource name.",
+                "description": "Public ip or cloud resource name. May be empty on minikube: a plain in-cluster (ClusterIP) service is rendered instead of a load balancer.",
                 "type": "string"
               },
               "subnet": {

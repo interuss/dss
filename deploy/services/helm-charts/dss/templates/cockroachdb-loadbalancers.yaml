@@ -32,6 +32,6 @@ spec:
   publishNotReadyAddresses: true
   selector:
     statefulset.kubernetes.io/pod-name: {{$.Release.Name}}-cockroachdb-{{$i}}
-  type: LoadBalancer
+  type: {{ if and (eq $cloudProvider "minikube") (eq $lb.ip "") }}ClusterIP{{ else }}LoadBalancer{{ end }}
 {{- end }}
 {{- end }}
