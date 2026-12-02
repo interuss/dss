@@ -60,7 +60,7 @@ func formatMembers(m *restapi.RaftGroup) (string, error) {
 	// The URLs are sorted rather than the IDs, which differ between groups, so that the groups list the nodes in the same order.
 	slices.SortFunc(members, func(a, b restapi.RaftNode) int { return cmp.Compare(a.Url, b.Url) })
 	for _, node := range members {
-		_, err := fmt.Fprintf(table, "  %s\t%s\t%s\n", node.Id, node.Url, memberRole(m, node.Id))
+		_, err := fmt.Fprintf(table, "  %s\t%s\t%s\n", node.Id, node.Url, memberRole(m, node))
 		if err != nil {
 			return "", err
 		}
@@ -73,10 +73,16 @@ func formatMembers(m *restapi.RaftGroup) (string, error) {
 	return strings.TrimSuffix(builder.String(), "\n"), nil
 }
 
-func memberRole(m *restapi.RaftGroup, id string) string {
-	if id == m.LeaderId {
+func memberRole(m *restapi.RaftGroup, node restapi.RaftNode) string {
+	if node.Id == m.LeaderId {
 		return "leader"
 	}
-	// all the members of a Raft group are voters
+	return nodeRole(&node)
+}
+
+func nodeRole(node *restapi.RaftNode) string {
+	if node.Learner != nil && *node.Learner {
+		return "learner"
+	}
 	return "voter"
 }
