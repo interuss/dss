@@ -158,6 +158,9 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				return
 			case <-ticker.C:
 				raftNode.Tick()
+			case err := <-c.storage.purgeErrC:
+				c.logger.Error("failed to purge old WAL segments and snapshots", zap.Error(err))
+				return
 			case raftUpdate, ok := <-raftNode.Ready():
 				if !ok {
 					c.logger.Error("could not read from Ready()")
