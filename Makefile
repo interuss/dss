@@ -46,7 +46,7 @@ go-format:
 lint: python-lint shell-lint go-lint terraform-lint
 
 .PHONY: check-hygiene
-check-hygiene: python-lint hygiene shell-lint go-lint terraform-lint
+check-hygiene: python-lint hygiene shell-lint go-lint
 
 .PHONY: python-lint
 python-lint:
@@ -94,6 +94,10 @@ terraform-lint:
 # This mirrors the hygiene-tests continuous integration workflow job (.github/workflows/ci.yml)
 .PHONY: hygiene-tests
 hygiene-tests: check-hygiene
+
+# This mirrors the infra-hygiene-tests continuous integration workflow job (.github/workflows/ci.yml)
+.PHONY: hygiene-infrastructure-tests
+hygiene-infrastructure-tests: terraform-lint evaluate-helm evaluate-tanka
 
 # --- Targets to autogenerate Go code for OpenAPI-defined interfaces ---
 .PHONY: apis
@@ -157,7 +161,7 @@ protoc-go:
 # ---
 
 .PHONY: check-dss
-check-dss: evaluate-tanka test-go-units test-go-units-crdb test-e2e
+check-dss: test-go-units test-go-units-crdb test-e2e
 
 .PHONY: test-go-units
 test-go-units:
@@ -258,7 +262,12 @@ down-locally:
 
 # This mirrors the dss-tests continuous integration workflow job (.github/workflows/ci.yml)
 .PHONY: dss-tests
-dss-tests: evaluate-tanka test-go-units test-go-units-crdb build-dss down-locally start-locally probe-locally collect-local-logs down-locally
+dss-tests: test-go-units test-go-units-crdb build-dss down-locally start-locally probe-locally collect-local-logs down-locally
+
+# Lint the Helm chart and render it for every datastore and cloud provider
+.PHONY: evaluate-helm
+evaluate-helm:
+	test/helm/evaluate.sh
 
 .PHONY: evaluate-tanka
 evaluate-tanka:
@@ -267,7 +276,7 @@ evaluate-tanka:
 
 # This reproduces the entire continuous integration workflow (.github/workflows/ci.yml)
 .PHONY: presubmit
-presubmit: hygiene-tests dss-tests
+presubmit: hygiene-tests hygiene-infrastructure-tests dss-tests
 
 # Build documentation
 .PHONY: build-docs
