@@ -52,7 +52,7 @@ func (rec *subscriptionRecord) toModel() *ridmodels.Subscription {
 }
 
 func (r *repo) GetSubscription(_ context.Context, id dssmodels.ID) (*ridmodels.Subscription, error) {
-	rec, ok := r.state.Subscriptions[id]
+	rec, ok := r.state.Subscriptions.Get(id)
 	if !ok {
 		return nil, nil
 	}
@@ -63,14 +63,14 @@ func (r *repo) InsertSubscription(ctx context.Context, s *ridmodels.Subscription
 	if err := validateWriteData(s.Cells, s.StartTime, s.EndTime); err != nil {
 		return nil, err
 	}
-	if _, ok := r.state.Subscriptions[s.ID]; ok {
+	if _, ok := r.state.Subscriptions.Get(s.ID); ok {
 		return nil, stacktrace.NewError("Subscription with id %s already exists", s.ID)
 	}
 
 	now := timestamp.MustFromContext(ctx)
 
 	rec := subRecordFromModel(s, now)
-	r.state.Subscriptions[s.ID] = rec
+	r.state.Subscriptions.Set(s.ID, rec)
 	return rec.toModel(), nil
 }
 
@@ -87,7 +87,7 @@ func (r *repo) UpdateSubscription(ctx context.Context, s *ridmodels.Subscription
 
 	rec := subRecordFromModel(s, now)
 	rec.Owner = prev.Owner // It's not possible to update the owner of a subscription, this ensure it's to changed to a new value.
-	r.state.Subscriptions[s.ID] = rec
+	r.state.Subscriptions.Set(s.ID, rec)
 	return rec.toModel(), nil
 }
 
@@ -97,7 +97,7 @@ func (r *repo) DeleteSubscription(_ context.Context, s *ridmodels.Subscription) 
 		return nil, nil
 	}
 	out := rec.toModel()
-	delete(r.state.Subscriptions, s.ID)
+	r.state.Subscriptions.Delete(s.ID)
 	return out, nil
 }
 
@@ -107,7 +107,7 @@ func (r *repo) liveSubscriptionsInCells(now time.Time, cells s2.CellUnion, owner
 	return func(yield func(*subscriptionRecord) bool) {
 
 		want := cellSet(cells)
-		for _, rec := range r.state.Subscriptions {
+		for _, rec := range r.state.Subscriptions.All() {
 			if owner != nil && rec.Owner != *owner {
 				continue
 			}
@@ -160,7 +160,7 @@ func (r *repo) UpdateNotificationIdxsInCells(ctx context.Context, cells s2.CellU
 	for rec := range r.liveSubscriptionsInCells(now, cells, nil) {
 		rec = rec.clone()
 		rec.NotificationIndex++
-		r.state.Subscriptions[rec.ID] = rec
+		r.state.Subscriptions.Set(rec.ID, rec)
 		out = append(out, rec.toModel())
 	}
 	return out, nil
@@ -194,5 +194,5 @@ func (r *repo) DeleteExpiredSubscriptions(_ context.Context, threshold time.Time
 }
 
 func (r *repo) CountSubscriptions(_ context.Context) (int64, error) {
-	return int64(len(r.state.Subscriptions)), nil
+	return int64(r.state.Subscriptions.Len()), nil
 }
