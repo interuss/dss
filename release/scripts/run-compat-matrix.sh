@@ -4,7 +4,7 @@ set -euo pipefail
 
 VERSIONS=(v0.22.0 v0.23.0 v0.24.0 v0.25.0)
 
-MONITORING_IMAGE="interuss/monitoring:v0.38.0"
+MONITORING_IMAGE="interuss/monitoring:v0.39.0"
 
 ###############################################################################
 
