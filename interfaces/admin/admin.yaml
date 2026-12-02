@@ -103,7 +103,7 @@ components:
         learner:
           description: Whether the node is added as a learner. Otherwise, it is added as a voter.
           type: boolean
-          default: false
+          default: true
         auto_promote:
           description: >-
             Whether the node, added as a learner, promotes itself to voter once it has caught up with the leader.
