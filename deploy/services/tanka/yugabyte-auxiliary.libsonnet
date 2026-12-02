@@ -19,6 +19,9 @@ local awsYugabyteLB(metadata, name, ip) = base.AWSLoadBalancer(metadata, name, [
 local minikubeYugabyteLB(metadata, name, ip) = base.Service(metadata, name) {
   port:: metadata.yugabyte.grpc_port,
   app:: 'yugabyte',
+  spec+: {
+    type: if ip == '' then 'ClusterIP' else 'LoadBalancer',
+  },
 };
 
 local yugabyteLB(metadata, name, ip) =
