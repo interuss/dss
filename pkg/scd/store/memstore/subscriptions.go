@@ -140,7 +140,9 @@ func (r *repo) incrementNotificationIndices(cellsVolume dssmodels.CellsVolume4D,
 		if !notified(rec) {
 			continue
 		}
+		rec = rec.clone()
 		rec.NotificationIndex++
+		r.state.Subscriptions[rec.ID] = rec
 		out = append(out, rec.toModel())
 	}
 	return out, nil
