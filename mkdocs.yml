@@ -73,6 +73,7 @@ plugins:
 
 hooks:
   - mkdocs_hooks.py
+  - mkdocs_journeys.py
 
 markdown_extensions:
   # https://squidfunk.github.io/mkdocs-material/reference/admonitions/
@@ -123,3 +124,4 @@ extra_javascript:
 
 extra_css:
   - assets/copy-inline-code.css
+  - assets/admonitions.css

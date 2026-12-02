@@ -5,6 +5,7 @@ This document provides context and guidelines for AI agents working in the `dss`
 ## User Documentation (`docs/`)
 
 - **Consult Design Guidelines First**: When making any changes to user documentation within the `docs/` folder, always consult [`docs/documentation_design.md`](./docs/documentation_design.md) first to ensure changes align with the target user profile, terminology definitions, procedural structure, and user journeys.
+- **Journeys and values**: procedural pages declare inputs/outputs in visible `!!! inputs` / `!!! outputs` boxes, named after their Terraform variable or output when they have one, otherwise declared in `docs/values.yml`, and checked against `docs/journeys.yml` by `mkdocs_journeys.py` (run `make check-docs`). See "How to edit procedural pages" in [`docs/documentation_design.md`](./docs/documentation_design.md).
 
 ## Development & Tooling Tips
 
