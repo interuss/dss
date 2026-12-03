@@ -158,7 +158,9 @@ func (r *repo) UpdateNotificationIdxsInCells(ctx context.Context, cells s2.CellU
 
 	var out []*ridmodels.Subscription
 	for rec := range r.liveSubscriptionsInCells(now, cells, nil) {
+		rec = rec.clone()
 		rec.NotificationIndex++
+		r.state.Subscriptions[rec.ID] = rec
 		out = append(out, rec.toModel())
 	}
 	return out, nil
