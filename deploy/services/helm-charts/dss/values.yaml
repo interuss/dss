@@ -55,7 +55,7 @@ waitForHttp:
 yugabyteProxy:
   image:
     repository: haproxy
-    tag: 3.4.7@sha256:f6d2ee87b47192d9cc8c22e88fef405122ff339859644883edc2a7d1827f87b3
+    tag: 3.4.8@sha256:3e4e390ccc7208326607be371f4d14f6296af5cdb414315fadff50c5d785a478
 
 yugabyte:
   enabled: false
