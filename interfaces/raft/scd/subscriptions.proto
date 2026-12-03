@@ -8,36 +8,47 @@ option go_package = "github.com/interuss/dss/pkg/pb/scdpb";
 
 message Subscription {
     bytes id = 1;
+    // Client ID of the USS managing the subscription.
     string manager = 2;
+    // The base URL of a USS implementation of the parts of the USS-USS API necessary for receiving the notifications requested by this subscription.
     string uss_base_url = 3;
+    // If true, trigger notifications when operational intents are created, updated, or deleted.
     bool notify_for_operational_intents = 4;
+    // If true, trigger notifications when constraints are created, updated, or deleted.
     bool notify_for_constraints = 5;
+    // True if this subscription was implicitly created by the DSS via the creation of an operational intent,
+    // and should therefore be deleted by the DSS when that operational intent is deleted.
     bool implicit_subscription = 6;
     models.CellsVolume4D volume = 7;
 }
 
 // Operations
 
+// GetSubscriptionOperation returns the subscription if the requester manages it.
 message GetSubscriptionOperation {
     bytes id = 1;
     string manager = 2;
 }
 
+// CreateSubscriptionOperation creates the subscription.
 message CreateSubscriptionOperation {
     Subscription subscription = 1;
 }
 
+// UpdateSubscriptionOperation updates the subscription if the requester manages it.
 message UpdateSubscriptionOperation {
     Subscription subscription = 1;
     string version = 2;
 }
 
+// DeleteSubscriptionOperation deletes the subscription if the requester manages it.
 message DeleteSubscriptionOperation {
     bytes id = 1;
     string manager = 2;
     string version = 3;
 }
 
+// QuerySubscriptionsOperation returns the subscriptions of the requester intersecting the area that have not ended yet.
 message QuerySubscriptionsOperation {
     models.CellsVolume4D area_of_interest = 1;
     string manager = 2;
@@ -45,29 +56,39 @@ message QuerySubscriptionsOperation {
 
 // Repository requests
 
+// SearchSubscriptionsRepoCall returns the subscriptions intersecting the volume.
 message SearchSubscriptionsRepoCall {
     models.CellsVolume4D volume = 1;
 }
 
+// GetSubscriptionRepoCall returns the subscription by its ID.
 message GetSubscriptionRepoCall {
     bytes id = 1;
 }
 
+// UpsertSubscriptionRepoCall creates or replaces the subscription.
 message UpsertSubscriptionRepoCall {
     Subscription subscription = 1;
+    // Tracks the notifications sent for a subscription so the subscriber can detect missed notifications more easily.
     int32 notification_index = 2;
 }
 
+// DeleteSubscriptionRepoCall deletes the subscription and the operational intents attached to it.
 message DeleteSubscriptionRepoCall {
     bytes id = 1;
 }
 
+// IncrementNotificationIndicesForOperationalIntentsRepoCall increments the notification index
+// of the subscriptions to operational intents intersecting the volume and returns them.
 message IncrementNotificationIndicesForOperationalIntentsRepoCall {
     models.CellsVolume4D volume = 1;
 }
 
+// IncrementNotificationIndicesForConstraintsRepoCall increments the notification index
+// of the subscriptions to constraints intersecting the volume and returns them.
 message IncrementNotificationIndicesForConstraintsRepoCall {
     models.CellsVolume4D volume = 1;
 }
 
+// CountSubscriptionsRepoCall returns the number of stored subscriptions.
 message CountSubscriptionsRepoCall {}

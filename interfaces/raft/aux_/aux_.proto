@@ -6,18 +6,28 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb/auxpb";
 
+// SaveOwnMetadata records the metadata of a DSS instance, replacing the previous one of the same locality.
 message SaveOwnMetadata {
+    // Identity of this DSS instance participating in the pool (locality).
     string locality = 1;
+    // Public endpoint of this DSS instance.
     string public_endpoint = 2;
 }
 
+// GetDSSMetadata queries the current information for DSS instances participating in the pool.
 message GetDSSMetadata {}
 
+// RecordHeartbeat records a new heartbeat from the DSS instance, replacing the previous one of the same locality and source.
 message RecordHeartbeat {
+    // Identity of this DSS instance participating in the pool (locality).
     string locality = 1;
+    // Source/trigger of this heartbeat.
     string source = 2;
+    // Time at which heartbeat was registered.
     google.protobuf.Timestamp timestamp = 3;
+    // The time by which a new heartbeat should be registered for this DSS instance if the DSS instance operator's system is behaving correctly.
     optional google.protobuf.Timestamp next_heartbeat_expected_before = 4;
+    // Identity (via access token `sub` claim) of client reporting the heartbeat.
     string reporter = 5;
 }
 
