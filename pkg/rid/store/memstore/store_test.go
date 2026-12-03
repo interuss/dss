@@ -3,7 +3,6 @@ package memstore
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/golang/geo/s2"
 	"github.com/google/uuid"
 	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/memstore"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/timestamp"
@@ -114,9 +114,9 @@ func TestDeleteExpired(t *testing.T) {
 	}}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			store := newStore()
+			store := memstore.NewTable(newStore())
 			require.Equal(t, testCase.deleted, deleteExpired(store, threshold, testCase.limit))
-			require.ElementsMatch(t, testCase.remaining, slices.Collect(maps.Keys(store)))
+			require.ElementsMatch(t, testCase.remaining, slices.Collect(store.Keys()))
 		})
 	}
 }
@@ -130,7 +130,7 @@ func TestListExpired(t *testing.T) {
 		"active": {ID: "active", EndTime: threshold.Add(time.Nanosecond)},
 	}
 
-	require.Equal(t, []dssmodels.ID{"a", "b", "c"}, listExpired(store, threshold))
+	require.Equal(t, []dssmodels.ID{"a", "b", "c"}, listExpired(memstore.NewTable(store), threshold))
 	require.Len(t, store, 4, "listing must not delete")
 }
 
