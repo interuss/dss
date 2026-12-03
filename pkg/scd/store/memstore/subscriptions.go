@@ -3,7 +3,6 @@ package memstore
 import (
 	"context"
 	"iter"
-	"maps"
 	"slices"
 	"time"
 
@@ -36,7 +35,7 @@ func (r *repo) subscriptionsInCellsVolume(cellsVolume dssmodels.CellsVolume4D) i
 	want := cellSet(cellsVolume.Cells)
 
 	return func(yield func(*subscriptionRecord) bool) {
-		for _, rec := range r.state.Subscriptions {
+		for _, rec := range r.state.Subscriptions.All() {
 			if !overlaps(rec.Cells, want) {
 				continue
 			}
@@ -65,7 +64,7 @@ func (r *repo) SearchSubscriptions(_ context.Context, cellsVolume dssmodels.Cell
 }
 
 func (r *repo) GetSubscription(_ context.Context, id dssmodels.ID) (*scdmodels.Subscription, error) {
-	rec, ok := r.state.Subscriptions[id]
+	rec, ok := r.state.Subscriptions.Get(id)
 	if !ok {
 		return nil, nil
 	}
@@ -92,15 +91,15 @@ func (r *repo) UpsertSubscription(ctx context.Context, s *scdmodels.Subscription
 		Cells:                       slices.Clone(s.Cells),
 		UpdatedAt:                   now,
 	}
-	r.state.Subscriptions[s.ID] = rec
+	r.state.Subscriptions.Set(s.ID, rec)
 	return rec.toModel(), nil
 }
 
 func (r *repo) DeleteSubscription(_ context.Context, id dssmodels.ID) error {
-	if _, ok := r.state.Subscriptions[id]; !ok {
+	if _, ok := r.state.Subscriptions.Get(id); !ok {
 		return stacktrace.NewError("Attempted to delete non-existent Subscription")
 	}
-	delete(r.state.Subscriptions, id)
+	r.state.Subscriptions.Delete(id)
 	// Delete any operational intents referencing the subscription.
 	// Mirrors the behavior of the sql store, which has a foreign key constraint with cascade delete.
 	r.deleteOperationalIntentsOfSubscriptions([]dssmodels.ID{id})
@@ -113,13 +112,14 @@ func (r *repo) deleteOperationalIntentsOfSubscriptions(ids []dssmodels.ID) {
 	for _, id := range ids {
 		deleted[id] = struct{}{}
 	}
-	maps.DeleteFunc(r.state.OperationalIntents, func(_ dssmodels.ID, rec *operationalIntentRecord) bool {
+	for id, rec := range r.state.OperationalIntents.All() {
 		if rec.SubscriptionID == nil {
-			return false
+			continue
 		}
-		_, ok := deleted[*rec.SubscriptionID]
-		return ok
-	})
+		if _, ok := deleted[*rec.SubscriptionID]; ok {
+			r.state.OperationalIntents.Delete(id)
+		}
+	}
 }
 
 func (r *repo) IncrementNotificationIndicesForOperationalIntents(_ context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
@@ -140,7 +140,9 @@ func (r *repo) incrementNotificationIndices(cellsVolume dssmodels.CellsVolume4D,
 		if !notified(rec) {
 			continue
 		}
+		rec = rec.clone()
 		rec.NotificationIndex++
+		r.state.Subscriptions.Set(rec.ID, rec)
 		out = append(out, rec.toModel())
 	}
 	return out, nil
@@ -164,5 +166,5 @@ func (r *repo) DeleteExpiredSubscriptions(_ context.Context, threshold time.Time
 }
 
 func (r *repo) CountSubscriptions(_ context.Context) (int64, error) {
-	return int64(len(r.state.Subscriptions)), nil
+	return int64(r.state.Subscriptions.Len()), nil
 }

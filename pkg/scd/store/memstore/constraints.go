@@ -32,7 +32,7 @@ func (r *repo) SearchConstraints(_ context.Context, cellsVolume dssmodels.CellsV
 	}
 
 	var matched []*constraintRecord
-	for _, rec := range r.state.Constraints {
+	for _, rec := range r.state.Constraints.All() {
 		if !overlaps(rec.Volume.Cells, want) {
 			continue
 		}
@@ -54,7 +54,7 @@ func (r *repo) SearchConstraints(_ context.Context, cellsVolume dssmodels.CellsV
 }
 
 func (r *repo) GetConstraint(_ context.Context, id dssmodels.ID) (*scdmodels.Constraint, error) {
-	rec, ok := r.state.Constraints[id]
+	rec, ok := r.state.Constraints.Get(id)
 	if !ok {
 		return nil, repos.ErrNotFound
 	}
@@ -79,18 +79,18 @@ func (r *repo) UpsertConstraint(ctx context.Context, s *scdmodels.Constraint) (*
 		Volume:     s.Clone(),
 		UpdatedAt:  now,
 	}
-	r.state.Constraints[s.ID] = rec
+	r.state.Constraints.Set(s.ID, rec)
 	return rec.toModel(), nil
 }
 
 func (r *repo) DeleteConstraint(_ context.Context, id dssmodels.ID) error {
-	if _, ok := r.state.Constraints[id]; !ok {
+	if _, ok := r.state.Constraints.Get(id); !ok {
 		return repos.ErrNotFound
 	}
-	delete(r.state.Constraints, id)
+	r.state.Constraints.Delete(id)
 	return nil
 }
 
 func (r *repo) CountConstraints(_ context.Context) (int64, error) {
-	return int64(len(r.state.Constraints)), nil
+	return int64(r.state.Constraints.Len()), nil
 }

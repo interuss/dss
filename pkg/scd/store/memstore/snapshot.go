@@ -1,6 +1,7 @@
 package memstore
 
 import (
+	"github.com/interuss/dss/pkg/memstore"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	modelspb "github.com/interuss/dss/pkg/pb"
 	"github.com/interuss/dss/pkg/pb/raftpb"
@@ -12,12 +13,12 @@ import (
 
 func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 	snap := &snapshotpb.Snapshot{
-		Constraints:        make(map[string]*snapshotpb.Constraint, len(r.state.Constraints)),
-		Subscriptions:      make(map[string]*snapshotpb.Subscription, len(r.state.Subscriptions)),
-		OperationalIntents: make(map[string]*snapshotpb.OperationalIntent, len(r.state.OperationalIntents)),
-		Availabilities:     make(map[string]*snapshotpb.Availability, len(r.state.Availabilities)),
+		Constraints:        make(map[string]*snapshotpb.Constraint, r.state.Constraints.Len()),
+		Subscriptions:      make(map[string]*snapshotpb.Subscription, r.state.Subscriptions.Len()),
+		OperationalIntents: make(map[string]*snapshotpb.OperationalIntent, r.state.OperationalIntents.Len()),
+		Availabilities:     make(map[string]*snapshotpb.Availability, r.state.Availabilities.Len()),
 	}
-	for id, rec := range r.state.Constraints {
+	for id, rec := range r.state.Constraints.All() {
 		snap.Constraints[id.String()] = &snapshotpb.Constraint{
 			Manager:    rec.Manager.String(),
 			Version:    int32(rec.Version),
@@ -26,7 +27,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			UpdatedAt:  timestamppb.New(rec.UpdatedAt),
 		}
 	}
-	for id, rec := range r.state.Subscriptions {
+	for id, rec := range r.state.Subscriptions.All() {
 		snap.Subscriptions[id.String()] = &snapshotpb.Subscription{
 			Manager:                     rec.Manager.String(),
 			NotificationIndex:           int64(rec.NotificationIndex),
@@ -40,7 +41,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			UpdatedAt:                   timestamppb.New(rec.UpdatedAt),
 		}
 	}
-	for id, rec := range r.state.OperationalIntents {
+	for id, rec := range r.state.OperationalIntents.All() {
 		state, err := rec.State.ToProto()
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "Failed to encode state of operational intent %s", id)
@@ -61,7 +62,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			Volume:          rec.CellsVolume4D.ToProto(),
 		}
 	}
-	for uss, rec := range r.state.Availabilities {
+	for uss, rec := range r.state.Availabilities.All() {
 		availability, err := rec.Availability.ToProto()
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "Failed to encode availability of USS %s", uss)
@@ -89,15 +90,13 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 		return stacktrace.NewError("Expected an SCD snapshot, got %T", s.GetAppSnapshot())
 	}
 
-	restored := state{
-		Constraints:        make(map[dssmodels.ID]*constraintRecord, len(snap.GetConstraints())),
-		Subscriptions:      make(map[dssmodels.ID]*subscriptionRecord, len(snap.GetSubscriptions())),
-		OperationalIntents: make(map[dssmodels.ID]*operationalIntentRecord, len(snap.GetOperationalIntents())),
-		Availabilities:     make(map[dssmodels.Manager]*availabilityRecord, len(snap.GetAvailabilities())),
-	}
+	constraints := make(map[dssmodels.ID]*constraintRecord, len(snap.GetConstraints()))
+	subs := make(map[dssmodels.ID]*subscriptionRecord, len(snap.GetSubscriptions()))
+	ois := make(map[dssmodels.ID]*operationalIntentRecord, len(snap.GetOperationalIntents()))
+	avails := make(map[dssmodels.Manager]*availabilityRecord, len(snap.GetAvailabilities()))
 	for key, pb := range snap.GetConstraints() {
 		id := dssmodels.ID(key)
-		restored.Constraints[id] = &constraintRecord{
+		constraints[id] = &constraintRecord{
 			ID:         id,
 			Manager:    dssmodels.Manager(pb.GetManager()),
 			Version:    scdmodels.VersionNumber(pb.GetVersion()),
@@ -108,7 +107,7 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 	}
 	for key, pb := range snap.GetSubscriptions() {
 		id := dssmodels.ID(key)
-		restored.Subscriptions[id] = &subscriptionRecord{
+		subs[id] = &subscriptionRecord{
 			ID:                          id,
 			Manager:                     dssmodels.Manager(pb.GetManager()),
 			NotificationIndex:           int(pb.GetNotificationIndex()),
@@ -140,7 +139,7 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 		if err != nil {
 			return stacktrace.Propagate(err, "Failed to decode past OVNs of operational intent %s", id)
 		}
-		restored.OperationalIntents[id] = &operationalIntentRecord{
+		ois[id] = &operationalIntentRecord{
 			ID:              id,
 			Manager:         dssmodels.Manager(pb.GetManager()),
 			Version:         scdmodels.VersionNumber(pb.GetVersion()),
@@ -159,13 +158,19 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 		if err := availability.FromProto(pb.GetAvailability()); err != nil {
 			return stacktrace.Propagate(err, "Failed to decode availability of USS %s", uss)
 		}
-		restored.Availabilities[uss] = &availabilityRecord{
+		avails[uss] = &availabilityRecord{
 			Uss:          uss,
 			Availability: availability,
 			UpdatedAt:    pb.GetUpdatedAt().AsTime(),
 		}
 	}
 
+	restored := state{
+		Constraints:        memstore.NewTable(constraints),
+		Subscriptions:      memstore.NewTable(subs),
+		OperationalIntents: memstore.NewTable(ois),
+		Availabilities:     memstore.NewTable(avails),
+	}
 	if snap.GetEvictionConfig() != nil {
 		restored.EvictionConfig = new(dssmodels.EvictionConfig)
 		if err := restored.EvictionConfig.FromProto(snap.GetEvictionConfig()); err != nil {
@@ -178,6 +183,7 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 	restored.EvictionDisabled = snap.GetEvictionDisabled()
 
 	r.state = restored
+	r.Checkpoint()
 	return nil
 }
 
