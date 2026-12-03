@@ -49,7 +49,7 @@ type Consensus struct {
 	metrics    *metrics
 }
 
-func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit) (*Consensus, error) {
+func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit) (*Consensus, error) {
 	storage, nodeID, hasState, err := newStorage(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries, connectParams.Purge)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to initialize storage")

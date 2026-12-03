@@ -11,14 +11,23 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
+func (r *repo) GetSnapshot() func() (*raftpb.Snapshot, error) {
+	s := r.state
+	s.Constraints = s.Constraints.Clone()
+	s.Subscriptions = s.Subscriptions.Clone()
+	s.OperationalIntents = s.OperationalIntents.Clone()
+	s.Availabilities = s.Availabilities.Clone()
+	return s.snapshot
+}
+
+func (s state) snapshot() (*raftpb.Snapshot, error) {
 	snap := &snapshotpb.Snapshot{
-		Constraints:        make(map[string]*snapshotpb.Constraint, r.state.Constraints.Len()),
-		Subscriptions:      make(map[string]*snapshotpb.Subscription, r.state.Subscriptions.Len()),
-		OperationalIntents: make(map[string]*snapshotpb.OperationalIntent, r.state.OperationalIntents.Len()),
-		Availabilities:     make(map[string]*snapshotpb.Availability, r.state.Availabilities.Len()),
+		Constraints:        make(map[string]*snapshotpb.Constraint, s.Constraints.Len()),
+		Subscriptions:      make(map[string]*snapshotpb.Subscription, s.Subscriptions.Len()),
+		OperationalIntents: make(map[string]*snapshotpb.OperationalIntent, s.OperationalIntents.Len()),
+		Availabilities:     make(map[string]*snapshotpb.Availability, s.Availabilities.Len()),
 	}
-	for id, rec := range r.state.Constraints.All() {
+	for id, rec := range s.Constraints.All() {
 		snap.Constraints[id.String()] = &snapshotpb.Constraint{
 			Manager:    rec.Manager.String(),
 			Version:    int32(rec.Version),
@@ -27,7 +36,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			UpdatedAt:  timestamppb.New(rec.UpdatedAt),
 		}
 	}
-	for id, rec := range r.state.Subscriptions.All() {
+	for id, rec := range s.Subscriptions.All() {
 		snap.Subscriptions[id.String()] = &snapshotpb.Subscription{
 			Manager:                     rec.Manager.String(),
 			NotificationIndex:           int64(rec.NotificationIndex),
@@ -41,7 +50,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			UpdatedAt:                   timestamppb.New(rec.UpdatedAt),
 		}
 	}
-	for id, rec := range r.state.OperationalIntents.All() {
+	for id, rec := range s.OperationalIntents.All() {
 		state, err := rec.State.ToProto()
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "Failed to encode state of operational intent %s", id)
@@ -62,7 +71,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			Volume:          rec.CellsVolume4D.ToProto(),
 		}
 	}
-	for uss, rec := range r.state.Availabilities.All() {
+	for uss, rec := range s.Availabilities.All() {
 		availability, err := rec.Availability.ToProto()
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "Failed to encode availability of USS %s", uss)
@@ -73,13 +82,13 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 		}
 	}
 
-	if r.state.EvictionConfig != nil {
-		snap.EvictionConfig = r.state.EvictionConfig.ToProto()
+	if s.EvictionConfig != nil {
+		snap.EvictionConfig = s.EvictionConfig.ToProto()
 	}
-	if !r.state.LastEviction.IsZero() {
-		snap.LastEviction = timestamppb.New(r.state.LastEviction)
+	if !s.LastEviction.IsZero() {
+		snap.LastEviction = timestamppb.New(s.LastEviction)
 	}
-	snap.EvictionDisabled = r.state.EvictionDisabled
+	snap.EvictionDisabled = s.EvictionDisabled
 
 	return &raftpb.Snapshot{AppSnapshot: &raftpb.Snapshot_ScdSnapshot{ScdSnapshot: snap}}, nil
 }

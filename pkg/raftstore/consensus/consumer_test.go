@@ -38,7 +38,9 @@ func TestConsumerStopsOnPurgeError(t *testing.T) {
 		SnapshotIntervalEntries: 1000,
 		Insecure:                true,
 		Purge:                   params.PurgeParameters{MaxSnapshots: 2, Interval: purgeInterval},
-	}, func() (*proposalpb.Snapshot, error) { return &proposalpb.Snapshot{}, nil }, commitC)
+	}, func() func() (*proposalpb.Snapshot, error) {
+		return func() (*proposalpb.Snapshot, error) { return &proposalpb.Snapshot{}, nil }
+	}, commitC)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, c.Stop(context.Background()))

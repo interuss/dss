@@ -62,6 +62,11 @@ func (t *Table[K, V]) Keys() iter.Seq[K] {
 	return maps.Keys(t.items)
 }
 
+// Clone returns a table with the current items, which are shared and must not be modified in place.
+func (t *Table[K, V]) Clone() *Table[K, V] {
+	return NewTable(maps.Clone(t.items))
+}
+
 // Checkpoint saves the current state.
 func (t *Table[K, V]) Checkpoint() {
 	clear(t.undo)
