@@ -177,6 +177,7 @@ func (x *DeleteExpiredRepoCall) GetParameters() *Parameters {
 	return nil
 }
 
+// GetStateRepoCall returns the eviction settings, the time of the last cleanup job and whether the jobs are disabled.
 type GetStateRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -213,6 +214,7 @@ func (*GetStateRepoCall) Descriptor() ([]byte, []int) {
 	return file_eviction_eviction_proto_rawDescGZIP(), []int{3}
 }
 
+// SetConfigRepoCall replaces the eviction settings of the group and returns the stored settings.
 type SetConfigRepoCall struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Replaces the stored eviction settings.
@@ -258,9 +260,10 @@ func (x *SetConfigRepoCall) GetConfig() *Config {
 	return nil
 }
 
+// SetDisabledRepoCall disables or enables the scheduled cleanup jobs of the group.
 type SetDisabledRepoCall struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Whether the scheduled cleanup jobs are disabled.
+	// Whether the scheduled cleanup jobs should be disabled.
 	Disabled      bool `protobuf:"varint,1,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

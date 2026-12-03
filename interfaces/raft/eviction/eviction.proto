@@ -29,14 +29,17 @@ message DeleteExpiredRepoCall {
     Parameters parameters = 1;
 }
 
+// GetStateRepoCall returns the eviction settings, the time of the last cleanup job and whether the jobs are disabled.
 message GetStateRepoCall {}
 
+// SetConfigRepoCall replaces the eviction settings of the group and returns the stored settings.
 message SetConfigRepoCall {
     // Replaces the stored eviction settings.
     Config config = 1;
 }
 
+// SetDisabledRepoCall disables or enables the scheduled cleanup jobs of the group.
 message SetDisabledRepoCall {
-    // Whether the scheduled cleanup jobs are disabled.
+    // Whether the scheduled cleanup jobs should be disabled.
     bool disabled = 1;
 }
