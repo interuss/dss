@@ -42,6 +42,8 @@ type storage struct {
 	*raft.MemoryStorage
 
 	wal *wal.WAL
+	// walMu serializes wal.Sync, which doesn't lock the WAL, with the WAL writes of triggerSnapshot.
+	walMu sync.Mutex
 
 	snapper *snap.Snapshotter
 
@@ -332,16 +334,22 @@ func (s *storage) save(snapshot *raftpb.Snapshot) error {
 func (s *storage) triggerSnapshot(appliedIndex uint64, confState *raftpb.ConfState, data []byte) error {
 	s.logger.Info("triggering snapshot", zap.Uint64("appliedIndex", appliedIndex))
 	snap, err := s.CreateSnapshot(appliedIndex, confState, data)
+	if errors.Is(err, raft.ErrSnapOutOfDate) {
+		s.logger.Warn("snapshot out of date", zap.Uint64("appliedIndex", appliedIndex))
+		return nil
+	}
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to create snapshot from raft memory storage")
 	}
 
+	s.walMu.Lock()
 	err = s.save(snap)
+	if err == nil {
+		err = s.wal.ReleaseLockTo(snap.GetMetadata().GetIndex())
+	}
+	s.walMu.Unlock()
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to save snapshot")
-	}
-	if err := s.wal.ReleaseLockTo(snap.GetMetadata().GetIndex()); err != nil {
-		return stacktrace.Propagate(err, "failed to release the WAL")
 	}
 
 	compactIndex := uint64(1)
@@ -382,7 +390,10 @@ func (s *storage) handleReceivedState(snapshot *raftpb.Snapshot, hardState *raft
 	if !raft.IsEmptySnap(snapshot) {
 		// the hard state must be on disk before the purge can delete the released segments
 		// (see https://github.com/etcd-io/etcd/issues/10219)
-		if err := s.wal.Sync(); err != nil {
+		s.walMu.Lock()
+		err = s.wal.Sync()
+		s.walMu.Unlock()
+		if err != nil {
 			return stacktrace.Propagate(err, "failed to sync the WAL")
 		}
 		err := s.ApplySnapshot(snapshot)

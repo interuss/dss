@@ -1,6 +1,7 @@
 package memstore
 
 import (
+	"github.com/interuss/dss/pkg/memstore"
 	"github.com/interuss/dss/pkg/memstore/utils"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/pb/raftpb"
@@ -9,12 +10,19 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
+func (r *repo) GetSnapshot() func() (*raftpb.Snapshot, error) {
+	s := r.state
+	s.ISAs = s.ISAs.Clone()
+	s.Subscriptions = s.Subscriptions.Clone()
+	return s.snapshot
+}
+
+func (s state) snapshot() (*raftpb.Snapshot, error) {
 	snap := &snapshotpb.Snapshot{
-		Isas:          make(map[string]*snapshotpb.ISA, len(r.state.ISAs)),
-		Subscriptions: make(map[string]*snapshotpb.Subscription, len(r.state.Subscriptions)),
+		Isas:          make(map[string]*snapshotpb.ISA, s.ISAs.Len()),
+		Subscriptions: make(map[string]*snapshotpb.Subscription, s.Subscriptions.Len()),
 	}
-	for id, rec := range r.state.ISAs {
+	for id, rec := range s.ISAs.All() {
 		snap.Isas[id.String()] = &snapshotpb.ISA{
 			Url:        rec.URL,
 			Owner:      rec.Owner.String(),
@@ -27,7 +35,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			UpdatedAt:  timestamppb.New(rec.UpdatedAt),
 		}
 	}
-	for id, rec := range r.state.Subscriptions {
+	for id, rec := range s.Subscriptions.All() {
 		snap.Subscriptions[id.String()] = &snapshotpb.Subscription{
 			Url:               rec.URL,
 			NotificationIndex: int32(rec.NotificationIndex),
@@ -42,13 +50,13 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 		}
 	}
 
-	if r.state.EvictionConfig != nil {
-		snap.EvictionConfig = r.state.EvictionConfig.ToProto()
+	if s.EvictionConfig != nil {
+		snap.EvictionConfig = s.EvictionConfig.ToProto()
 	}
-	if !r.state.LastEviction.IsZero() {
-		snap.LastEviction = timestamppb.New(r.state.LastEviction)
+	if !s.LastEviction.IsZero() {
+		snap.LastEviction = timestamppb.New(s.LastEviction)
 	}
-	snap.EvictionDisabled = r.state.EvictionDisabled
+	snap.EvictionDisabled = s.EvictionDisabled
 
 	return &raftpb.Snapshot{AppSnapshot: &raftpb.Snapshot_RidSnapshot{RidSnapshot: snap}}, nil
 }
@@ -59,13 +67,11 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 		return stacktrace.NewError("Expected an RID snapshot, got %T", s.GetAppSnapshot())
 	}
 
-	restored := state{
-		ISAs:          make(map[dssmodels.ID]*isaRecord, len(snap.GetIsas())),
-		Subscriptions: make(map[dssmodels.ID]*subscriptionRecord, len(snap.GetSubscriptions())),
-	}
+	isas := make(map[dssmodels.ID]*isaRecord, len(snap.GetIsas()))
+	subs := make(map[dssmodels.ID]*subscriptionRecord, len(snap.GetSubscriptions()))
 	for key, pb := range snap.GetIsas() {
 		id := dssmodels.ID(key)
-		restored.ISAs[id] = &isaRecord{
+		isas[id] = &isaRecord{
 			ID:         id,
 			URL:        pb.GetUrl(),
 			Owner:      dssmodels.Owner(pb.GetOwner()),
@@ -80,7 +86,7 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 	}
 	for key, pb := range snap.GetSubscriptions() {
 		id := dssmodels.ID(key)
-		restored.Subscriptions[id] = &subscriptionRecord{
+		subs[id] = &subscriptionRecord{
 			ID:                id,
 			URL:               pb.GetUrl(),
 			NotificationIndex: int(pb.GetNotificationIndex()),
@@ -95,6 +101,10 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 		}
 	}
 
+	restored := state{
+		ISAs:          memstore.NewTable(isas),
+		Subscriptions: memstore.NewTable(subs),
+	}
 	if snap.GetEvictionConfig() != nil {
 		restored.EvictionConfig = new(dssmodels.EvictionConfig)
 		if err := restored.EvictionConfig.FromProto(snap.GetEvictionConfig()); err != nil {
@@ -107,5 +117,6 @@ func (r *repo) RestoreFromSnapshot(s *raftpb.Snapshot) error {
 	restored.EvictionDisabled = snap.GetEvictionDisabled()
 
 	r.state = restored
+	r.Checkpoint()
 	return nil
 }

@@ -18,7 +18,7 @@ func (rec *availabilityRecord) toModel() *scdmodels.UssAvailabilityStatus {
 }
 
 func (r *repo) GetUssAvailability(_ context.Context, id dssmodels.Manager) (*scdmodels.UssAvailabilityStatus, error) {
-	rec, ok := r.state.Availabilities[id]
+	rec, ok := r.state.Availabilities.Get(id)
 	if !ok {
 		return nil, repos.ErrNotFound
 	}
@@ -33,6 +33,6 @@ func (r *repo) UpsertUssAvailability(ctx context.Context, s *scdmodels.UssAvaila
 		Availability: s.Availability,
 		UpdatedAt:    now,
 	}
-	r.state.Availabilities[s.Uss] = rec
+	r.state.Availabilities.Set(s.Uss, rec)
 	return rec.toModel(), nil
 }

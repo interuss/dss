@@ -1,6 +1,8 @@
 package memstore
 
 import (
+	"maps"
+
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/pb/auxpb/snapshotpb"
 	"github.com/interuss/dss/pkg/pb/raftpb"
@@ -8,19 +10,27 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
-	snap := &snapshotpb.Snapshot{
-		Participants: make([]*snapshotpb.Participant, 0, len(r.state.Participants)),
-		Heartbeats:   make([]*snapshotpb.Heartbeat, 0, len(r.state.Heartbeats)),
+func (r *repo) GetSnapshot() func() (*raftpb.Snapshot, error) {
+	s := state{
+		Participants: maps.Clone(r.state.Participants),
+		Heartbeats:   maps.Clone(r.state.Heartbeats),
 	}
-	for loc, p := range r.state.Participants {
+	return s.snapshot
+}
+
+func (s state) snapshot() (*raftpb.Snapshot, error) {
+	snap := &snapshotpb.Snapshot{
+		Participants: make([]*snapshotpb.Participant, 0, len(s.Participants)),
+		Heartbeats:   make([]*snapshotpb.Heartbeat, 0, len(s.Heartbeats)),
+	}
+	for loc, p := range s.Participants {
 		snap.Participants = append(snap.Participants, &snapshotpb.Participant{
 			Locality:       string(loc),
 			PublicEndpoint: p.PublicEndpoint,
 			UpdatedAt:      timestamppb.New(p.UpdatedAt),
 		})
 	}
-	for key, hb := range r.state.Heartbeats {
+	for key, hb := range s.Heartbeats {
 		snap.Heartbeats = append(snap.Heartbeats, &snapshotpb.Heartbeat{
 			Locality:                    string(key.Locality),
 			Source:                      key.Source,
