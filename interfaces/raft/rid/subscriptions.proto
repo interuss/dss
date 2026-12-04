@@ -8,23 +8,29 @@ option go_package = "github.com/interuss/dss/pkg/pb/ridpb";
 
 message Subscription {
     bytes id = 1;
+    // Base URL for the USS's implementation of the USS API, including the POST identification_service_areas endpoint
+    // where notifications for this Subscription will be received.
     string url = 2;
     string owner = 3;
+    // Locality of the DSS instance that wrote the subscription.
     string writer = 4;
     models.CellsVolume4D volume = 5;
 }
 
 // Operations
 
+// CreateSubscriptionOperation creates the subscription.
 message CreateSubscriptionOperation {
     Subscription subscription = 1;
 }
 
+// UpdateSubscriptionOperation updates the subscription if it is owned by the requester.
 message UpdateSubscriptionOperation {
     Subscription subscription = 1;
     string version = 2;
 }
 
+// DeleteSubscriptionOperation deletes the subscription if it is owned by the requester.
 message DeleteSubscriptionOperation {
     bytes id = 1;
     string owner = 2;
@@ -33,40 +39,50 @@ message DeleteSubscriptionOperation {
 
 // Repository requests
 
+// GetSubscriptionRepoCall returns the subscription by its ID.
 message GetSubscriptionRepoCall {
     bytes id = 1;
 }
 
+// InsertSubscriptionRepoCall creates a new subscription.
 message InsertSubscriptionRepoCall {
     Subscription subscription = 1;
 }
 
+// UpdateSubscriptionRepoCall updates the subscription if it exists at the given version.
 message UpdateSubscriptionRepoCall {
     Subscription subscription = 1;
     string version = 2;
 }
 
+// DeleteSubscriptionRepoCall deletes the subscription if it exists at the given version.
 message DeleteSubscriptionRepoCall {
     bytes id = 1;
     string version = 2;
 }
 
+// SearchSubscriptionsRepoCall returns the subscriptions intersecting the cells.
 message SearchSubscriptionsRepoCall {
     repeated uint64 cells = 1;
 }
 
+// SearchSubscriptionsByOwnerRepoCall returns the subscriptions of the owner intersecting the cells.
 message SearchSubscriptionsByOwnerRepoCall {
     repeated uint64 cells = 1;
     string owner = 2;
 }
 
+// UpdateNotificationIdxsInCellsRepoCall increments the notification index of the subscriptions intersecting the cells
+// and returns them.
 message UpdateNotificationIdxsInCellsRepoCall {
     repeated uint64 cells = 1;
 }
 
+// MaxSubscriptionCountInCellsByOwnerRepoCall returns the highest number of subscriptions of the owner in any of the cells.
 message MaxSubscriptionCountInCellsByOwnerRepoCall {
     repeated uint64 cells = 1;
     string owner = 2;
 }
 
+// CountSubscriptionsRepoCall returns the number of stored subscriptions.
 message CountSubscriptionsRepoCall {}
