@@ -7,6 +7,8 @@ option go_package = "github.com/interuss/dss/pkg/pb/raftpb";
 message Member {
     string peer_url = 1;
     bool learner = 2;
+    // auto_promote is set if the learner should promote itself to voter once it has caught up.
+    bool auto_promote = 3;
 }
 
 // ConfChangeContext is used as the raftpb.ConfChange and raftpb.ConfChangeV2 Context.
@@ -16,4 +18,6 @@ message ConfChangeContext {
     string id = 1;
     // peer_url is the URL of the node added by the config change.
     string peer_url = 2;
+    // auto_promote is set when the node is added as a learner that promotes itself to voter once it has caught up.
+    bool auto_promote = 3;
 }

@@ -31,6 +31,8 @@ type confChangeContext struct {
 	ID string
 	// URL is the URL of the node added by the config change.
 	URL string
+	// AutoPromote is set when the node is added as a learner that promotes itself to voter once it has caught up.
+	AutoPromote bool
 }
 
 // consumer drives the Raft Ready loop and applies committed entries and snapshots
@@ -367,13 +369,13 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal config change context")
 		}
-		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl()}
+		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote()}
 	}
 
 	if len(cc.GetChanges()) != 1 {
 		err = stacktrace.NewErrorWithCode(dsserr.BadRequest, "expected exactly one change, got %d", len(cc.GetChanges()))
 	} else {
-		err = c.membership.ValidateConfChange(cc.GetChanges()[0], cctx.URL)
+		err = c.membership.ValidateConfChange(cc.GetChanges()[0], cctx.URL, cctx.AutoPromote)
 	}
 	if err != nil {
 		c.logger.Warn("rejecting config change", zap.String("id", cctx.ID), zap.Error(err))
@@ -392,7 +394,7 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if c.membership.IsMember(change.GetNodeId()) {
 			c.membership.SetLearner(change.GetNodeId(), learner)
 		} else {
-			c.membership.AddNode(change.GetNodeId(), membership.Member{URL: cctx.URL, Learner: learner})
+			c.membership.AddNode(change.GetNodeId(), membership.Member{URL: cctx.URL, Learner: learner, AutoPromote: cctx.AutoPromote})
 		}
 
 	case raftpb.ConfChangeRemoveNode:
