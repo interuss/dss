@@ -7,15 +7,16 @@ import (
 )
 
 var (
-	GetThisRaftNodeSecurity       = []api.AuthorizationOption{}
-	CreateRaftGroupSecurity       = []api.AuthorizationOption{}
-	GetRaftGroupSecurity          = []api.AuthorizationOption{}
-	CreateRaftGroupMemberSecurity = []api.AuthorizationOption{}
-	DeleteRaftGroupMemberSecurity = []api.AuthorizationOption{}
-	GetEvictionStateSecurity      = []api.AuthorizationOption{}
-	PutEvictionConfigSecurity     = []api.AuthorizationOption{}
-	PutEvictionDisabledSecurity   = []api.AuthorizationOption{}
-	CreateEvictionRunSecurity     = []api.AuthorizationOption{}
+	GetThisRaftNodeSecurity           = []api.AuthorizationOption{}
+	CreateRaftGroupSecurity           = []api.AuthorizationOption{}
+	GetRaftGroupSecurity              = []api.AuthorizationOption{}
+	CreateRaftGroupMemberSecurity     = []api.AuthorizationOption{}
+	DeleteRaftGroupMemberSecurity     = []api.AuthorizationOption{}
+	PutRaftGroupMemberLearnerSecurity = []api.AuthorizationOption{}
+	GetEvictionStateSecurity          = []api.AuthorizationOption{}
+	PutEvictionConfigSecurity         = []api.AuthorizationOption{}
+	PutEvictionDisabledSecurity       = []api.AuthorizationOption{}
+	CreateEvictionRunSecurity         = []api.AuthorizationOption{}
 )
 
 type GetThisRaftNodeRequest struct {
@@ -140,7 +141,7 @@ type DeleteRaftGroupMemberRequest struct {
 	// Name of the Raft group.
 	GroupName RaftGroupName
 
-	// ID of the node to remove.
+	// ID of the node in the Raft group.
 	NodeId string
 
 	// The result of attempting to authorize this request
@@ -162,6 +163,46 @@ type DeleteRaftGroupMemberResponseSet struct {
 
 	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
 	Response404 *ErrorResponse
+
+	// Auto-generated internal server error response
+	Response500 *api.InternalServerErrorBody
+}
+
+type PutRaftGroupMemberLearnerRequest struct {
+	// Name of the Raft group.
+	GroupName RaftGroupName
+
+	// ID of the node in the Raft group.
+	NodeId string
+
+	// The data contained in the body of this request, if it parsed correctly
+	Body *RaftNodeLearner
+
+	// The error encountered when attempting to parse the body of this request
+	BodyParseError error
+
+	// The result of attempting to authorize this request
+	Auth api.AuthorizationResult
+}
+
+const PutRaftGroupMemberLearnerOperationID = "adminv1.PutRaftGroupMemberLearner"
+
+func (request *PutRaftGroupMemberLearnerRequest) OperationID() string {
+	return PutRaftGroupMemberLearnerOperationID
+}
+
+type PutRaftGroupMemberLearnerResponseSet struct {
+	// The node was promoted or demoted.
+	Response204 *api.EmptyResponseBody
+
+	// The request was not properly formed, the node ID is invalid, or the change would lead to an invalid membership, e.g. the node is not a member, or is already a learner or a voter.
+	Response400 *ErrorResponse
+
+	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
+	Response404 *ErrorResponse
+
+	// This DSS node is not a member of the Raft group.
+	Response503 *ErrorResponse
 
 	// Auto-generated internal server error response
 	Response500 *api.InternalServerErrorBody
@@ -302,7 +343,7 @@ type Implementation interface {
 	// Retrieve the specified Raft group, as known by this DSS node
 	GetRaftGroup(ctx context.Context, req *GetRaftGroupRequest) GetRaftGroupResponseSet
 
-	// Add a node to a Raft group, as a voter
+	// Add a node to a Raft group, as a voter or a learner
 	// ---
 	// The request must be sent to a member of the group, and the node to add is another DSS node, which must be running and waiting: this member reads the ID of the node from the node itself, then adds it. A node started with an empty data directory waits to be added. The request returns once the change is adopted by the group.
 	CreateRaftGroupMember(ctx context.Context, req *CreateRaftGroupMemberRequest) CreateRaftGroupMemberResponseSet
@@ -311,6 +352,11 @@ type Implementation interface {
 	// ---
 	// The ID of the removed node is retired permanently: it can never be added again to the group. A voter cannot be removed if the group would be left with fewer than 3 voters. The request returns once the change is adopted by the group.
 	DeleteRaftGroupMember(ctx context.Context, req *DeleteRaftGroupMemberRequest) DeleteRaftGroupMemberResponseSet
+
+	// Promote a learner to voter, or demote a voter to learner
+	// ---
+	// A voter cannot be demoted if the group would be left with fewer than 3 voters. The request returns once the change is adopted by the group.
+	PutRaftGroupMemberLearner(ctx context.Context, req *PutRaftGroupMemberLearnerRequest) PutRaftGroupMemberLearnerResponseSet
 
 	// Retrieve the eviction settings of a Raft group and the last run of its cleanup jobs
 	GetEvictionState(ctx context.Context, req *GetEvictionStateRequest) GetEvictionStateResponseSet

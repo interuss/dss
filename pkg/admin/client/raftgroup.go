@@ -129,8 +129,8 @@ func (g *RaftGroup) Members(ctx context.Context) (*restapi.RaftGroup, error) {
 	}
 }
 
-func (g *RaftGroup) AddNode(ctx context.Context, peerURL string) (*restapi.RaftNode, error) {
-	resp, err := g.client.CreateRaftGroupMember(ctx, g.name, &restapi.CreateRaftGroupMemberParameters{Url: peerURL})
+func (g *RaftGroup) AddNode(ctx context.Context, peerURL string, learner bool) (*restapi.RaftNode, error) {
+	resp, err := g.client.CreateRaftGroupMember(ctx, g.name, &restapi.CreateRaftGroupMemberParameters{Url: peerURL, Learner: &learner})
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
 	}
@@ -164,6 +164,28 @@ func (g *RaftGroup) RemoveNode(ctx context.Context, nodeID string) error {
 		return responseError(http.StatusBadRequest, resp.Response400.Message)
 	case resp.Response404 != nil:
 		return responseError(http.StatusNotFound, resp.Response404.Message)
+	case resp.Response500 != nil:
+		return responseError(http.StatusInternalServerError, &resp.Response500.ErrorMessage)
+	default:
+		return stacktrace.NewError("no response received from the admin API")
+	}
+}
+
+// SetLearner demotes the member to learner, or promotes it to voter.
+func (g *RaftGroup) SetLearner(ctx context.Context, nodeID string, learner bool) error {
+	resp, err := g.client.PutRaftGroupMemberLearner(ctx, g.name, nodeID, &restapi.RaftNodeLearner{Learner: learner})
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
+	}
+	switch {
+	case resp.Response204 != nil:
+		return nil
+	case resp.Response400 != nil:
+		return responseError(http.StatusBadRequest, resp.Response400.Message)
+	case resp.Response404 != nil:
+		return responseError(http.StatusNotFound, resp.Response404.Message)
+	case resp.Response503 != nil:
+		return responseError(http.StatusServiceUnavailable, resp.Response503.Message)
 	case resp.Response500 != nil:
 		return responseError(http.StatusInternalServerError, &resp.Response500.ErrorMessage)
 	default:
