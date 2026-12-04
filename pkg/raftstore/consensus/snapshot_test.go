@@ -3,6 +3,7 @@ package consensus
 import (
 	"errors"
 	"testing"
+	"time"
 
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	ridsnapshotpb "github.com/interuss/dss/pkg/pb/ridpb/snapshotpb"
@@ -35,7 +36,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := encodeSnapshot(tt.members, tt.removed, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
+			data, err := encodeSnapshot(tt.members, tt.removed, nil, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
 			require.NoError(t, err)
 			got, err := decodeSnapshot(data)
 			require.NoError(t, err)
@@ -47,18 +48,38 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSnapshotAppliedProposals(t *testing.T) {
+	older := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	newest := older.Add(30 * time.Second)
+	applied := map[string]time.Time{
+		"00000000-0000-4000-8000-000000000001": older,
+		"00000000-0000-4000-8000-000000000002": newest,
+	}
+
+	data, err := encodeSnapshot(memberMap{1: {URL: "https://node1:9011"}}, memberMap{}, applied, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
+	require.NoError(t, err)
+	got, err := decodeSnapshot(data)
+	require.NoError(t, err)
+
+	require.Equal(t, applied, got.AppliedProposals)
+	require.Equal(t, newest, got.NewestProposal)
+}
+
 func TestEncodeSnapshotErrors(t *testing.T) {
 	members := memberMap{1: {URL: "https://node1:9011"}}
 
-	_, err := encodeSnapshot(members, memberMap{}, func() (*proposalpb.Snapshot, error) {
+	_, err := encodeSnapshot(members, memberMap{}, nil, func() (*proposalpb.Snapshot, error) {
 		return nil, errors.New("snapshot failed")
 	})
 	require.Error(t, err)
 
-	_, err = encodeSnapshot(members, memberMap{}, func() (*proposalpb.Snapshot, error) {
+	_, err = encodeSnapshot(members, memberMap{}, nil, func() (*proposalpb.Snapshot, error) {
 		// No AppSnapshot
 		return &proposalpb.Snapshot{}, nil
 	})
+	require.Error(t, err)
+
+	_, err = encodeSnapshot(members, memberMap{}, map[string]time.Time{"invalid": time.Now()}, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
 	require.Error(t, err)
 }
 
@@ -67,6 +88,13 @@ func TestDecodeSnapshotErrors(t *testing.T) {
 	require.Error(t, err)
 
 	data, err := proto.Marshal(&proposalpb.Snapshot{Members: map[uint64]*proposalpb.Member{1: {PeerUrl: "https://node1:9011"}}})
+	require.NoError(t, err)
+	_, err = decodeSnapshot(data)
+	require.Error(t, err)
+
+	env := ridAppSnapshot()
+	env.AppliedProposals = []*proposalpb.AppliedProposal{{Id: []byte("too short"), Timestamp: 1}}
+	data, err = proto.Marshal(env)
 	require.NoError(t, err)
 	_, err = decodeSnapshot(data)
 	require.Error(t, err)

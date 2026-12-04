@@ -19,4 +19,13 @@ message Snapshot {
         rid.snapshot.Snapshot rid_snapshot = 4;
         scd.snapshot.Snapshot scd_snapshot = 5;
     }
+
+    // Proposals applied within the deduplication window.
+    repeated AppliedProposal applied_proposals = 6;
+}
+
+message AppliedProposal {
+    bytes id = 1;
+    // Unix nanoseconds timestamp of the proposal.
+    int64 timestamp = 2;
 }

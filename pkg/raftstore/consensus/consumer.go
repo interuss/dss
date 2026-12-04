@@ -45,6 +45,7 @@ type consumer struct {
 	tracker        *proposalsTracker
 	readTracker    *readIndexTracker
 	leader         *leaderRoutines
+	leaderTracker  *leaderTracker
 	metrics        *metrics
 	getAppSnapshot func() (*proposalpb.Snapshot, error)
 	commitC        chan<- EntryCommit
@@ -53,6 +54,11 @@ type consumer struct {
 	readyC    chan struct{} // closed once this node is a member of the group and knows its leader
 	stopC     chan struct{} // when closed, signals shutdown to the raft updates consumer goroutine
 	doneC     chan struct{} // closed when the raft updates consumer exits
+
+	// appliedProposals maps the ID of the proposals applied within dedupWindow of newestProposal to their timestamp.
+	appliedProposals map[string]time.Time
+	newestProposal   time.Time
+	lastPrune        time.Time
 
 	confState     *raftpb.ConfState
 	snapshotIndex *atomic.Uint64
@@ -72,6 +78,7 @@ func newConsumer(
 	tracker *proposalsTracker,
 	readTracker *readIndexTracker,
 	leader *leaderRoutines,
+	leaderTracker *leaderTracker,
 	metrics *metrics,
 	getAppSnapshot func() (*proposalpb.Snapshot, error),
 	commitC chan<- EntryCommit,
@@ -89,12 +96,14 @@ func newConsumer(
 		tracker:          tracker,
 		readTracker:      readTracker,
 		leader:           leader,
+		leaderTracker:    leaderTracker,
 		metrics:          metrics,
 		getAppSnapshot:   getAppSnapshot,
 		commitC:          commitC,
 		readyC:           make(chan struct{}),
 		stopC:            make(chan struct{}),
 		doneC:            make(chan struct{}),
+		appliedProposals: map[string]time.Time{},
 	}
 
 	snap, err := storage.Snapshot()
@@ -111,6 +120,7 @@ func newConsumer(
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "failed to restore membership")
 		}
+		c.appliedProposals, c.newestProposal = initSnapshot.AppliedProposals, initSnapshot.NewestProposal
 		commitC <- EntryCommit{Snapshot: initSnapshot.AppSnapshot}
 	}
 
@@ -175,6 +185,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 						})
 					}
 					c.leader.set(softState.RaftState == raft.StateLeader)
+					c.leaderTracker.set(softState.Lead)
 				}
 
 				err := c.storage.handleReceivedState(raftUpdate.Snapshot, raftUpdate.HardState, raftUpdate.Entries)
@@ -201,6 +212,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 						c.logger.Error("failed to restore membership", zap.Error(err))
 						return
 					}
+					c.appliedProposals, c.newestProposal = env.AppliedProposals, env.NewestProposal
 					c.commitC <- EntryCommit{Snapshot: env.AppSnapshot}
 
 					c.confState = raftUpdate.Snapshot.GetMetadata().GetConfState()
@@ -289,7 +301,7 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 
 	start := time.Now()
 	members, removed := c.membership.clone()
-	data, err := encodeSnapshot(members, removed, c.getAppSnapshot)
+	data, err := encodeSnapshot(members, removed, c.appliedProposals, c.getAppSnapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to encode snapshot")
 	}
@@ -312,6 +324,27 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 	proposal, err := decodeProposal(data)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to decode committed proposal")
+	}
+
+	if _, ok := c.appliedProposals[proposal.ID]; ok {
+		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", proposal.ID))
+		return nil
+	}
+	if proposal.Timestamp.Before(c.newestProposal.Add(-dedupWindow)) {
+		c.tracker.untrack(proposal.ID, ProposalResult{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", proposal.ID)})
+		return nil
+	}
+	c.appliedProposals[proposal.ID] = proposal.Timestamp
+	if proposal.Timestamp.After(c.newestProposal) {
+		c.newestProposal = proposal.Timestamp
+	}
+	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
+		c.lastPrune = c.newestProposal
+		for id, ts := range c.appliedProposals {
+			if ts.Before(c.newestProposal.Add(-dedupWindow)) {
+				delete(c.appliedProposals, id)
+			}
+		}
 	}
 
 	applyDoneC := make(chan ProposalResult, 1)
