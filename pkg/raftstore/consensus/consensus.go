@@ -30,6 +30,8 @@ type Consensus struct {
 	config *raft.Config
 
 	tickInterval time.Duration
+	// retryDelay is the initial delay before retrying a request not served by Raft, doubled after each retry.
+	retryDelay time.Duration
 
 	node      *node.NodeState
 	transport *transport.Transport
@@ -38,9 +40,10 @@ type Consensus struct {
 	storage *storage
 	commitC chan<- EntryCommit
 
-	leader      *leaderRoutines
-	tracker     *proposalsTracker
-	readTracker *readIndexTracker
+	leader        *leaderRoutines
+	leaderTracker *leaderTracker
+	tracker       *proposalsTracker
+	readTracker   *readIndexTracker
 
 	// confChangeC holds a token while a config change proposed by this node is in flight.
 	confChangeC chan struct{}
@@ -71,14 +74,16 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 		publicURL:    nodeUrl.String(),
 		config:       config,
 		tickInterval: connectParams.TickInterval,
+		retryDelay:   2 * time.Duration(config.ElectionTick) * connectParams.TickInterval,
 		node:         node.NewNodeState(),
 
 		storage: storage,
 		commitC: commitC,
 
-		leader:      &leaderRoutines{},
-		tracker:     newProposalsTracker(),
-		readTracker: newReadIndexTracker(),
+		leader:        &leaderRoutines{},
+		leaderTracker: newLeaderTracker(),
+		tracker:       newProposalsTracker(),
+		readTracker:   newReadIndexTracker(),
 
 		confChangeC: make(chan struct{}, 1),
 	}
@@ -126,6 +131,7 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 		consensus.tracker,
 		consensus.readTracker,
 		consensus.leader,
+		consensus.leaderTracker,
 		consensus.metrics,
 		provider,
 		commitC,
@@ -209,17 +215,15 @@ func (c *Consensus) HandleReadPayload[Result any](ctx context.Context, payload *
 
 	ready := c.readTracker.track(proposal.ID)
 
-	err = raftNode.ReadIndex(ctx, []byte(proposal.ID))
+	_, err = c.retry[struct{}](ctx, proposal.ID, func() error {
+		if err := raftNode.ReadIndex(ctx, []byte(proposal.ID)); err != nil {
+			return stacktrace.Propagate(err, "failed to request read index from Raft")
+		}
+		return nil
+	}, ready)
 	if err != nil {
 		c.readTracker.untrack(proposal.ID)
-		return zero, stacktrace.Propagate(err, "failed to request read index from Raft")
-	}
-
-	select {
-	case <-ready:
-	case <-ctx.Done():
-		c.readTracker.untrack(proposal.ID)
-		return zero, ctx.Err()
+		return zero, err
 	}
 
 	applyDoneC := make(chan ProposalResult, 1)
@@ -256,18 +260,58 @@ func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload 
 
 	applied := c.tracker.track(proposal.ID)
 
-	err = raftNode.Propose(ctx, buf)
+	res, err := c.retry[ProposalResult](ctx, proposal.ID, func() error {
+		if err := raftNode.Propose(ctx, buf); err != nil {
+			return stacktrace.Propagate(err, "failed to propose value to Raft")
+		}
+		return nil
+	}, applied)
 	if err != nil {
 		c.tracker.untrack(proposal.ID, ProposalResult{Error: err})
-		return zero, stacktrace.Propagate(err, "failed to propose value to Raft")
+		return zero, err
 	}
+	return unwrapProposalResult[Result](proposal.Name(), res)
+}
 
-	select {
-	case res := <-applied:
-		return unwrapProposalResult[Result](proposal.Name(), res)
-	case <-ctx.Done():
-		c.tracker.untrack(proposal.ID, ProposalResult{Error: ctx.Err()})
-		return zero, ctx.Err()
+// retry calls send until done receives, ctx is done or send fails with an error other than raft.ErrProposalDropped.
+// send is called again when the leader changes, after tickInterval if it was dropped, or when done does not receive
+// within retryDelay, doubled after each retry.
+func (c *Consensus) retry[T any](ctx context.Context, proposalID string, send func() error, done <-chan T) (T, error) {
+	var zero T
+	delay := c.retryDelay
+	for {
+		leaderChanged := c.leaderTracker.changed()
+
+		wait := delay
+		err := send()
+		dropped := errors.Is(err, raft.ErrProposalDropped)
+		if dropped {
+			c.logger.Debug("dropped, retrying", zap.String("proposal_id", proposalID))
+			wait = c.tickInterval
+		} else if err != nil {
+			return zero, err
+		}
+
+		timer := time.NewTimer(wait)
+		select {
+		case res := <-done:
+			timer.Stop()
+			return res, nil
+
+		case <-ctx.Done():
+			timer.Stop()
+			return zero, ctx.Err()
+
+		case <-leaderChanged:
+			timer.Stop()
+			c.logger.Debug("leader changed, retrying", zap.String("proposal_id", proposalID))
+
+		case <-timer.C:
+			if !dropped {
+				delay *= 2
+				c.logger.Debug("not served in time, retrying", zap.String("proposal_id", proposalID))
+			}
+		}
 	}
 }
 

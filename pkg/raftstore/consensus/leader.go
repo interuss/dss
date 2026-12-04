@@ -58,6 +58,35 @@ func (l *leaderRoutines) start(r leaderRoutine) {
 	go r.fn(ctx)
 }
 
+// leaderTracker signals every change of the known leader of the group.
+type leaderTracker struct {
+	sync.Mutex
+	lead    uint64
+	changeC chan struct{} // closed and replaced every time a new leader is known
+}
+
+func newLeaderTracker() *leaderTracker {
+	return &leaderTracker{changeC: make(chan struct{})}
+}
+
+// changed returns a channel closed when a new leader is known.
+func (l *leaderTracker) changed() <-chan struct{} {
+	l.Lock()
+	defer l.Unlock()
+	return l.changeC
+}
+
+// set records lead as the known leader, raft.None if there is none.
+func (l *leaderTracker) set(lead uint64) {
+	l.Lock()
+	defer l.Unlock()
+	if lead != raft.None && lead != l.lead {
+		close(l.changeC)
+		l.changeC = make(chan struct{})
+	}
+	l.lead = lead
+}
+
 // transferLeadership hands the leadership over to the most up-to-date active voter if this node is the leader.
 func (c *Consensus) transferLeadership(ctx context.Context) {
 	raftNode, state := c.node.Get()
