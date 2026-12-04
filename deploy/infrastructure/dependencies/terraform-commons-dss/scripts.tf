@@ -25,7 +25,7 @@ resource "local_file" "dss_certs" {
     cluster_context = var.kubernetes_context_name
     namespace       = var.kubernetes_namespace
     organization    = var.certificates_organization
-    nodes_address   = var.datastore_type == "raft" ? "<ID>.${var.db_hostname_suffix}" : "<ID>.<TYPE>.${var.db_hostname_suffix}"
+    nodes_address   = var.nodes_public_address_template
     node_count      = var.node_count
   })
   filename = "${local.workspace_location}/dss-certs.sh"

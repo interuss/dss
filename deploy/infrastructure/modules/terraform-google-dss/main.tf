@@ -75,6 +75,7 @@ module "terraform-commons-dss" {
   yugabyte_internal_masters_nodes      = module.terraform-google-kubernetes.yugabyte_masters_addresses
   yugabyte_internal_tservers_nodes     = module.terraform-google-kubernetes.yugabyte_tservers_addresses
   raft_internal_nodes                  = module.terraform-google-kubernetes.raft_addresses
+  nodes_public_address_template        = module.terraform-google-kubernetes.nodes_public_address_template
   ip_gateway                           = module.terraform-google-kubernetes.ip_gateway
   ssl_policy                           = module.terraform-google-kubernetes.ssl_policy
   google_preshared_cert                = var.google_preshared_cert
