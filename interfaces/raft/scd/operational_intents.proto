@@ -3,7 +3,6 @@ syntax = "proto3";
 package scd;
 
 import "models.proto";
-import "scd/availability.proto";
 import "scd/ovn.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb/scdpb";
@@ -76,14 +75,13 @@ message UpsertOperationalIntentRepoCall {
     message OperationalIntent {
         bytes id = 1;
         string manager = 2;
-        UssAvailabilityState uss_availability = 3;
-        int32 version = 4;
-        OperationalIntentState state = 5;
-        optional OVN new_ovn = 6;
-        repeated OVN past_ovns = 7;
-        string uss_base_url = 8;
-        optional bytes subscription_id = 9;
-        models.CellsVolume4D volume = 10;
+        int32 version = 3;
+        OperationalIntentState state = 4;
+        optional OVN new_ovn = 5;
+        repeated OVN past_ovns = 6;
+        string uss_base_url = 7;
+        optional bytes subscription_id = 8;
+        models.CellsVolume4D volume = 9;
     }
 
     OperationalIntent operational_intent = 1;

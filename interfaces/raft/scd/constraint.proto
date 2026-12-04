@@ -3,7 +3,6 @@ syntax = "proto3";
 package scd;
 
 import "models.proto";
-import "scd/availability.proto";
 import "scd/ovn.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb/scdpb";
@@ -11,9 +10,8 @@ option go_package = "github.com/interuss/dss/pkg/pb/scdpb";
 message Constraint {
     bytes id = 1;
     string manager = 2;
-    UssAvailabilityState uss_availability = 3;
-    string uss_base_url = 4;
-    models.CellsVolume4D volume = 5;
+    string uss_base_url = 3;
+    models.CellsVolume4D volume = 4;
 }
 
 // Operations
