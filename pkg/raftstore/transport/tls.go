@@ -39,6 +39,7 @@ func NewTLSInfo(connectParams params.ConnectParameters, logger *zap.Logger) etcd
 		TrustedCAFile:       connectParams.TLSCAFile,
 		ClientCertAuth:      true,
 		SkipClientSANVerify: true,
+		MinVersion:          tls.VersionTLS13,
 		Logger:              logger,
 	}
 }
