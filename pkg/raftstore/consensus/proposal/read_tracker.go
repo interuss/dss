@@ -1,4 +1,4 @@
-package consensus
+package proposal
 
 import "sync"
 
@@ -11,33 +11,33 @@ type pendingRead struct {
 	done       chan struct{}
 }
 
-// readIndexTracker keeps track of pending ReadIndex requests
-type readIndexTracker struct {
-	sync.RWMutex
+// ReadTracker keeps track of pending ReadIndex requests
+type ReadTracker struct {
+	mu      sync.RWMutex
 	pending map[string]*pendingRead
 }
 
-func newReadIndexTracker() *readIndexTracker {
-	return &readIndexTracker{
+func NewReadTracker() *ReadTracker {
+	return &ReadTracker{
 		pending: make(map[string]*pendingRead),
 	}
 }
 
-// track registers a pending read and returns a channel that closes once it is safe to read local state
-func (r *readIndexTracker) track(id string) <-chan struct{} {
-	r.Lock()
-	defer r.Unlock()
+// Track registers a pending read and returns a channel that closes once it is safe to read local state
+func (r *ReadTracker) Track(id string) <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
 	p := &pendingRead{done: make(chan struct{})}
 	r.pending[id] = p
 	return p.done
 }
 
-// setIndex records the commit index a ReadState reported for id, and
+// SetIndex records the commit index a ReadState reported for id, and
 // immediately releases the waiter if appliedIndex already satisfies it.
-func (r *readIndexTracker) setIndex(id string, index uint64, appliedIndex uint64) {
-	r.Lock()
-	defer r.Unlock()
+func (r *ReadTracker) SetIndex(id string, index uint64, appliedIndex uint64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
 	p, ok := r.pending[id]
 	if !ok {
@@ -53,11 +53,11 @@ func (r *readIndexTracker) setIndex(id string, index uint64, appliedIndex uint64
 	}
 }
 
-// releaseUpTo signals and removes every pending read whose recorded index is now satisfied by appliedIndex.
+// ReleaseUpTo signals and removes every pending read whose recorded index is now satisfied by appliedIndex.
 // Must be called after every appliedIndex advance, since a read's ReadState may have arrived before the entries it depends on were applied.
-func (r *readIndexTracker) releaseUpTo(appliedIndex uint64) {
-	r.Lock()
-	defer r.Unlock()
+func (r *ReadTracker) ReleaseUpTo(appliedIndex uint64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
 	for id, p := range r.pending {
 		if p.indexKnown && p.index <= appliedIndex {
@@ -67,17 +67,17 @@ func (r *readIndexTracker) releaseUpTo(appliedIndex uint64) {
 	}
 }
 
-// untrack removes a pending read without signaling it
+// Untrack removes a pending read without signaling it
 // e.g. when the caller's context is done before a matching ReadState ever arrived.
-func (r *readIndexTracker) untrack(id string) {
-	r.Lock()
-	defer r.Unlock()
+func (r *ReadTracker) Untrack(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
 	delete(r.pending, id)
 }
 
-func (r *readIndexTracker) pendingCount() int {
-	r.RLock()
-	defer r.RUnlock()
+func (r *ReadTracker) PendingCount() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	return len(r.pending)
 }

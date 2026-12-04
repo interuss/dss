@@ -11,6 +11,7 @@ import (
 	"github.com/interuss/dss/pkg/pb/auxpb"
 	"github.com/interuss/dss/pkg/raftstore"
 	"github.com/interuss/dss/pkg/raftstore/consensus"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	raftparams "github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/stacktrace"
 	"go.uber.org/zap"
@@ -46,7 +47,7 @@ func Init(ctx context.Context, logger *zap.Logger) (*raftstore.Store[repos.Repos
 
 func (r *repo) GetRepo() repos.Repository { return r }
 
-func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, error) {
+func (r *repo) Apply(ctx context.Context, proposal proposal.Proposal) (any, error) {
 	switch req := proposal.Payload.GetAuxPayload().GetPayload().(type) {
 	case *auxpb.Payload_SaveOwnMetadata:
 		metadata := req.SaveOwnMetadata
