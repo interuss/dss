@@ -76,6 +76,7 @@ module "terraform-commons-dss" {
   yugabyte_internal_masters_nodes      = module.terraform-aws-kubernetes.yugabyte_masters_addresses
   yugabyte_internal_tservers_nodes     = module.terraform-aws-kubernetes.yugabyte_tservers_addresses
   raft_internal_nodes                  = module.terraform-aws-kubernetes.raft_addresses
+  nodes_public_address_template        = module.terraform-aws-kubernetes.nodes_public_address_template
   ip_gateway                           = module.terraform-aws-kubernetes.ip_gateway
   kubernetes_api_endpoint              = module.terraform-aws-kubernetes.kubernetes_api_endpoint
   kubernetes_cloud_provider_name       = module.terraform-aws-kubernetes.kubernetes_cloud_provider_name
