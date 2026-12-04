@@ -10,6 +10,7 @@ import (
 	"github.com/interuss/dss/pkg/pb/ridpb"
 	"github.com/interuss/dss/pkg/raftstore"
 	"github.com/interuss/dss/pkg/raftstore/consensus"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	raftparams "github.com/interuss/dss/pkg/raftstore/params"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/rid/operations"
@@ -53,7 +54,7 @@ func Init(ctx context.Context, logger *zap.Logger) (*raftstore.Store[repos.Repos
 
 func (r *repo) GetRepo() repos.Repository { return r }
 
-func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, error) {
+func (r *repo) Apply(ctx context.Context, proposal proposal.Proposal) (any, error) {
 	switch payload := proposal.Payload.GetRidPayload().GetPayload().(type) {
 	// ISA operations
 	case *ridpb.Payload_CreateIdentificationServiceAreaOperation:

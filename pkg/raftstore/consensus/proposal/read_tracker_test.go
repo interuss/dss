@@ -1,4 +1,4 @@
-package consensus
+package proposal
 
 import (
 	"testing"
@@ -26,40 +26,40 @@ func assertNotReleased(t *testing.T, done <-chan struct{}) {
 }
 
 func TestReadIndexTracker_AppliedIndexAlreadyCaughtUp(t *testing.T) {
-	r := newReadIndexTracker()
-	done := r.track("read-1")
+	r := NewReadTracker()
+	done := r.Track("read-1")
 
-	r.setIndex("read-1", 5, 10)
+	r.SetIndex("read-1", 5, 10)
 
 	assertReleased(t, done)
 }
 
 func TestReadIndexTracker_AppliedIndexCatchesUpLater(t *testing.T) {
-	r := newReadIndexTracker()
-	done := r.track("read-1")
+	r := NewReadTracker()
+	done := r.Track("read-1")
 
-	r.setIndex("read-1", 10, 5)
+	r.SetIndex("read-1", 10, 5)
 	assertNotReleased(t, done)
 
-	r.releaseUpTo(9)
+	r.ReleaseUpTo(9)
 	assertNotReleased(t, done)
 
-	r.releaseUpTo(10)
+	r.ReleaseUpTo(10)
 	assertReleased(t, done)
 }
 
 func TestReadIndexTracker_MultiplePendingReadsReleaseIndependently(t *testing.T) {
-	r := newReadIndexTracker()
-	doneA := r.track("read-a")
-	doneB := r.track("read-b")
+	r := NewReadTracker()
+	doneA := r.Track("read-a")
+	doneB := r.Track("read-b")
 
-	r.setIndex("read-a", 3, 0)
-	r.setIndex("read-b", 8, 0)
+	r.SetIndex("read-a", 3, 0)
+	r.SetIndex("read-b", 8, 0)
 
-	r.releaseUpTo(3)
+	r.ReleaseUpTo(3)
 	assertReleased(t, doneA)
 	assertNotReleased(t, doneB)
 
-	r.releaseUpTo(8)
+	r.ReleaseUpTo(8)
 	assertReleased(t, doneB)
 }

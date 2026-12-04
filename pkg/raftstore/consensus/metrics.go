@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
+	"github.com/interuss/dss/pkg/raftstore/consensus/storage"
 	"github.com/interuss/stacktrace"
 	"go.etcd.io/etcd/client/pkg/v3/types"
 	v2stats "go.etcd.io/etcd/server/v3/etcdserver/api/v2stats"
@@ -54,10 +56,10 @@ func newMetrics(
 	group string,
 	nodeID uint64,
 	nodeState *node.NodeState,
-	storage *storage,
+	storage *storage.Storage,
 	snapshotIndex *atomic.Uint64,
-	tracker *proposalsTracker,
-	readTracker *readIndexTracker,
+	tracker *proposal.WriteTracker,
+	readTracker *proposal.ReadTracker,
 	leaderStats *v2stats.LeaderStats,
 ) (*metrics, error) {
 	meter := otel.Meter("raftstore")
@@ -132,8 +134,8 @@ func newMetrics(
 		}
 		o.ObserveInt64(gauges[metricLogEntries], int64(lastIndex+1-firstIndex), attrs)
 
-		o.ObserveInt64(gauges[metricProposalsPending], int64(tracker.pendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "write"))...))
-		o.ObserveInt64(gauges[metricProposalsPending], int64(readTracker.pendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "read"))...))
+		o.ObserveInt64(gauges[metricProposalsPending], int64(tracker.PendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "write"))...))
+		o.ObserveInt64(gauges[metricProposalsPending], int64(readTracker.PendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "read"))...))
 
 		raftNode := nodeState.RaftNode()
 		if raftNode == nil {

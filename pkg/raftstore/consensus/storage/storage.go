@@ -1,4 +1,4 @@
-package consensus
+package storage
 
 import (
 	"context"
@@ -32,8 +32,8 @@ const (
 	snapSuffix = "snap"
 )
 
-// storage persists the Raft log and snapshots and manages the raft in-memory storage.
-type storage struct {
+// Storage persists the Raft log and snapshots and manages the raft in-memory storage.
+type Storage struct {
 	logger      *zap.Logger
 	walPath     string
 	snapPath    string
@@ -55,11 +55,11 @@ type storage struct {
 	purgeErrC chan error
 }
 
-// newStorage initializes the storage by loading the latest snapshot and wal entries from the disk
+// New initializes the storage by loading the latest snapshot and wal entries from the disk
 // and applies them to the Raft memory storage. On the first start, the WAL is created with a newly generated node ID.
 // It returns the initialized storage, the ID of the node, a boolean indicating whether the storage holds Raft state or
 // an error.
-func newStorage(ctx context.Context, logger *zap.Logger, dataDir string, snapshotCatchUpEntries uint64, purge params.PurgeParameters) (*storage, uint64, bool, error) {
+func New(ctx context.Context, logger *zap.Logger, dataDir string, snapshotCatchUpEntries uint64, purge params.PurgeParameters) (*Storage, uint64, bool, error) {
 	logger = logging.WithValuesFromContext(ctx, logger)
 
 	// load the latest snapshot
@@ -169,7 +169,7 @@ func newStorage(ctx context.Context, logger *zap.Logger, dataDir string, snapsho
 
 	logger.Info("Loaded previous hardstate and entries to Raft memory storage", zap.Any("hard-state", state), zap.Int("entries-number", len(entries)))
 
-	s := &storage{
+	s := &Storage{
 		logger:      logger,
 		walPath:     walPath,
 		snapPath:    snapshotPath,
@@ -220,7 +220,7 @@ func loadSnapshot(logger *zap.Logger, walPath string, snapshotter *snap.Snapshot
 	return snapshot, nil
 }
 
-func (s *storage) startPurge(p params.PurgeParameters) {
+func (s *Storage) startPurge(p params.PurgeParameters) {
 	s.purgeStopC = make(chan struct{})
 	// purgeErrC is buffered for both WAL and snapshot purges so that they never block.
 	s.purgeErrC = make(chan error, 2)
@@ -229,7 +229,7 @@ func (s *storage) startPurge(p params.PurgeParameters) {
 }
 
 // purgeWALs deletes the oldest WAL segments beyond maxFiles, except those still locked by the WAL.
-func (s *storage) purgeWALs(maxFiles uint, interval time.Duration) {
+func (s *Storage) purgeWALs(maxFiles uint, interval time.Duration) {
 	if maxFiles == 0 {
 		return
 	}
@@ -248,7 +248,7 @@ func (s *storage) purgeWALs(maxFiles uint, interval time.Duration) {
 }
 
 // purgeSnapshots deletes the oldest snapshots beyond maxFiles.
-func (s *storage) purgeSnapshots(maxFiles uint, interval time.Duration) {
+func (s *Storage) purgeSnapshots(maxFiles uint, interval time.Duration) {
 	if maxFiles == 0 {
 		return
 	}
@@ -267,7 +267,7 @@ func (s *storage) purgeSnapshots(maxFiles uint, interval time.Duration) {
 }
 
 // stopPurge stops the purge started by startPurge and waits for it to exit.
-func (s *storage) stopPurge() {
+func (s *Storage) stopPurge() {
 	s.purgeStopOnce.Do(func() {
 		close(s.purgeStopC)
 		if s.walPurgeDoneC != nil {
@@ -279,15 +279,20 @@ func (s *storage) stopPurge() {
 	})
 }
 
-// close stops the purge before closing the WAL, which releases the flocks protecting the segments from it.
-func (s *storage) close() error {
+// PurgeErrC receives the error of a purge that stopped.
+func (s *Storage) PurgeErrC() <-chan error {
+	return s.purgeErrC
+}
+
+// Close stops the purge before closing the WAL, which releases the flocks protecting the segments from it.
+func (s *Storage) Close() error {
 	s.stopPurge()
 	return s.wal.Close()
 }
 
-// archive moves the WAL and snapshot files to archive/<node ID>, which the raft lib doesn't read, so that the node starts
+// Archive moves the WAL and snapshot files to archive/<node ID>, which the raft lib doesn't read, so that the node starts
 // as a waiting node with a new ID next time.
-func (s *storage) archive(nodeID uint64) error {
+func (s *Storage) Archive(nodeID uint64) error {
 	s.stopPurge()
 	dest := path.Join(s.archivePath, strconv.FormatUint(nodeID, 10))
 	for _, dir := range []struct{ path, pattern string }{{s.walPath, "*.wal"}, {s.snapPath, "*.snap"}} {
@@ -311,7 +316,7 @@ func (s *storage) archive(nodeID uint64) error {
 
 // save saves the given snapshot to the snapshotter and the wal.
 // The caller is responsible for calling wal.ReleaseLockTo(snapshot.Metadata.Index) after the snapshot is persisted to disk.
-func (s *storage) save(snapshot *raftpb.Snapshot) error {
+func (s *Storage) save(snapshot *raftpb.Snapshot) error {
 	err := s.snapper.SaveSnap(snapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to save snapshot")
@@ -328,8 +333,8 @@ func (s *storage) save(snapshot *raftpb.Snapshot) error {
 	return nil
 }
 
-// triggerSnapshot creates a snapshot holding data at appliedIndex, persists it and compacts the log.
-func (s *storage) triggerSnapshot(appliedIndex uint64, confState *raftpb.ConfState, data []byte) error {
+// TriggerSnapshot creates a snapshot holding data at appliedIndex, persists it and compacts the log.
+func (s *Storage) TriggerSnapshot(appliedIndex uint64, confState *raftpb.ConfState, data []byte) error {
 	s.logger.Info("triggering snapshot", zap.Uint64("appliedIndex", appliedIndex))
 	snap, err := s.CreateSnapshot(appliedIndex, confState, data)
 	if err != nil {
@@ -352,7 +357,7 @@ func (s *storage) triggerSnapshot(appliedIndex uint64, confState *raftpb.ConfSta
 	return s.compactLog(compactIndex)
 }
 
-func (s *storage) compactLog(compactIndex uint64) error {
+func (s *Storage) compactLog(compactIndex uint64) error {
 	err := s.Compact(compactIndex)
 	if errors.Is(err, raft.ErrCompacted) {
 		s.logger.Warn("log already compacted", zap.Uint64("compactIndex", compactIndex))
@@ -366,7 +371,7 @@ func (s *storage) compactLog(compactIndex uint64) error {
 	return nil
 }
 
-func (s *storage) handleReceivedState(snapshot *raftpb.Snapshot, hardState *raftpb.HardState, entries []*raftpb.Entry) error {
+func (s *Storage) HandleReceivedState(snapshot *raftpb.Snapshot, hardState *raftpb.HardState, entries []*raftpb.Entry) error {
 	if !raft.IsEmptySnap(snapshot) {
 		err := s.save(snapshot)
 		if err != nil {

@@ -1,4 +1,4 @@
-package consensus
+package membership
 
 import (
 	"maps"
@@ -15,28 +15,16 @@ import (
 	"go.etcd.io/raft/v3/raftpb"
 )
 
-// Membership describes a Raft group.
-type Membership struct {
-	// ClusterID identifies the group within the cluster. It is identical on all the members of the group.
-	ClusterID uint64
-	// LeaderID is the ID in Nodes of the leader of the group, 0 if it is unknown.
-	LeaderID uint64
-	// Nodes maps the ID of every node that is or was a member of the group to the node.
-	// A node's state tells whether it is a member or was removed.
-	// Removed IDs can never be reused.
-	Nodes map[uint64]node.Info
-}
-
-// member describes a member of the group.
+// Member describes a member of the group.
 // It is passed as the context of the config changes adding a node.
-type member struct {
+type Member struct {
 	URL string
 }
 
-// memberMap maps the ID of members of the group to their membership properties.
-type memberMap map[uint64]member
+// Members maps the ID of members of the group to their membership properties.
+type Members map[uint64]Member
 
-func (m memberMap) toProto() map[uint64]*proposalpb.Member {
+func (m Members) ToProto() map[uint64]*proposalpb.Member {
 	result := make(map[uint64]*proposalpb.Member, len(m))
 	for id, mem := range m {
 		result[id] = &proposalpb.Member{PeerUrl: mem.URL}
@@ -44,20 +32,21 @@ func (m memberMap) toProto() map[uint64]*proposalpb.Member {
 	return result
 }
 
-func (m *memberMap) fromProto(pb map[uint64]*proposalpb.Member) {
-	result := make(memberMap, len(pb))
+func MembersFromProto(pb map[uint64]*proposalpb.Member) Members {
+	result := make(Members, len(pb))
 	for id, mem := range pb {
-		result[id] = member{URL: mem.GetPeerUrl()}
+		result[id] = Member{URL: mem.GetPeerUrl()}
 	}
-	*m = result
+	return result
 }
 
 // minVoters is the minimum number of voters a Raft group must keep.
 // Below it, the group can no longer tolerate the loss of a single node without losing its quorum.
 const minVoters = 3
 
-type membership struct {
-	sync.RWMutex
+// Membership tracks the members of the group and the nodes removed from it. It is safe for concurrent use.
+type Membership struct {
+	mu sync.RWMutex
 
 	// nodeID is the ID of this node, which is never added as a peer of the transport.
 	nodeID uint64
@@ -65,22 +54,32 @@ type membership struct {
 	transport *transport.Transport
 
 	// members maps the ID of every member of the group to its description.
-	members memberMap
+	members Members
 	// removed maps the ID of every node removed from the group to its description when it was removed.
 	// Removed IDs can never be reused.
-	removed memberMap
+	removed Members
 }
 
-func (m *membership) isIDRemoved(id uint64) bool {
-	m.RLock()
-	defer m.RUnlock()
+// New returns an empty membership of the group of node nodeID, which keeps the peers of t in sync with the members.
+func New(nodeID uint64, t *transport.Transport) *Membership {
+	return &Membership{
+		nodeID:    nodeID,
+		transport: t,
+		members:   Members{},
+		removed:   Members{},
+	}
+}
+
+func (m *Membership) IsIDRemoved(id uint64) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	_, ok := m.removed[id]
 	return ok
 }
 
-func (m *membership) nodes() map[uint64]node.Info {
-	m.RLock()
-	defer m.RUnlock()
+func (m *Membership) Nodes() map[uint64]node.Info {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 
 	nodes := make(map[uint64]node.Info, len(m.members)+len(m.removed))
 	for id, mem := range m.members {
@@ -92,58 +91,58 @@ func (m *membership) nodes() map[uint64]node.Info {
 	return nodes
 }
 
-func (m *membership) clone() (members, removed memberMap) {
-	m.RLock()
-	defer m.RUnlock()
+func (m *Membership) Clone() (members, removed Members) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	return maps.Clone(m.members), maps.Clone(m.removed)
 }
 
-// addNode records nodeID as a member described by mem and adds it as a peer of the transport.
-func (m *membership) addNode(nodeID uint64, mem member) {
-	m.Lock()
+// AddNode records nodeID as a member described by mem and adds it as a peer of the transport.
+func (m *Membership) AddNode(nodeID uint64, mem Member) {
+	m.mu.Lock()
 	m.members[nodeID] = mem
-	m.Unlock()
+	m.mu.Unlock()
 
 	if nodeID != m.nodeID {
 		m.transport.AddPeer(nodeID, mem.URL)
 	}
 }
 
-// removeNode moves nodeID from the members to the removed nodes, which retires its ID, and removes it from the peers
+// RemoveNode moves nodeID from the members to the removed nodes, which retires its ID, and removes it from the peers
 // of the transport.
-func (m *membership) removeNode(nodeID uint64) {
-	m.Lock()
+func (m *Membership) RemoveNode(nodeID uint64) {
+	m.mu.Lock()
 	m.removed[nodeID] = m.members[nodeID]
 	delete(m.members, nodeID)
-	m.Unlock()
+	m.mu.Unlock()
 
 	if nodeID != m.nodeID {
 		m.transport.RemovePeer(nodeID)
 	}
 }
 
-// restore replaces the members and the removed nodes and updates the transport peers accordingly.
-func (m *membership) restore(members map[uint64]member, removed map[uint64]member) error {
+// Restore replaces the members and the removed nodes and updates the transport peers accordingly.
+func (m *Membership) Restore(members Members, removed Members) error {
 	for id := range removed {
 		if _, ok := members[id]; ok {
 			return stacktrace.NewError("removed ID %d is still present in the members map", id)
 		}
 	}
 	if members == nil {
-		members = map[uint64]member{}
+		members = Members{}
 	}
 	if removed == nil {
-		removed = map[uint64]member{}
+		removed = Members{}
 	}
 
-	m.Lock()
+	m.mu.Lock()
 	m.members = members
 	m.removed = removed
-	m.Unlock()
+	m.mu.Unlock()
 
-	// It is safe to do this outside the lock because the transport methods as well as addNode and removeNode
+	// It is safe to do this outside the lock because the transport methods as well as AddNode and RemoveNode
 	// are only called by the consumer goroutine. So all transport updates happen one at a time. The lock only protects
-	// the readers on other goroutine (isIDRemoved, validateConfChange etc.) who never call the transport methods.
+	// the readers on other goroutine (IsIDRemoved, ValidateConfChange etc.) who never call the transport methods.
 	for id := range removed {
 		m.transport.RemovePeer(id)
 	}
@@ -155,16 +154,16 @@ func (m *membership) restore(members map[uint64]member, removed map[uint64]membe
 	return nil
 }
 
-// validateConfChange checks that applying change keeps the membership valid.
+// ValidateConfChange checks that applying change keeps the membership valid.
 // When adding a node, mem describes it.
 // NB: This method must remain deterministic as it is called by every node when the change is applied.
 // It uses members and not the ConfState, which can be more recent than the members after restoring
 // a snapshot received from the leader (see updateSnapshotConfState).
 // A rejected change is reported as a dsserr.BadRequest error, or a dsserr.AlreadyExists error if the URL of the node
 // is already used by a member.
-func (m *membership) validateConfChange(change *raftpb.ConfChangeSingle, mem member) error {
-	m.RLock()
-	defer m.RUnlock()
+func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, mem Member) error {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 
 	if change.GetNodeId() == raft.None {
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node ID %d is invalid", change.GetNodeId())
