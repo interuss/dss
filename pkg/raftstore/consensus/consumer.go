@@ -9,7 +9,10 @@ import (
 
 	dsserr "github.com/interuss/dss/pkg/errors"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/membership"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
+	"github.com/interuss/dss/pkg/raftstore/consensus/storage"
 	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/interuss/stacktrace"
 	"go.etcd.io/raft/v3"
@@ -26,7 +29,7 @@ var errSelfRemoved = stacktrace.NewError("this node was removed from the Raft gr
 type confChangeContext struct {
 	// ID is used to track the proposal until it is applied.
 	ID string
-	member
+	membership.Member
 }
 
 // consumer drives the Raft Ready loop and applies committed entries and snapshots
@@ -39,15 +42,15 @@ type consumer struct {
 	tickInterval     time.Duration
 	snapshotInterval uint64
 
-	storage        *storage
+	storage        *storage.Storage
 	transport      *transport.Transport
-	membership     *membership
-	tracker        *proposalsTracker
-	readTracker    *readIndexTracker
+	membership     *membership.Membership
+	tracker        *proposal.WriteTracker
+	readTracker    *proposal.ReadTracker
 	leader         *leaderRoutines
 	metrics        *metrics
 	getAppSnapshot func() (*proposalpb.Snapshot, error)
-	commitC        chan<- EntryCommit
+	commitC        chan<- proposal.EntryCommit
 
 	readyOnce sync.Once
 	readyC    chan struct{} // closed once this node is a member of the group and knows its leader
@@ -65,16 +68,16 @@ func newConsumer(
 	node *node.NodeState,
 	tickInterval time.Duration,
 	snapshotInterval uint64,
-	storage *storage,
+	storage *storage.Storage,
 	snapshotIndex *atomic.Uint64,
 	transport *transport.Transport,
-	membership *membership,
-	tracker *proposalsTracker,
-	readTracker *readIndexTracker,
+	membership *membership.Membership,
+	tracker *proposal.WriteTracker,
+	readTracker *proposal.ReadTracker,
 	leader *leaderRoutines,
 	metrics *metrics,
 	getAppSnapshot func() (*proposalpb.Snapshot, error),
-	commitC chan<- EntryCommit,
+	commitC chan<- proposal.EntryCommit,
 ) (*consumer, error) {
 	c := &consumer{
 		logger:           logger,
@@ -107,11 +110,11 @@ func newConsumer(
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "failed to decode snapshot")
 		}
-		err = membership.restore(initSnapshot.Members, initSnapshot.Removed)
+		err = membership.Restore(initSnapshot.Members, initSnapshot.Removed)
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "failed to restore membership")
 		}
-		commitC <- EntryCommit{Snapshot: initSnapshot.AppSnapshot}
+		commitC <- proposal.EntryCommit{Snapshot: initSnapshot.AppSnapshot}
 	}
 
 	c.confState = snap.GetMetadata().GetConfState()
@@ -158,7 +161,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				return
 			case <-ticker.C:
 				raftNode.Tick()
-			case err := <-c.storage.purgeErrC:
+			case err := <-c.storage.PurgeErrC():
 				c.logger.Error("failed to purge old WAL segments and snapshots", zap.Error(err))
 				return
 			case raftUpdate, ok := <-raftNode.Ready():
@@ -177,7 +180,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 					c.leader.set(softState.RaftState == raft.StateLeader)
 				}
 
-				err := c.storage.handleReceivedState(raftUpdate.Snapshot, raftUpdate.HardState, raftUpdate.Entries)
+				err := c.storage.HandleReceivedState(raftUpdate.Snapshot, raftUpdate.HardState, raftUpdate.Entries)
 				if err != nil {
 					c.logger.Error("failed to handle received snapshot", zap.Error(err))
 					return
@@ -196,12 +199,12 @@ func (c *consumer) startRaftUpdatesConsumer() {
 						return
 					}
 
-					err = c.membership.restore(env.Members, env.Removed)
+					err = c.membership.Restore(env.Members, env.Removed)
 					if err != nil {
 						c.logger.Error("failed to restore membership", zap.Error(err))
 						return
 					}
-					c.commitC <- EntryCommit{Snapshot: env.AppSnapshot}
+					c.commitC <- proposal.EntryCommit{Snapshot: env.AppSnapshot}
 
 					c.confState = raftUpdate.Snapshot.GetMetadata().GetConfState()
 					c.snapshotIndex.Store(raftUpdate.Snapshot.GetMetadata().GetIndex())
@@ -225,7 +228,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 					c.transport.StopPeers()
 					raftNode.Stop()
 					// to start again as a waiting node
-					if err := c.storage.archive(c.nodeID); err != nil {
+					if err := c.storage.Archive(c.nodeID); err != nil {
 						c.logger.Error("failed to archive the local state", zap.Error(err))
 					}
 					return
@@ -236,11 +239,11 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				}
 
 				for _, rs := range raftUpdate.ReadStates {
-					c.readTracker.setIndex(string(rs.RequestCtx), rs.Index, c.appliedIndex)
+					c.readTracker.SetIndex(string(rs.RequestCtx), rs.Index, c.appliedIndex)
 				}
 				// A read's ReadState may have arrived in an earlier Ready() batch than the
 				// entries it depends on, so re-check pending reads on every apply too.
-				c.readTracker.releaseUpTo(c.appliedIndex)
+				c.readTracker.ReleaseUpTo(c.appliedIndex)
 
 				raftNode.Advance()
 			case err := <-c.transport.ErrorC():
@@ -288,13 +291,13 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 	}
 
 	start := time.Now()
-	members, removed := c.membership.clone()
+	members, removed := c.membership.Clone()
 	data, err := encodeSnapshot(members, removed, c.getAppSnapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to encode snapshot")
 	}
 
-	if err := c.storage.triggerSnapshot(c.appliedIndex, c.confState, data); err != nil {
+	if err := c.storage.TriggerSnapshot(c.appliedIndex, c.confState, data); err != nil {
 		return stacktrace.Propagate(err, "failed to trigger snapshot")
 	}
 
@@ -309,18 +312,18 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 		return nil
 	}
 
-	proposal, err := decodeProposal(data)
+	prop, err := proposal.Decode(data)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to decode committed proposal")
 	}
 
-	applyDoneC := make(chan ProposalResult, 1)
+	applyDoneC := make(chan proposal.Result, 1)
 	wg.Go(func() {
 		// Ensure that the tracker is cleaned up.
-		c.tracker.untrack(proposal.ID, <-applyDoneC)
+		c.tracker.Untrack(prop.ID, <-applyDoneC)
 	})
 
-	c.commitC <- EntryCommit{Prop: proposal, Done: applyDoneC}
+	c.commitC <- proposal.EntryCommit{Prop: prop, Done: applyDoneC}
 	return nil
 }
 
@@ -339,7 +342,7 @@ func (c *consumer) applyConfigChange(data []byte) error {
 		if err := proto.Unmarshal(cc.GetContext(), &m); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal context of config change adding node %d", cc.GetNodeId())
 		}
-		c.membership.addNode(cc.GetNodeId(), member{URL: m.GetPeerUrl()})
+		c.membership.AddNode(cc.GetNodeId(), membership.Member{URL: m.GetPeerUrl()})
 	}
 	return nil
 }
@@ -366,12 +369,12 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 	if len(cc.GetChanges()) != 1 {
 		err = stacktrace.NewErrorWithCode(dsserr.BadRequest, "expected exactly one change, got %d", len(cc.GetChanges()))
 	} else {
-		err = c.membership.validateConfChange(cc.GetChanges()[0], cctx.member)
+		err = c.membership.ValidateConfChange(cc.GetChanges()[0], cctx.Member)
 	}
 	if err != nil {
 		c.logger.Warn("rejecting config change", zap.String("id", cctx.ID), zap.Error(err))
 		// A rejected change is treated as a no-op.
-		c.tracker.untrack(cctx.ID, ProposalResult{Error: err})
+		c.tracker.Untrack(cctx.ID, proposal.Result{Error: err})
 		return nil
 	}
 
@@ -381,15 +384,15 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 	selfRemoved := false
 	switch change.GetType() {
 	case raftpb.ConfChangeAddNode:
-		c.membership.addNode(change.GetNodeId(), cctx.member)
+		c.membership.AddNode(change.GetNodeId(), cctx.Member)
 
 	case raftpb.ConfChangeRemoveNode:
-		c.membership.removeNode(change.GetNodeId())
+		c.membership.RemoveNode(change.GetNodeId())
 		selfRemoved = change.GetNodeId() == c.nodeID
 	}
 
 	c.logger.Info("applied config change", zap.String("id", cctx.ID), zap.Stringer("type", change.GetType()), zap.Uint64("nodeID", change.GetNodeId()))
-	c.tracker.untrack(cctx.ID, ProposalResult{})
+	c.tracker.Untrack(cctx.ID, proposal.Result{})
 
 	if selfRemoved {
 		return errSelfRemoved

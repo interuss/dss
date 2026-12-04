@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
+	"github.com/interuss/dss/pkg/raftstore/consensus/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.etcd.io/etcd/client/pkg/v3/types"
@@ -194,17 +196,17 @@ func TestMetrics(t *testing.T) {
 		{Index: new(uint64(2)), Term: new(uint64(1))},
 		{Index: new(uint64(3)), Term: new(uint64(1))},
 	}))
-	store := &storage{MemoryStorage: memStorage}
+	store := &storage.Storage{MemoryStorage: memStorage}
 
 	var snapshotIndex atomic.Uint64
 	snapshotIndex.Store(12)
 
-	tracker := newProposalsTracker()
-	tracker.track("w1")
-	tracker.track("w2")
+	tracker := proposal.NewWriteTracker()
+	tracker.Track("w1")
+	tracker.Track("w2")
 
-	readTracker := newReadIndexTracker()
-	readTracker.track("r1")
+	readTracker := proposal.NewReadTracker()
+	readTracker.Track("r1")
 
 	leaderStats := v2stats.NewLeaderStats(zap.NewNop(), types.ID(nodeID).String())
 

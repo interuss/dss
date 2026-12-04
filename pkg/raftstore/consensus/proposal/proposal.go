@@ -1,9 +1,8 @@
-package consensus
+package proposal
 
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 	"uuid"
 
@@ -19,7 +18,7 @@ type EntryCommit struct {
 	// ReadOnly proposals are served ReadIndex. They are not replicated in the Raft log.
 	// This flag must not be set for proposals that modify state, as it would break linearizability.
 	ReadOnly bool
-	Done     chan ProposalResult
+	Done     chan Result
 
 	Snapshot *raftpb.Snapshot
 }
@@ -33,7 +32,7 @@ type Proposal struct {
 	Payload   *raftpb.Payload
 }
 
-func newProposal(ctx context.Context, nodeID uint64, payload *raftpb.Payload) Proposal {
+func New(ctx context.Context, nodeID uint64, payload *raftpb.Payload) Proposal {
 	timestamp := timestamp.MustFromContext(ctx)
 
 	return Proposal{
@@ -44,15 +43,15 @@ func newProposal(ctx context.Context, nodeID uint64, payload *raftpb.Payload) Pr
 	}
 }
 
-func unwrapProposalResult[Result any](proposalName string, res ProposalResult) (Result, error) {
-	var zero Result
+func UnwrapResult[R any](proposalName string, res Result) (R, error) {
+	var zero R
 	if res.Error != nil {
 		return zero, res.Error
 	}
 	if res.Result == nil {
 		return zero, nil
 	}
-	result, ok := res.Result.(Result)
+	result, ok := res.Result.(R)
 	if !ok {
 		return zero, stacktrace.NewError("unexpected result type for %q: got %T", proposalName, res.Result)
 	}
@@ -73,7 +72,7 @@ func (p Proposal) Name() string {
 	}
 }
 
-func (p Proposal) encode() ([]byte, error) {
+func (p Proposal) Encode() ([]byte, error) {
 	id, err := uuid.Parse(p.ID)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "invalid proposal ID %q", p.ID)
@@ -98,7 +97,7 @@ func (p Proposal) encode() ([]byte, error) {
 	return buf, nil
 }
 
-func decodeProposal(data []byte) (Proposal, error) {
+func Decode(data []byte) (Proposal, error) {
 	var pb raftpb.Proposal
 	if err := proto.Unmarshal(data, &pb); err != nil {
 		return Proposal{}, stacktrace.Propagate(err, "failed to unmarshal proposal")
@@ -122,46 +121,7 @@ func decodeProposal(data []byte) (Proposal, error) {
 	}, nil
 }
 
-type ProposalResult struct {
+type Result struct {
 	Result any
 	Error  error
-}
-
-type proposalsTracker struct {
-	sync.RWMutex
-	pending map[string]chan ProposalResult
-}
-
-func newProposalsTracker() *proposalsTracker {
-	return &proposalsTracker{
-		pending: make(map[string]chan ProposalResult),
-	}
-}
-
-func (p *proposalsTracker) track(id string) chan ProposalResult {
-	p.Lock()
-	defer p.Unlock()
-
-	applied := make(chan ProposalResult, 1)
-	p.pending[id] = applied
-	return applied
-}
-
-func (p *proposalsTracker) untrack(id string, result ProposalResult) {
-	p.Lock()
-	defer p.Unlock()
-
-	applied, ok := p.pending[id]
-	if !ok {
-		return
-	}
-
-	applied <- result
-	delete(p.pending, id)
-}
-
-func (p *proposalsTracker) pendingCount() int {
-	p.RLock()
-	defer p.RUnlock()
-	return len(p.pending)
 }
