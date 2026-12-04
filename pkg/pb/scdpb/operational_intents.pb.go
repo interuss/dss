@@ -770,19 +770,18 @@ func (x *OperationalIntentParams_ImplicitSubscription) GetForConstraints() bool 
 }
 
 type UpsertOperationalIntentRepoCall_OperationalIntent struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Manager         string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
-	UssAvailability UssAvailabilityState   `protobuf:"varint,3,opt,name=uss_availability,json=ussAvailability,proto3,enum=scd.UssAvailabilityState" json:"uss_availability,omitempty"`
-	Version         int32                  `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
-	State           OperationalIntentState `protobuf:"varint,5,opt,name=state,proto3,enum=scd.OperationalIntentState" json:"state,omitempty"`
-	NewOvn          *OVN                   `protobuf:"bytes,6,opt,name=new_ovn,json=newOvn,proto3,oneof" json:"new_ovn,omitempty"`
-	PastOvns        []*OVN                 `protobuf:"bytes,7,rep,name=past_ovns,json=pastOvns,proto3" json:"past_ovns,omitempty"`
-	UssBaseUrl      string                 `protobuf:"bytes,8,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
-	SubscriptionId  []byte                 `protobuf:"bytes,9,opt,name=subscription_id,json=subscriptionId,proto3,oneof" json:"subscription_id,omitempty"`
-	Volume          *pb.CellsVolume4D      `protobuf:"bytes,10,opt,name=volume,proto3" json:"volume,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Manager        string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
+	Version        int32                  `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	State          OperationalIntentState `protobuf:"varint,4,opt,name=state,proto3,enum=scd.OperationalIntentState" json:"state,omitempty"`
+	NewOvn         *OVN                   `protobuf:"bytes,5,opt,name=new_ovn,json=newOvn,proto3,oneof" json:"new_ovn,omitempty"`
+	PastOvns       []*OVN                 `protobuf:"bytes,6,rep,name=past_ovns,json=pastOvns,proto3" json:"past_ovns,omitempty"`
+	UssBaseUrl     string                 `protobuf:"bytes,7,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
+	SubscriptionId []byte                 `protobuf:"bytes,8,opt,name=subscription_id,json=subscriptionId,proto3,oneof" json:"subscription_id,omitempty"`
+	Volume         *pb.CellsVolume4D      `protobuf:"bytes,9,opt,name=volume,proto3" json:"volume,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UpsertOperationalIntentRepoCall_OperationalIntent) Reset() {
@@ -827,13 +826,6 @@ func (x *UpsertOperationalIntentRepoCall_OperationalIntent) GetManager() string 
 		return x.Manager
 	}
 	return ""
-}
-
-func (x *UpsertOperationalIntentRepoCall_OperationalIntent) GetUssAvailability() UssAvailabilityState {
-	if x != nil {
-		return x.UssAvailability
-	}
-	return UssAvailabilityState_USS_AVAILABILITY_STATE_UNKNOWN
 }
 
 func (x *UpsertOperationalIntentRepoCall_OperationalIntent) GetVersion() int32 {
@@ -889,7 +881,7 @@ var File_scd_operational_intents_proto protoreflect.FileDescriptor
 
 const file_scd_operational_intents_proto_rawDesc = "" +
 	"\n" +
-	"\x1dscd/operational_intents.proto\x12\x03scd\x1a\fmodels.proto\x1a\x16scd/availability.proto\x1a\rscd/ovn.proto\"\xb2\x04\n" +
+	"\x1dscd/operational_intents.proto\x12\x03scd\x1a\fmodels.proto\x1a\rscd/ovn.proto\"\xb2\x04\n" +
 	"\x17OperationalIntentParams\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12&\n" +
 	"\anew_ovn\x18\x02 \x01(\v2\b.scd.OVNH\x00R\x06newOvn\x88\x01\x01\x121\n" +
@@ -928,22 +920,20 @@ const file_scd_operational_intents_proto_rawDesc = "" +
 	"\x1cGetOperationalIntentRepoCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\"1\n" +
 	"\x1fDeleteOperationalIntentRepoCall\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\"\xc9\x04\n" +
+	"\x02id\x18\x01 \x01(\fR\x02id\"\x83\x04\n" +
 	"\x1fUpsertOperationalIntentRepoCall\x12e\n" +
-	"\x12operational_intent\x18\x01 \x01(\v26.scd.UpsertOperationalIntentRepoCall.OperationalIntentR\x11operationalIntent\x1a\xbe\x03\n" +
+	"\x12operational_intent\x18\x01 \x01(\v26.scd.UpsertOperationalIntentRepoCall.OperationalIntentR\x11operationalIntent\x1a\xf8\x02\n" +
 	"\x11OperationalIntent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x18\n" +
-	"\amanager\x18\x02 \x01(\tR\amanager\x12D\n" +
-	"\x10uss_availability\x18\x03 \x01(\x0e2\x19.scd.UssAvailabilityStateR\x0fussAvailability\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\x05R\aversion\x121\n" +
-	"\x05state\x18\x05 \x01(\x0e2\x1b.scd.OperationalIntentStateR\x05state\x12&\n" +
-	"\anew_ovn\x18\x06 \x01(\v2\b.scd.OVNH\x00R\x06newOvn\x88\x01\x01\x12%\n" +
-	"\tpast_ovns\x18\a \x03(\v2\b.scd.OVNR\bpastOvns\x12 \n" +
-	"\fuss_base_url\x18\b \x01(\tR\n" +
+	"\amanager\x18\x02 \x01(\tR\amanager\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\x05R\aversion\x121\n" +
+	"\x05state\x18\x04 \x01(\x0e2\x1b.scd.OperationalIntentStateR\x05state\x12&\n" +
+	"\anew_ovn\x18\x05 \x01(\v2\b.scd.OVNH\x00R\x06newOvn\x88\x01\x01\x12%\n" +
+	"\tpast_ovns\x18\x06 \x03(\v2\b.scd.OVNR\bpastOvns\x12 \n" +
+	"\fuss_base_url\x18\a \x01(\tR\n" +
 	"ussBaseUrl\x12,\n" +
-	"\x0fsubscription_id\x18\t \x01(\fH\x01R\x0esubscriptionId\x88\x01\x01\x12-\n" +
-	"\x06volume\x18\n" +
-	" \x01(\v2\x15.models.CellsVolume4DR\x06volumeB\n" +
+	"\x0fsubscription_id\x18\b \x01(\fH\x01R\x0esubscriptionId\x88\x01\x01\x12-\n" +
+	"\x06volume\x18\t \x01(\v2\x15.models.CellsVolume4DR\x06volumeB\n" +
 	"\n" +
 	"\b_new_ovnB\x12\n" +
 	"\x10_subscription_id\"Q\n" +
@@ -989,9 +979,8 @@ var file_scd_operational_intents_proto_goTypes = []any{
 	(*CountOperationalIntentsRepoCall)(nil),                   // 12: scd.CountOperationalIntentsRepoCall
 	(*OperationalIntentParams_ImplicitSubscription)(nil),      // 13: scd.OperationalIntentParams.ImplicitSubscription
 	(*UpsertOperationalIntentRepoCall_OperationalIntent)(nil), // 14: scd.UpsertOperationalIntentRepoCall.OperationalIntent
-	(*OVN)(nil),               // 15: scd.OVN
-	(*pb.CellsVolume4D)(nil),  // 16: models.CellsVolume4D
-	(UssAvailabilityState)(0), // 17: scd.UssAvailabilityState
+	(*OVN)(nil),              // 15: scd.OVN
+	(*pb.CellsVolume4D)(nil), // 16: models.CellsVolume4D
 }
 var file_scd_operational_intents_proto_depIdxs = []int32{
 	15, // 0: scd.OperationalIntentParams.new_ovn:type_name -> scd.OVN
@@ -1006,16 +995,15 @@ var file_scd_operational_intents_proto_depIdxs = []int32{
 	16, // 9: scd.QueryOperationalIntentReferencesOperation.area_of_interest:type_name -> models.CellsVolume4D
 	14, // 10: scd.UpsertOperationalIntentRepoCall.operational_intent:type_name -> scd.UpsertOperationalIntentRepoCall.OperationalIntent
 	16, // 11: scd.SearchOperationalIntentsRepoCall.volume:type_name -> models.CellsVolume4D
-	17, // 12: scd.UpsertOperationalIntentRepoCall.OperationalIntent.uss_availability:type_name -> scd.UssAvailabilityState
-	0,  // 13: scd.UpsertOperationalIntentRepoCall.OperationalIntent.state:type_name -> scd.OperationalIntentState
-	15, // 14: scd.UpsertOperationalIntentRepoCall.OperationalIntent.new_ovn:type_name -> scd.OVN
-	15, // 15: scd.UpsertOperationalIntentRepoCall.OperationalIntent.past_ovns:type_name -> scd.OVN
-	16, // 16: scd.UpsertOperationalIntentRepoCall.OperationalIntent.volume:type_name -> models.CellsVolume4D
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	0,  // 12: scd.UpsertOperationalIntentRepoCall.OperationalIntent.state:type_name -> scd.OperationalIntentState
+	15, // 13: scd.UpsertOperationalIntentRepoCall.OperationalIntent.new_ovn:type_name -> scd.OVN
+	15, // 14: scd.UpsertOperationalIntentRepoCall.OperationalIntent.past_ovns:type_name -> scd.OVN
+	16, // 15: scd.UpsertOperationalIntentRepoCall.OperationalIntent.volume:type_name -> models.CellsVolume4D
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_scd_operational_intents_proto_init() }
@@ -1023,7 +1011,6 @@ func file_scd_operational_intents_proto_init() {
 	if File_scd_operational_intents_proto != nil {
 		return
 	}
-	file_scd_availability_proto_init()
 	file_scd_ovn_proto_init()
 	file_scd_operational_intents_proto_msgTypes[0].OneofWrappers = []any{}
 	file_scd_operational_intents_proto_msgTypes[13].OneofWrappers = []any{}
