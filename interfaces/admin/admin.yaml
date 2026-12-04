@@ -73,6 +73,11 @@ components:
             Whether the member is a learner, receiving the log without voting: it serves requests but does not count
             in the quorum of the group. Otherwise, it is a voter. Specified only when 'state' is 'member'.
           type: boolean
+        auto_promote:
+          description: >-
+            Whether the learner promotes itself to voter once it has caught up with the leader. Absent for a node that
+            is not a learner.
+          type: boolean
 
     RaftNodeLearner:
       description: Whether a member of a Raft group is a learner (`true`) or a voter (`false`).
@@ -97,6 +102,12 @@ components:
           example: https://0.db.interuss.example.com:9500
         learner:
           description: Whether the node is added as a learner. Otherwise, it is added as a voter.
+          type: boolean
+          default: false
+        auto_promote:
+          description: >-
+            Whether the node, added as a learner, promotes itself to voter once it has caught up with the leader.
+            Requires `learner`.
           type: boolean
           default: false
 
@@ -351,7 +362,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/RaftNode'
         '400':
-          description: The request was not properly formed, or adding the node would lead to an invalid membership.
+          description: >-
+            The request was not properly formed, `auto_promote` is set without `learner`, or adding the node would lead
+            to an invalid membership.
           content:
             application/json:
               schema:
