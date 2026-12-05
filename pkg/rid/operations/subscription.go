@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 
+	"github.com/golang/geo/s2"
 	ridv2 "github.com/interuss/dss/pkg/api/ridv2"
 	dsserr "github.com/interuss/dss/pkg/errors"
 	dssmodels "github.com/interuss/dss/pkg/models"
@@ -295,7 +296,7 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 			"Subscription owned by %s, but %s attempted to modify", old.Owner, sub.Owner)
 	}
 
-	if err := checkSubscriptionCount(ctx, repo, sub); err != nil {
+	if err := checkSubscriptionCountOnUpdate(ctx, repo, old, sub); err != nil {
 		return nil, err
 	}
 
@@ -311,6 +312,37 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 	}
 
 	return &SubscriptionResult{Subscription: ret, ISAs: isas}, nil
+}
+
+// checkSubscriptionCountOnUpdate checks capacity only for cells newly occupied by an updated subscription.
+func checkSubscriptionCountOnUpdate(ctx context.Context, repo repos.Repository, old, sub *ridmodels.Subscription) error {
+	now := timestamp.MustFromContext(ctx)
+	if sub.EndTime == nil || sub.EndTime.Before(now) {
+		return nil
+	}
+
+	if old.EndTime == nil || old.EndTime.Before(now) {
+		return checkSubscriptionCount(ctx, repo, sub)
+	}
+
+	oldCells := make(map[s2.CellID]struct{}, len(old.Cells))
+	for _, cell := range old.Cells {
+		oldCells[cell] = struct{}{}
+	}
+
+	addedCells := make(s2.CellUnion, 0, len(sub.Cells))
+	for _, cell := range sub.Cells {
+		if _, alreadyCounted := oldCells[cell]; !alreadyCounted {
+			addedCells = append(addedCells, cell)
+		}
+	}
+	if len(addedCells) == 0 {
+		return nil
+	}
+
+	updated := *sub
+	updated.Cells = addedCells
+	return checkSubscriptionCount(ctx, repo, &updated)
 }
 
 // checkSubscriptionCount checks if the owner already has too many Subscriptions in the area covered by sub.
