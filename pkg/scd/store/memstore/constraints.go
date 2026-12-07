@@ -39,6 +39,14 @@ func (r *repo) SearchConstraints(_ context.Context, cellsVolume dssmodels.CellsV
 		if !overlapsTime(*rec.Volume.StartTime, *rec.Volume.EndTime, cellsVolume) {
 			continue
 		}
+		// COALESCE(altitude_upper >= $4, true) with $4 = cellsVolume.AltitudeLo
+		if cellsVolume.AltitudeLo != nil && rec.Volume.AltitudeHi != nil && *rec.Volume.AltitudeHi < *cellsVolume.AltitudeLo {
+			continue
+		}
+		// COALESCE(altitude_lower <= $5, true) with $5 = cellsVolume.AltitudeHi
+		if cellsVolume.AltitudeHi != nil && rec.Volume.AltitudeLo != nil && *rec.Volume.AltitudeLo > *cellsVolume.AltitudeHi {
+			continue
+		}
 		matched = append(matched, rec)
 	}
 	if len(matched) > dssmodels.MaxResultLimit {

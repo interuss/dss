@@ -218,7 +218,11 @@ func (c *repo) SearchConstraints(ctx context.Context, cellsVolume dssmodels.Cell
 				COALESCE(starts_at <= $3, true)
 			AND
 				COALESCE(ends_at >= $2, true)
-			LIMIT $4
+			AND
+				COALESCE(altitude_upper >= $4, true)
+			AND
+				COALESCE(altitude_lower <= $5, true)
+			LIMIT $6
 			`, constraintFieldsWithoutPrefix)
 	)
 
@@ -227,7 +231,7 @@ func (c *repo) SearchConstraints(ctx context.Context, cellsVolume dssmodels.Cell
 	}
 
 	constraints, err := c.fetchConstraints(
-		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, dssmodels.MaxResultLimit)
+		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, cellsVolume.AltitudeLo, cellsVolume.AltitudeHi, dssmodels.MaxResultLimit)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error fetching Constraints")
 	}
