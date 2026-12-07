@@ -1,5 +1,9 @@
 # Deployment of DSS services to Minikube
 
+This page describes the manual deployment, without Terraform.  If you deployed
+the [Minikube infrastructure with Terraform](../infrastructure/minikube.md),
+follow [Deploying services onto terraformed infrastructure](./after-terraform.md) instead.
+
 ## Upload or update local image
 
 Should you want to run the local docker image that you [built](./index.md#docker-images), run the following commands to upload / update your image

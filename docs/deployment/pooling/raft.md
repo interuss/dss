@@ -72,6 +72,10 @@ In the instructions below:
     All participants of a DSS pool must use the same datastore.  A pool
     cannot mix nodes running the Raft store and nodes running a SQL datastore.
 
+!!! note "Self-contained (Minikube) deployment"
+    In a self-contained deployment, `ENDPOINT` is the in-cluster name of the
+    node instead of a load balancer address.
+
 ## Certificates
 
 Each participant operates its own certificate authority (CA) and issues one
