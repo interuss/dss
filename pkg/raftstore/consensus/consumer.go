@@ -58,6 +58,7 @@ type consumer struct {
 	doneC     chan struct{} // closed when the raft updates consumer exits
 
 	confState     *raftpb.ConfState
+	leaderID      uint64
 	snapshotIndex *atomic.Uint64
 	appliedIndex  uint64
 }
@@ -171,12 +172,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				}
 
 				if softState := raftUpdate.SoftState; softState != nil {
-					if softState.Lead != raft.None {
-						c.readyOnce.Do(func() {
-							c.logger.Info("ready to serve requests", zap.Uint64("leaderID", softState.Lead))
-							close(c.readyC)
-						})
-					}
+					c.leaderID = softState.Lead
 					c.leader.set(softState.RaftState == raft.StateLeader)
 				}
 
@@ -246,6 +242,13 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				c.readTracker.ReleaseUpTo(c.appliedIndex)
 
 				raftNode.Advance()
+
+				if c.leaderID != raft.None && c.membership.IsMember(c.nodeID) {
+					c.readyOnce.Do(func() {
+						c.logger.Info("ready to serve requests", zap.Uint64("leaderID", c.leaderID))
+						close(c.readyC)
+					})
+				}
 			case err := <-c.transport.ErrorC():
 				// rafthttp reports critical errors here (e.g. this node was removed) and asks to stop the raft node and transport
 				c.logger.Error("transport error", zap.Error(err))
