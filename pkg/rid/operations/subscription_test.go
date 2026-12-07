@@ -39,7 +39,7 @@ func insertSubscription(ctx context.Context, repo repos.Repository, s *ridmodels
 	if err != nil {
 		return nil, err
 	}
-	ret, err := executeCreateSubscription(ctx, repo, req)
+	ret, err := executeCreateSubscription(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func updateSubscription(ctx context.Context, repo repos.Repository, s *ridmodels
 	if err != nil {
 		return nil, err
 	}
-	ret, err := executeUpdateSubscription(ctx, repo, req)
+	ret, err := executeUpdateSubscription(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}
@@ -255,10 +255,6 @@ func (r *fakeSubscriptionRepo) SetEvictionConfig(_ context.Context, _ dssmodels.
 
 func (r *fakeSubscriptionRepo) SetEvictionDisabled(_ context.Context, _ bool) error {
 	panic("not implemented")
-}
-
-func (r *fakeSubscriptionRepo) Now(ctx context.Context) time.Time {
-	return timestamp.MustFromContext(ctx)
 }
 
 func TestBadOwner(t *testing.T) {

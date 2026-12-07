@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	ridv2 "github.com/interuss/dss/pkg/api/ridv2"
 	dsserr "github.com/interuss/dss/pkg/errors"
@@ -197,7 +198,7 @@ func decodeUpdateSubscription(payload *raftpb.Payload) (dssstore.OperationReques
 	return &updateSubscriptionPayload{Subscription: sub}, nil
 }
 
-func executeDeleteSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteSubscription(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.DeleteSubscriptionOperationID)
@@ -226,7 +227,7 @@ func executeDeleteSubscription(ctx context.Context, repo repos.Repository, reque
 	return ret, nil
 }
 
-func executeCreateSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeCreateSubscription(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*insertSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.CreateSubscriptionOperationID)
@@ -234,7 +235,7 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 	sub := payload.Subscription
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := sub.AdjustTimeRange(repo.Now(ctx), nil); err != nil {
+	if err := sub.AdjustTimeRange(now, nil); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -255,7 +256,6 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error inserting Subscription into repo")
 	}
 
-	now := repo.Now(ctx)
 	isas, err := repo.SearchISAs(ctx, ret.Cells, &now, nil)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching ISAs")
@@ -264,7 +264,7 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 	return &SubscriptionResult{Subscription: ret, ISAs: isas}, nil
 }
 
-func executeUpdateSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeUpdateSubscription(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*updateSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.UpdateSubscriptionOperationID)
@@ -277,7 +277,7 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := sub.AdjustTimeRange(repo.Now(ctx), old); err != nil {
+	if err := sub.AdjustTimeRange(now, old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -303,7 +303,6 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error updating Subscription in repo")
 	}
 
-	now := repo.Now(ctx)
 	isas, err := repo.SearchISAs(ctx, ret.Cells, &now, nil)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching ISAs")

@@ -11,7 +11,6 @@ import (
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 	"go.uber.org/zap"
 )
@@ -107,10 +106,6 @@ func (r *repo) resetState() {
 		Availabilities:     map[dssmodels.Manager]*availabilityRecord{},
 	}
 	r.Checkpoint()
-}
-
-func (r *repo) Now(ctx context.Context) time.Time {
-	return timestamp.MustFromContext(ctx)
 }
 
 func Init(ctx context.Context, logger *zap.Logger) (*memstore.Store[repos.Repository], error) {

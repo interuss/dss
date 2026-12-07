@@ -2,7 +2,6 @@ package sqlstore
 
 import (
 	"context"
-	"time"
 
 	dssql "github.com/interuss/dss/pkg/sql"
 
@@ -28,10 +27,6 @@ type repo struct {
 	clock                      clockwork.Clock
 	logger                     *zap.Logger
 	timeBasedNotificationIndex bool
-}
-
-func (r *repo) Now(_ context.Context) time.Time {
-	return r.clock.Now()
 }
 
 // Init initializes the SQL-backed rid store. It return a concrete sqlstore.Store[rid.repos.Repository] providing the

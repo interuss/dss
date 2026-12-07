@@ -36,15 +36,15 @@ linters:
     forbidigo:
       forbid:
         - pattern: '^time\.Now$'
-          msg: use timestamp.MustFromContext(ctx) in memstore, repo.Now(ctx) in operations
+          msg: use timestamp.MustFromContext(ctx) in memstore and the now parameter in operations
         - pattern: '^time\.(Since|Until)$'
-          msg: use timestamp.MustFromContext(ctx) in memstore, repo.Now(ctx) in operations
+          msg: use timestamp.MustFromContext(ctx) in memstore and the now parameter in operations
         - pattern: '^time\.(Tick|After|AfterFunc|NewTimer|NewTicker)$'
           msg: no real clock in memstore or operations
         - pattern: 'clock\.Now$'
-          msg: use timestamp.MustFromContext(ctx) in memstore, repo.Now(ctx) in operations
+          msg: use timestamp.MustFromContext(ctx) in memstore and the now parameter in operations
         - pattern: '^timestamp\.'
-          msg: operations must get the time from the store, use repo.Now(ctx)
+          msg: operations get the time from the now parameter
   exclusions:
       paths:
           - build/workspace

@@ -11,13 +11,14 @@ import (
 	dssmodels "github.com/interuss/dss/pkg/models"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/rid/repos"
+	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/require"
 )
 
 func insertISA(ctx context.Context, repo repos.Repository, isa *ridmodels.IdentificationServiceArea) (*ISAResult, error) {
 	req := &insertISAPayload{ISA: isa}
-	ret, err := executeInsertISA(ctx, repo, req)
+	ret, err := executeInsertISA(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +30,7 @@ func insertISA(ctx context.Context, repo repos.Repository, isa *ridmodels.Identi
 
 func updateISA(ctx context.Context, repo repos.Repository, isa *ridmodels.IdentificationServiceArea) (*ISAResult, error) {
 	req := &updateISAPayload{ISA: isa}
-	ret, err := executeUpdateISA(ctx, repo, req)
+	ret, err := executeUpdateISA(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +42,7 @@ func updateISA(ctx context.Context, repo repos.Repository, isa *ridmodels.Identi
 
 func deleteISA(ctx context.Context, repo repos.Repository, id dssmodels.ID, owner dssmodels.Owner, version *dssmodels.Version) (*ISAResult, error) {
 	req := NewDeleteISAPayload(id, owner, version)
-	ret, err := executeDeleteISA(ctx, repo, req)
+	ret, err := executeDeleteISA(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}

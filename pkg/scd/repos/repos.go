@@ -126,5 +126,4 @@ type Repository interface {
 	Constraint
 	UssAvailability
 	storerepos.Eviction
-	storerepos.Clock
 }

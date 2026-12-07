@@ -229,7 +229,7 @@ func (s *Store[R]) execute(ctx context.Context, repo R, request store.OperationR
 	if !ok {
 		return nil, stacktrace.NewError("no handler registered for operation %q", request.OperationID())
 	}
-	return handler.Execute(ctx, repo, request)
+	return handler.Execute(ctx, repo, s.Clock.Now(), request)
 }
 
 func isYugabyteRetryable(err error) bool {

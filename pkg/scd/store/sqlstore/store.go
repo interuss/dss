@@ -2,7 +2,6 @@ package sqlstore
 
 import (
 	"context"
-	"time"
 
 	dssql "github.com/interuss/dss/pkg/sql"
 
@@ -31,10 +30,6 @@ type repo struct {
 	hashLock                   bool
 	timeBasedNotificationIndex bool
 	version                    *sqlstore.Version
-}
-
-func (r *repo) Now(_ context.Context) time.Time {
-	return r.clock.Now()
 }
 
 // Init initializes the SQL-backed sid store. It return a concrete sqlstore.Store[sid.repos.Repository] providing the

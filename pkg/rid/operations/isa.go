@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	"github.com/golang/geo/s2"
 	ridv2 "github.com/interuss/dss/pkg/api/ridv2"
@@ -212,7 +213,7 @@ func decodeUpdateISA(payload *raftpb.Payload) (dssstore.OperationRequest, error)
 	return &updateISAPayload{ISA: isa}, nil
 }
 
-func executeDeleteISA(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteISA(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteISAPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.DeleteIdentificationServiceAreaOperationID)
@@ -245,7 +246,7 @@ func executeDeleteISA(ctx context.Context, repo repos.Repository, request dsssto
 	return &ISAResult{ISA: ret, Subscriptions: subs}, nil
 }
 
-func executeInsertISA(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeInsertISA(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*insertISAPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.CreateIdentificationServiceAreaOperationID)
@@ -254,7 +255,7 @@ func executeInsertISA(ctx context.Context, repo repos.Repository, request dsssto
 	isa := payload.ISA
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := isa.AdjustTimeRange(repo.Now(ctx), nil); err != nil {
+	if err := isa.AdjustTimeRange(now, nil); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -282,7 +283,7 @@ func executeInsertISA(ctx context.Context, repo repos.Repository, request dsssto
 	return &ISAResult{ISA: ret, Subscriptions: subs}, nil
 }
 
-func executeUpdateISA(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeUpdateISA(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*updateISAPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.UpdateIdentificationServiceAreaOperationID)
@@ -296,7 +297,7 @@ func executeUpdateISA(ctx context.Context, repo repos.Repository, request dsssto
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := isa.AdjustTimeRange(repo.Now(ctx), old); err != nil {
+	if err := isa.AdjustTimeRange(now, old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 

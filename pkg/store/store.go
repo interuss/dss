@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -29,7 +31,7 @@ type OperationRequest interface {
 type OperationHandler[R any] struct {
 	EncodePayload func(req OperationRequest) (*raftpb.Payload, error)
 	DecodePayload func(payload *raftpb.Payload) (OperationRequest, error)
-	Execute       func(ctx context.Context, repo R, request OperationRequest) (any, error)
+	Execute       func(ctx context.Context, repo R, now time.Time, request OperationRequest) (any, error)
 	IsReadOnly    bool
 }
 
@@ -45,7 +47,7 @@ func ExecutePayload[R any](ctx context.Context, registry map[string]OperationHan
 		return nil, stacktrace.Propagate(err, "failed to decode op %q", operationID)
 	}
 
-	return handler.Execute(ctx, repo, request)
+	return handler.Execute(ctx, repo, timestamp.MustFromContext(ctx), request)
 }
 
 // TransactWithResult wraps Store.Transact and casts the result to ResultType, avoiding a cast at every call site.

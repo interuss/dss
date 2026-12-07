@@ -133,7 +133,7 @@ func decodeDeleteOIR(payload *raftpb.Payload) (dssstore.OperationRequest, error)
 
 // executeDeleteOperationalIntentReference deletes a single operational intent ref for a given ID
 // at the specified version.
-func executeDeleteOperationalIntentReference(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteOperationalIntentReference(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteOIRPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.DeleteOperationalIntentReferenceOperationID)
@@ -263,7 +263,7 @@ func decodeGetOIR(payload *raftpb.Payload) (dssstore.OperationRequest, error) {
 	return decoded, nil
 }
 
-func executeGetOperationalIntentReference(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeGetOperationalIntentReference(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*getOIRPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.GetOperationalIntentReferenceOperationID)
@@ -327,7 +327,7 @@ func decodeQueryOIRs(payload *raftpb.Payload) (dssstore.OperationRequest, error)
 	return decoded, nil
 }
 
-func executeQueryOperationalIntentReferences(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeQueryOperationalIntentReferences(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*queryOIRsPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QueryOperationalIntentReferencesOperationID)
@@ -968,7 +968,7 @@ type PutOperationalIntentReferenceResult struct {
 
 // executePutOperationalIntentReference inserts or updates an Operational Intent.
 // If the ovn argument is empty (""), it will attempt to create a new Operational Intent.
-func executePutOperationalIntentReference(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executePutOperationalIntentReference(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(oirPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.CreateOperationalIntentReferenceOperationID)
