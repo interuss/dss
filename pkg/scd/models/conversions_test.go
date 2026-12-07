@@ -199,7 +199,7 @@ func TestCellsVolume4DFromSCDRest(t *testing.T) {
 			rest: &restapi.Volume4D{Volume: restapi.Volume3D{
 				OutlineCircle: &restapi.Circle{
 					Center: &restapi.LatLngPoint{Lat: 37.427636, Lng: -122.170502},
-					Radius: &restapi.Radius{Value: 300},
+					Radius: &restapi.Radius{Value: 300, Units: UnitsM},
 				},
 			}},
 			wantCells: true,

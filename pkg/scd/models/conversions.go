@@ -171,6 +171,9 @@ func circleCellsFromSCDRest(c *restapi.Circle) (s2.CellUnion, error) {
 	if !(c.Radius.Value > 0) {
 		return nil, geo.ErrRadiusMustBeLargerThan0
 	}
+	if c.Radius.Units != UnitsM {
+		return nil, stacktrace.NewError("Invalid radius unit")
+	}
 
 	// Cover the whole circle, including its boundary.
 	return geo.CapCovering(s2.CapFromCenterAngle(
