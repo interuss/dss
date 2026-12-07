@@ -14,6 +14,10 @@ output "raft_addresses" {
   value = [for a in google_compute_address.ip_raft[*] : { expected_dns : a.description, address : a.address, loadbalancer_ip : a.address }]
 }
 
+output "nodes_public_address_template" {
+  value = var.datastore_type == "raft" ? "<ID>.${var.db_hostname_suffix}" : "<ID>.<TYPE>.${var.db_hostname_suffix}"
+}
+
 output "gateway_address" {
   value = {
     expected_dns : google_compute_global_address.ip_gateway.description,

@@ -57,6 +57,11 @@ variable "raft_internal_nodes" {
   description = "List of the IP addresses and related dns for the Raft nodes"
 }
 
+variable "nodes_public_address_template" {
+  type        = string
+  description = "Template for the --nodes-public-address argument of the datastore node certificates, with <ID> (and <TYPE>, i.e. master/tserver for yugabyte) placeholders. It must produce the same host as the datastore peer endpoints."
+}
+
 variable "ip_gateway" {
   type        = string
   description = "IP of the gateway used by the DSS service"
