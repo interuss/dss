@@ -45,7 +45,8 @@ The release notes should contain at least the following sections:
 
 ## Mandatory migration tasks
 
-* `--accepted_jwt_audiences` is now mandatory
+* `--accepted_jwt_audiences` is now mandatory.
+* SCD: Circle radius/dimension units are now enforced in meters (per the OpenAPI specification).
 
 ## Optional migration tasks
 
