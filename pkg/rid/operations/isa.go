@@ -13,7 +13,6 @@ import (
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/rid/repos"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -255,7 +254,7 @@ func executeInsertISA(ctx context.Context, repo repos.Repository, request dsssto
 	isa := payload.ISA
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := isa.AdjustTimeRange(timestamp.MustFromContext(ctx), nil); err != nil {
+	if err := isa.AdjustTimeRange(repo.Now(ctx), nil); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -297,7 +296,7 @@ func executeUpdateISA(ctx context.Context, repo repos.Repository, request dsssto
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := isa.AdjustTimeRange(timestamp.MustFromContext(ctx), old); err != nil {
+	if err := isa.AdjustTimeRange(repo.Now(ctx), old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 

@@ -12,7 +12,6 @@ import (
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -208,7 +207,7 @@ func executePutSubscription(ctx context.Context, repo repos.Repository, request 
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := subreq.AdjustTimeRange(timestamp.MustFromContext(ctx), old); err != nil {
+	if err := subreq.AdjustTimeRange(repo.Now(ctx), old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range of Subscription")
 	}
 
@@ -568,7 +567,7 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error searching Subscriptions in repo")
 	}
 
-	nowMarker := timestamp.MustFromContext(ctx)
+	nowMarker := repo.Now(ctx)
 
 	// Return response to client
 	response := &restapi.QuerySubscriptionsResponse{

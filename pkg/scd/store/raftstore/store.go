@@ -2,6 +2,7 @@ package raftstore
 
 import (
 	"context"
+	"time"
 
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
@@ -16,6 +17,7 @@ import (
 	"github.com/interuss/dss/pkg/scd/repos"
 	scdmemstore "github.com/interuss/dss/pkg/scd/store/memstore"
 	dssstore "github.com/interuss/dss/pkg/store"
+	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 	"go.uber.org/zap"
 )
@@ -52,6 +54,10 @@ func Init(ctx context.Context, logger *zap.Logger) (*raftstore.Store[repos.Repos
 }
 
 func (r *repo) GetRepo() repos.Repository { return r }
+
+func (r *repo) Now(ctx context.Context) time.Time {
+	return timestamp.MustFromContext(ctx)
+}
 
 func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, error) {
 	switch payload := proposal.Payload.GetScdPayload().GetPayload().(type) {

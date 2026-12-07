@@ -11,7 +11,6 @@ import (
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/rid/repos"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -235,7 +234,7 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 	sub := payload.Subscription
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := sub.AdjustTimeRange(timestamp.MustFromContext(ctx), nil); err != nil {
+	if err := sub.AdjustTimeRange(repo.Now(ctx), nil); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -256,7 +255,7 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error inserting Subscription into repo")
 	}
 
-	now := timestamp.MustFromContext(ctx)
+	now := repo.Now(ctx)
 	isas, err := repo.SearchISAs(ctx, ret.Cells, &now, nil)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching ISAs")
@@ -278,7 +277,7 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := sub.AdjustTimeRange(timestamp.MustFromContext(ctx), old); err != nil {
+	if err := sub.AdjustTimeRange(repo.Now(ctx), old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -304,7 +303,7 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error updating Subscription in repo")
 	}
 
-	now := timestamp.MustFromContext(ctx)
+	now := repo.Now(ctx)
 	isas, err := repo.SearchISAs(ctx, ret.Cells, &now, nil)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching ISAs")

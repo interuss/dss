@@ -11,6 +11,7 @@ import (
 	"github.com/interuss/dss/pkg/memstore/utils"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/rid/repos"
+	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 	"go.uber.org/zap"
 )
@@ -82,6 +83,10 @@ func (r *repo) resetState() {
 	}
 
 	r.Checkpoint()
+}
+
+func (r *repo) Now(ctx context.Context) time.Time {
+	return timestamp.MustFromContext(ctx)
 }
 
 func Init(ctx context.Context, logger *zap.Logger) (*memstore.Store[repos.Repository], error) {

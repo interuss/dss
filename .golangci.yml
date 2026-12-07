@@ -36,13 +36,15 @@ linters:
     forbidigo:
       forbid:
         - pattern: '^time\.Now$'
-          msg: use timestamp.RequestTimestampFromContext(ctx)
+          msg: use timestamp.MustFromContext(ctx) in memstore, repo.Now(ctx) in operations
         - pattern: '^time\.(Since|Until)$'
-          msg: use timestamp.RequestTimestampFromContext(ctx)
+          msg: use timestamp.MustFromContext(ctx) in memstore, repo.Now(ctx) in operations
         - pattern: '^time\.(Tick|After|AfterFunc|NewTimer|NewTicker)$'
-          msg: no real clock in memstore
+          msg: no real clock in memstore or operations
         - pattern: 'clock\.Now$'
-          msg: use timestamp.RequestTimestampFromContext(ctx)
+          msg: use timestamp.MustFromContext(ctx) in memstore, repo.Now(ctx) in operations
+        - pattern: '^timestamp\.'
+          msg: operations must get the time from the store, use repo.Now(ctx)
   exclusions:
       paths:
           - build/workspace
@@ -50,7 +52,11 @@ linters:
       rules:
           - linters:
                 - forbidigo
-            path-except: 'pkg/(aux_|rid|scd)/store/memstore/'
+            path-except: 'pkg/((aux_|rid|scd)/store/memstore|rid/operations|scd/operations)/'
+          - linters:
+                - forbidigo
+            path: 'pkg/(aux_|rid|scd)/store/memstore/'
+            text: 'use of `timestamp\.'
           - linters:
                 - forbidigo
             path: '_test\.go'

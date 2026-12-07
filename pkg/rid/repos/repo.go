@@ -9,4 +9,5 @@ type Repository interface {
 	ISA
 	Subscription
 	storerepos.Eviction
+	storerepos.Clock
 }

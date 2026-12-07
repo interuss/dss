@@ -257,6 +257,10 @@ func (r *fakeSubscriptionRepo) SetEvictionDisabled(_ context.Context, _ bool) er
 	panic("not implemented")
 }
 
+func (r *fakeSubscriptionRepo) Now(ctx context.Context) time.Time {
+	return timestamp.MustFromContext(ctx)
+}
+
 func TestBadOwner(t *testing.T) {
 	ctx := newTestContext()
 	repo := newFakeSubscriptionRepo()
