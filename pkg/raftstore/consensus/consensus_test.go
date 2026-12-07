@@ -85,21 +85,6 @@ func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
 }
 
 func TestConsensusReplicationAndSnapshotCatchUp(t *testing.T) {
-	t.Skipf("skipping test as it is flaky due to race condition in consensus, recorded failure:\n%s", `
-	=== RUN   TestConsensusReplicationAndSnapshotCatchUp
-	   consensus_test.go:111:
-	       	Error Trace:	/.../dss/pkg/raftstore/consensus/consensus_test.go:111
-	       	Error:      	Not equal:
-	       	            	expected: 0x8
-	       	            	actual  : 0x0
-	       	Test:       	TestConsensusReplicationAndSnapshotCatchUp
-	   consensus_test.go:112:
-	       	Error Trace:	/.../dss/pkg/raftstore/consensus/consensus_test.go:112
-	       	Error:      	"0" is not less than "0"
-	       	Test:       	TestConsensusReplicationAndSnapshotCatchUp
-	--- FAIL: TestConsensusReplicationAndSnapshotCatchUp (0.43s)
-    `)
-
 	nodes := startTestCluster(t, 3, 4)
 	n1, n2, n3 := nodes[0], nodes[1], nodes[2]
 

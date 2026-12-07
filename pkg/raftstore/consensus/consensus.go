@@ -372,7 +372,7 @@ func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
 		if err != nil {
 			return Membership{}, err
 		}
-		if membership.LeaderID == c.nodeID && len(membership.Nodes) > 0 {
+		if c.Ready() && membership.LeaderID == c.nodeID && len(membership.Nodes) > 0 {
 			return membership, nil
 		}
 

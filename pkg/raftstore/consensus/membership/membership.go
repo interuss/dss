@@ -70,6 +70,13 @@ func New(nodeID uint64, t *transport.Transport) *Membership {
 	}
 }
 
+func (m *Membership) IsMember(id uint64) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	_, ok := m.members[id]
+	return ok
+}
+
 func (m *Membership) IsIDRemoved(id uint64) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
