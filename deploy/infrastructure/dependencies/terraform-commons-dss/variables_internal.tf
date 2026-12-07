@@ -59,7 +59,7 @@ variable "raft_internal_nodes" {
 
 variable "nodes_public_address_template" {
   type        = string
-  description = "Template for the --nodes-public-address argument of the datastore node certificates, with <ID> (and <TYPE>, i.e. master/tserver for yugabyte) placeholders. It must produce the same host as the datastore peer endpoints, so the certificate SANs match the addresses the peers dial."
+  description = "Template for the --nodes-public-address argument of the datastore node certificates, with <ID> (and <TYPE>, i.e. master/tserver for yugabyte) placeholders. It must produce the same host as the datastore peer endpoints."
 }
 
 variable "ip_gateway" {
