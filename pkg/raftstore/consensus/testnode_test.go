@@ -11,6 +11,7 @@ import (
 	"github.com/interuss/dss/pkg/pb/auxpb"
 	auxsnapshotpb "github.com/interuss/dss/pkg/pb/auxpb/snapshotpb"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	"github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/interuss/dss/pkg/timestamp"
@@ -68,7 +69,7 @@ func openTestNodeOnListener(t *testing.T, l *transport.Listener, peerURL string,
 	// Use context.Background() rather than t.Context(): t.Context() is canceled before t.Cleanup runs,
 	// whereas consumeCommits must keep draining unbuffered commitC until consensus.Stop completes.
 	appCtx, cancel := context.WithCancel(context.Background())
-	commitC := make(chan EntryCommit)
+	commitC := make(chan proposal.EntryCommit)
 	n := &testNode{
 		url:     peerURL,
 		dataDir: dataDir,
@@ -188,7 +189,7 @@ func (n *testNode) snapshot() (*proposalpb.Snapshot, error) {
 	}, nil
 }
 
-func (n *testNode) consumeCommits(ctx context.Context, commitC <-chan EntryCommit) {
+func (n *testNode) consumeCommits(ctx context.Context, commitC <-chan proposal.EntryCommit) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -211,14 +212,14 @@ func (n *testNode) consumeCommits(ctx context.Context, commitC <-chan EntryCommi
 				n.mu.Lock()
 				n.kv[req.SaveOwnMetadata.GetLocality()] = req.SaveOwnMetadata.GetPublicEndpoint()
 				n.mu.Unlock()
-				commit.Done <- ProposalResult{}
+				commit.Done <- proposal.Result{}
 			case *auxpb.Payload_GetDssMetadata:
 				n.mu.RLock()
 				snapshot := maps.Clone(n.kv)
 				n.mu.RUnlock()
-				commit.Done <- ProposalResult{Result: snapshot}
+				commit.Done <- proposal.Result{Result: snapshot}
 			default:
-				commit.Done <- ProposalResult{Error: fmt.Errorf("unexpected payload %T", req)}
+				commit.Done <- proposal.Result{Error: fmt.Errorf("unexpected payload %T", req)}
 			}
 		}
 	}

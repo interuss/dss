@@ -11,7 +11,10 @@ import (
 	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/logging"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/membership"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
+	"github.com/interuss/dss/pkg/raftstore/consensus/storage"
 	params "github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/interuss/stacktrace"
@@ -35,21 +38,21 @@ type Consensus struct {
 	transport *transport.Transport
 	consumer  *consumer
 
-	storage *storage
-	commitC chan<- EntryCommit
+	storage *storage.Storage
+	commitC chan<- proposal.EntryCommit
 
 	leader      *leaderRoutines
-	tracker     *proposalsTracker
-	readTracker *readIndexTracker
+	tracker     *proposal.WriteTracker
+	readTracker *proposal.ReadTracker
 
 	// confChangeC holds a token while a config change proposed by this node is in flight.
 	confChangeC chan struct{}
 
-	membership *membership
+	membership *membership.Membership
 	metrics    *metrics
 }
 
-func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit) (*Consensus, error) {
+func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- proposal.EntryCommit) (*Consensus, error) {
 	l, err := transport.DefaultListener()
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to get the listener")
@@ -57,15 +60,15 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	return newConsensus(ctx, logger, connectParams, provider, commitC, l)
 }
 
-func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- EntryCommit, l *transport.Listener) (*Consensus, error) {
-	storage, nodeID, hasState, err := newStorage(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries, connectParams.Purge)
+func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- proposal.EntryCommit, l *transport.Listener) (*Consensus, error) {
+	storage, nodeID, hasState, err := storage.New(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries, connectParams.Purge)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to initialize storage")
 	}
 
 	nodeUrl, err := connectParams.RaftPeerUrl()
 	if err != nil {
-		_ = storage.close()
+		_ = storage.Close()
 		return nil, stacktrace.Propagate(err, "failed to get the URL of the node")
 	}
 
@@ -85,24 +88,19 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 		commitC: commitC,
 
 		leader:      &leaderRoutines{},
-		tracker:     newProposalsTracker(),
-		readTracker: newReadIndexTracker(),
+		tracker:     proposal.NewWriteTracker(),
+		readTracker: proposal.NewReadTracker(),
 
 		confChangeC: make(chan struct{}, 1),
 	}
 
 	consensus.transport, err = transport.New(ctx, consensus.logger, nodeID, connectParams.GroupClusterID, nodeUrl, transport.NewTLSInfo(connectParams, logger), consensus, consensus.Node, l)
 	if err != nil {
-		_ = storage.close()
+		_ = storage.Close()
 		return nil, stacktrace.Propagate(err, "failed to initialize transport")
 	}
 
-	consensus.membership = &membership{
-		nodeID:    nodeID,
-		transport: consensus.transport,
-		members:   map[uint64]member{},
-		removed:   map[uint64]member{},
-	}
+	consensus.membership = membership.New(nodeID, consensus.transport)
 
 	var snapshotIndex atomic.Uint64
 	consensus.metrics, err = newMetrics(
@@ -117,7 +115,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	)
 	if err != nil {
 		consensus.transport.Close()
-		_ = storage.close()
+		_ = storage.Close()
 		return nil, stacktrace.Propagate(err, "failed to register raft metrics")
 	}
 
@@ -141,12 +139,12 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	if err != nil {
 		_ = consensus.metrics.unregister()
 		consensus.transport.Close()
-		_ = storage.close()
+		_ = storage.Close()
 		return nil, stacktrace.Propagate(err, "failed to initialize consumer")
 	}
 
 	switch {
-	case consensus.membership.isIDRemoved(nodeID):
+	case consensus.membership.IsIDRemoved(nodeID):
 		consensus.logger.Warn("this node was removed from the Raft group")
 		consensus.node.SetRemoved()
 	case hasState:
@@ -192,7 +190,7 @@ func (c *Consensus) Stop(ctx context.Context) error {
 		c.logger.Info("raft node stopped")
 	}
 
-	if walErr := c.storage.close(); walErr != nil {
+	if walErr := c.storage.Close(); walErr != nil {
 		return errors.Join(err, stacktrace.Propagate(walErr, "failed to close the WAL"))
 	}
 	c.logger.Info("WAL closed")
@@ -208,38 +206,38 @@ func (c *Consensus) HandleReadPayload[Result any](ctx context.Context, payload *
 	defer c.metrics.recordProposal(ctx, time.Now(), "read")
 
 	var zero Result
-	proposal := newProposal(ctx, c.nodeID, payload)
+	prop := proposal.New(ctx, c.nodeID, payload)
 
 	raftNode, err := c.readyNode(ctx)
 	if err != nil {
 		return zero, err
 	}
 
-	ready := c.readTracker.track(proposal.ID)
+	ready := c.readTracker.Track(prop.ID)
 
-	err = raftNode.ReadIndex(ctx, []byte(proposal.ID))
+	err = raftNode.ReadIndex(ctx, []byte(prop.ID))
 	if err != nil {
-		c.readTracker.untrack(proposal.ID)
+		c.readTracker.Untrack(prop.ID)
 		return zero, stacktrace.Propagate(err, "failed to request read index from Raft")
 	}
 
 	select {
 	case <-ready:
 	case <-ctx.Done():
-		c.readTracker.untrack(proposal.ID)
+		c.readTracker.Untrack(prop.ID)
 		return zero, ctx.Err()
 	}
 
-	applyDoneC := make(chan ProposalResult, 1)
+	applyDoneC := make(chan proposal.Result, 1)
 	select {
-	case c.commitC <- EntryCommit{Prop: proposal, ReadOnly: true, Done: applyDoneC}:
+	case c.commitC <- proposal.EntryCommit{Prop: prop, ReadOnly: true, Done: applyDoneC}:
 	case <-ctx.Done():
 		return zero, ctx.Err()
 	}
 
 	select {
 	case res := <-applyDoneC:
-		return unwrapProposalResult[Result](proposal.Name(), res)
+		return proposal.UnwrapResult[Result](prop.Name(), res)
 	case <-ctx.Done():
 		return zero, ctx.Err()
 	}
@@ -250,31 +248,31 @@ func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload 
 	defer c.metrics.recordProposal(ctx, time.Now(), "write")
 
 	var zero Result
-	proposal := newProposal(ctx, c.nodeID, payload)
+	prop := proposal.New(ctx, c.nodeID, payload)
 
 	raftNode, err := c.readyNode(ctx)
 	if err != nil {
 		return zero, err
 	}
 
-	buf, err := proposal.encode()
+	buf, err := prop.Encode()
 	if err != nil {
 		return zero, stacktrace.Propagate(err, "failed to encode proposal")
 	}
 
-	applied := c.tracker.track(proposal.ID)
+	applied := c.tracker.Track(prop.ID)
 
 	err = raftNode.Propose(ctx, buf)
 	if err != nil {
-		c.tracker.untrack(proposal.ID, ProposalResult{Error: err})
+		c.tracker.Untrack(prop.ID, proposal.Result{Error: err})
 		return zero, stacktrace.Propagate(err, "failed to propose value to Raft")
 	}
 
 	select {
 	case res := <-applied:
-		return unwrapProposalResult[Result](proposal.Name(), res)
+		return proposal.UnwrapResult[Result](prop.Name(), res)
 	case <-ctx.Done():
-		c.tracker.untrack(proposal.ID, ProposalResult{Error: ctx.Err()})
+		c.tracker.Untrack(prop.ID, proposal.Result{Error: ctx.Err()})
 		return zero, ctx.Err()
 	}
 }
@@ -310,6 +308,18 @@ func (c *Consensus) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(nodeID)}, confChangeContext{})
 }
 
+// Membership describes a Raft group.
+type Membership struct {
+	// ClusterID identifies the group within the cluster. It is identical on all the members of the group.
+	ClusterID uint64
+	// LeaderID is the ID in Nodes of the leader of the group, 0 if it is unknown.
+	LeaderID uint64
+	// Nodes maps the ID of every node that is or was a member of the group to the node.
+	// A node's state tells whether it is a member or was removed.
+	// Removed IDs can never be reused.
+	Nodes map[uint64]node.Info
+}
+
 // Members returns the membership of the Raft group as currently known by this node.
 // It returns a dsserr.NotFound error while this node is waiting to bootstrap or join the group.
 func (c *Consensus) Members() (Membership, error) {
@@ -326,7 +336,7 @@ func (c *Consensus) Members() (Membership, error) {
 	return Membership{
 		ClusterID: c.transport.ClusterID(),
 		LeaderID:  leaderID,
-		Nodes:     c.membership.nodes(),
+		Nodes:     c.membership.Nodes(),
 	}, nil
 }
 
@@ -436,7 +446,7 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 		return err
 	}
 
-	err = c.membership.validateConfChange(change, cctx.member)
+	err = c.membership.ValidateConfChange(change, cctx.Member)
 	if err != nil {
 		return err
 	}
@@ -453,21 +463,21 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 		Context: ctxBuf,
 	}
 
-	applied := c.tracker.track(cctx.ID)
+	applied := c.tracker.Track(cctx.ID)
 
 	err = raftNode.ProposeConfChange(ctx, cc)
 	if err != nil {
-		c.tracker.untrack(cctx.ID, ProposalResult{Error: err})
+		c.tracker.Untrack(cctx.ID, proposal.Result{Error: err})
 		return stacktrace.Propagate(err, "failed to propose config change to Raft")
 	}
 
-	// ProposalResult.Result is always nil for config changes (see applyConfigChangeV2), so we only check the error.
+	// proposal.Result.Result is always nil for config changes (see applyConfigChangeV2), so we only check the error.
 	select {
 	case res := <-applied:
 		return res.Error
 
 	case <-ctx.Done():
-		c.tracker.untrack(cctx.ID, ProposalResult{Error: ctx.Err()})
+		c.tracker.Untrack(cctx.ID, proposal.Result{Error: ctx.Err()})
 		return ctx.Err()
 	}
 }
@@ -478,7 +488,7 @@ func (c *Consensus) Process(ctx context.Context, m *raftpb.Message) error {
 	if m.GetTo() != c.nodeID {
 		return stacktrace.NewError("received a message for node %d, this node is %d", m.GetTo(), c.nodeID)
 	}
-	if c.membership.isIDRemoved(m.GetFrom()) {
+	if c.membership.IsIDRemoved(m.GetFrom()) {
 		c.logger.Warn("rejected a message from a removed node", zap.Uint64("from", m.GetFrom()))
 		return removedNodeError{}
 	}
@@ -515,7 +525,7 @@ func (e removedNodeError) WriteTo(w http.ResponseWriter) {
 
 // IsIDRemoved implements the rafthttp.Raft interface.
 func (c *Consensus) IsIDRemoved(id uint64) bool {
-	return c.membership.isIDRemoved(id)
+	return c.membership.IsIDRemoved(id)
 }
 
 // ReportUnreachable implements the rafthttp.Raft interface.

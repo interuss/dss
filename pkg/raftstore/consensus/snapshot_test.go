@@ -6,6 +6,7 @@ import (
 
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	ridsnapshotpb "github.com/interuss/dss/pkg/pb/ridpb/snapshotpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/membership"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 )
@@ -19,18 +20,18 @@ func ridAppSnapshot() *proposalpb.Snapshot {
 func TestSnapshotRoundTrip(t *testing.T) {
 	tests := []struct {
 		name    string
-		members memberMap
-		removed memberMap
+		members membership.Members
+		removed membership.Members
 	}{
 		{
 			name:    "members and removed",
-			members: memberMap{1: {URL: "https://node1:9011"}, 2: {URL: "https://node2:9011"}},
-			removed: memberMap{3: {URL: "https://node3:9011"}},
+			members: membership.Members{1: {URL: "https://node1:9011"}, 2: {URL: "https://node2:9011"}},
+			removed: membership.Members{3: {URL: "https://node3:9011"}},
 		},
 		{
 			name:    "no removed",
-			members: memberMap{1: {URL: "https://node1:9011"}},
-			removed: memberMap{},
+			members: membership.Members{1: {URL: "https://node1:9011"}},
+			removed: membership.Members{},
 		},
 	}
 	for _, tt := range tests {
@@ -48,14 +49,14 @@ func TestSnapshotRoundTrip(t *testing.T) {
 }
 
 func TestEncodeSnapshotErrors(t *testing.T) {
-	members := memberMap{1: {URL: "https://node1:9011"}}
+	members := membership.Members{1: {URL: "https://node1:9011"}}
 
-	_, err := encodeSnapshot(members, memberMap{}, func() (*proposalpb.Snapshot, error) {
+	_, err := encodeSnapshot(members, membership.Members{}, func() (*proposalpb.Snapshot, error) {
 		return nil, errors.New("snapshot failed")
 	})
 	require.Error(t, err)
 
-	_, err = encodeSnapshot(members, memberMap{}, func() (*proposalpb.Snapshot, error) {
+	_, err = encodeSnapshot(members, membership.Members{}, func() (*proposalpb.Snapshot, error) {
 		// No AppSnapshot
 		return &proposalpb.Snapshot{}, nil
 	})

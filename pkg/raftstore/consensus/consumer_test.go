@@ -8,6 +8,7 @@ import (
 	"time"
 
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	"github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/stretchr/testify/require"
@@ -16,11 +17,12 @@ import (
 )
 
 func TestConsumerStopsOnPurgeError(t *testing.T) {
+	const purgeInterval = 10 * time.Millisecond
 	require.NoError(t, transport.StartDefaultListener(t.Context(), zap.NewNop(), "127.0.0.1:0", etcdtransport.TLSInfo{}, func(error) {}))
 	t.Cleanup(func() { require.NoError(t, transport.StopDefaultListener(context.Background())) })
 
 	dir := t.TempDir()
-	commitC := make(chan EntryCommit)
+	commitC := make(chan proposal.EntryCommit)
 	go func() {
 		for range commitC {
 		}
@@ -50,7 +52,7 @@ func TestConsumerStopsOnPurgeError(t *testing.T) {
 	require.True(t, c.Ready())
 
 	// a file instead of the snapshot directory makes the purge fail to list it
-	snapDir := filepath.Join(dir, snapSuffix)
+	snapDir := filepath.Join(dir, "snap")
 	require.NoError(t, os.RemoveAll(snapDir))
 	require.NoError(t, os.WriteFile(snapDir, nil, 0o600))
 
