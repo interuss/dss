@@ -3,6 +3,7 @@ package consensus
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -525,11 +526,11 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 // It is called by the transport when a message is received from another Raft node.
 func (c *Consensus) Process(ctx context.Context, m *raftpb.Message) error {
 	if m.GetTo() != c.nodeID {
-		return stacktrace.NewError("received a message for node %d, this node is %d", m.GetTo(), c.nodeID)
+		return httpError{code: http.StatusBadRequest, msg: fmt.Sprintf("received a message for node %d, this node is %d", m.GetTo(), c.nodeID)}
 	}
 	if c.membership.IsIDRemoved(m.GetFrom()) {
 		c.logger.Warn("rejected a message from a removed node", zap.Uint64("from", m.GetFrom()))
-		return removedNodeError{}
+		return httpError{code: http.StatusForbidden, msg: "the sender was removed from the Raft group"}
 	}
 
 	raftNode, state := c.node.Get()
@@ -542,24 +543,34 @@ func (c *Consensus) Process(ctx context.Context, m *raftpb.Message) error {
 		}
 		// The raft node was started either above or concurrently, by another message or by Bootstrap.
 		raftNode, state = c.node.Get()
+		// at this point state is not 'waiting' anymore and thus 'raftNode' is non-nil
 	}
 	if state == node.Removed {
-		return stacktrace.NewError("this node was removed from the Raft group")
+		return httpError{code: http.StatusServiceUnavailable, msg: "this node was removed from the Raft group"}
 	}
-	return raftNode.Step(ctx, m)
+	if err := raftNode.Step(ctx, m); err != nil {
+		if errors.Is(err, raft.ErrStopped) {
+			return httpError{code: http.StatusServiceUnavailable, msg: "this node is stopped"}
+		}
+		return err
+	}
+	return nil
 }
 
-// removedNodeError is returned by Process for a message from a removed node. rafthttp answers it with a 403, on which
-// the removed node stops.
-type removedNodeError struct{}
+// httpError is returned by Process so rafthttp answers with an HTTP status instead of panicking in pipelineHandler.
+// A 403 Forbidden tells a removed sender to stop; other statuses (such as 503) are treated as transient by the sender.
+type httpError struct {
+	code int
+	msg  string
+}
 
-func (removedNodeError) Error() string {
-	return "the sender was removed from the Raft group"
+func (e httpError) Error() string {
+	return e.msg
 }
 
 // WriteTo implements the writerToResponse interface of rafthttp.
-func (e removedNodeError) WriteTo(w http.ResponseWriter) {
-	http.Error(w, e.Error(), http.StatusForbidden)
+func (e httpError) WriteTo(w http.ResponseWriter) {
+	http.Error(w, e.msg, e.code)
 }
 
 // IsIDRemoved implements the rafthttp.Raft interface.
