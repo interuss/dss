@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 
+	"github.com/golang/geo/s2"
 	ridv2 "github.com/interuss/dss/pkg/api/ridv2"
 	dsserr "github.com/interuss/dss/pkg/errors"
 	dssmodels "github.com/interuss/dss/pkg/models"
@@ -295,8 +296,25 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 			"Subscription owned by %s, but %s attempted to modify", old.Owner, sub.Owner)
 	}
 
-	if err := checkSubscriptionCount(ctx, repo, sub); err != nil {
-		return nil, err
+	subs, err := repo.SearchSubscriptionsByOwner(ctx, sub.Cells, sub.Owner)
+	if err != nil {
+		return nil, stacktrace.Propagate(err, "Failed to fetch subscription count, rejecting request")
+	}
+	counts := map[s2.CellID]int{}
+	for _, s := range subs {
+		if s.ID == sub.ID {
+			continue
+		}
+		for _, c := range s.Cells {
+			counts[c]++
+		}
+	}
+	for _, c := range sub.Cells {
+		if counts[c] >= maxSubscriptionsPerArea {
+			return nil, stacktrace.Propagate(
+				stacktrace.NewErrorWithCode(dsserr.Exhausted, "Too many existing subscriptions in this area already"),
+				"%s had %d subscriptions in the area", sub.Owner, counts[c])
+		}
 	}
 
 	ret, err := repo.UpdateSubscription(ctx, sub)
