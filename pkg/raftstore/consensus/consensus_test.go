@@ -1,6 +1,7 @@
 package consensus
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -15,7 +16,11 @@ import (
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.etcd.io/etcd/client/pkg/v3/types"
+	"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp"
 	"go.etcd.io/raft/v3"
+	"go.etcd.io/raft/v3/raftpb"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
@@ -380,4 +385,64 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 	waiting := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
 	err = waiting.consensus.Promote(t.Context(), n1Info.ID)
 	assert.Equal(t, dsserr.PreconditionFailed, stacktrace.GetCode(err))
+}
+
+func TestConsensusProcessWhenStoppedOrRemoved(t *testing.T) {
+	l, peerURL := startTestListener(t)
+	n1 := openBootstrappedNodeOnListener(t, l, peerURL, t.TempDir())
+	info, err := n1.consensus.Node()
+	require.NoError(t, err)
+
+	postRaftMsg := func(t *testing.T, msg *raftpb.Message) *httptest.ResponseRecorder {
+		t.Helper()
+		body, err := proto.Marshal(msg)
+		require.NoError(t, err)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, peerURL+rafthttp.RaftPrefix, bytes.NewReader(body))
+		req.Header.Set("X-Etcd-Cluster-ID", types.ID(n1.consensus.transport.ClusterID()).String())
+		req.Header.Set("X-Server-Version", "3.7.4")
+		req.Header.Set("X-Min-Cluster-Version", "3.0.0")
+		rec := httptest.NewRecorder()
+		l.ServeHTTP(rec, req)
+		return rec
+	}
+
+	t.Run("wrong target ID returns 400", func(t *testing.T) {
+		rec := postRaftMsg(t, &raftpb.Message{
+			Type: raftpb.MsgHeartbeat.Enum(),
+			From: new(uint64(999)),
+			To:   new(info.ID + 1),
+		})
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("removed sender returns 403", func(t *testing.T) {
+		n1.consensus.membership.RemoveNode(998)
+		rec := postRaftMsg(t, &raftpb.Message{
+			Type: raftpb.MsgHeartbeat.Enum(),
+			From: new(uint64(998)),
+			To:   new(info.ID),
+		})
+		assert.Equal(t, http.StatusForbidden, rec.Code)
+	})
+
+	t.Run("stopped raft node returns 503", func(t *testing.T) {
+		// Simulate an in-flight pipeline POST racing with Raft node shutdown while the handler is still registered.
+		n1.consensus.node.RaftNode().Stop()
+		rec := postRaftMsg(t, &raftpb.Message{
+			Type: raftpb.MsgHeartbeat.Enum(),
+			From: new(uint64(999)),
+			To:   new(info.ID),
+		})
+		assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	})
+
+	t.Run("removed node returns 503", func(t *testing.T) {
+		n1.consensus.node.SetRemoved()
+		rec := postRaftMsg(t, &raftpb.Message{
+			Type: raftpb.MsgHeartbeat.Enum(),
+			From: new(uint64(999)),
+			To:   new(info.ID),
+		})
+		assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	})
 }
