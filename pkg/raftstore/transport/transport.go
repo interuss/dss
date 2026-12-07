@@ -22,7 +22,7 @@ type Transport struct {
 	logger    *zap.Logger
 	transport *rafthttp.Transport
 	endpoint  *peerEndpoint
-	listener  *listener
+	listener  *Listener
 	stopOnce  sync.Once
 }
 
@@ -35,6 +35,7 @@ func New(
 	tlsInfo etcdtransport.TLSInfo,
 	raftReceiver rafthttp.Raft,
 	describe func() (node.Info, error),
+	l *Listener,
 ) (*Transport, error) {
 	nodeIDStr := fmt.Sprintf("%d", nodeID)
 	if tlsInfo.Empty() {
@@ -67,12 +68,6 @@ func New(
 		return nil, err
 	}
 
-	l, err := getListener()
-	if err != nil {
-		transport.Stop()
-		endpoint.close()
-		return nil, stacktrace.Propagate(err, "failed to get the listener")
-	}
 	if err := l.register(transport.ClusterID, endpoint.handler(transport.Handler())); err != nil {
 		transport.Stop()
 		endpoint.close()
