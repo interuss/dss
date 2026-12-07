@@ -39,7 +39,7 @@ func insertSubscription(ctx context.Context, repo repos.Repository, s *ridmodels
 	if err != nil {
 		return nil, err
 	}
-	ret, err := executeCreateSubscription(ctx, repo, req)
+	ret, err := executeCreateSubscription(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func updateSubscription(ctx context.Context, repo repos.Repository, s *ridmodels
 	if err != nil {
 		return nil, err
 	}
-	ret, err := executeUpdateSubscription(ctx, repo, req)
+	ret, err := executeUpdateSubscription(ctx, repo, timestamp.MustFromContext(ctx), req)
 	if err != nil {
 		return nil, err
 	}

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
@@ -12,7 +13,6 @@ import (
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -194,7 +194,7 @@ func newSubscription(subscriptionid restapi.SubscriptionID, manager dssmodels.Ma
 	return sub, nil
 }
 
-func executePutSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executePutSubscription(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(subscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.CreateSubscriptionOperationID)
@@ -208,7 +208,7 @@ func executePutSubscription(ctx context.Context, repo repos.Repository, request 
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := subreq.AdjustTimeRange(timestamp.MustFromContext(ctx), old); err != nil {
+	if err := subreq.AdjustTimeRange(now, old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range of Subscription")
 	}
 
@@ -389,7 +389,7 @@ func decodeDeleteSubscription(payload *raftpb.Payload) (dssstore.OperationReques
 	return decoded, nil
 }
 
-func executeDeleteSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteSubscription(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.DeleteSubscriptionOperationID)
@@ -477,7 +477,7 @@ func decodeGetSubscription(payload *raftpb.Payload) (dssstore.OperationRequest, 
 	return decoded, nil
 }
 
-func executeGetSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeGetSubscription(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*getSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.GetSubscriptionOperationID)
@@ -556,7 +556,7 @@ func decodeQuerySubscriptions(payload *raftpb.Payload) (dssstore.OperationReques
 	return decoded, nil
 }
 
-func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*querySubscriptionsPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QuerySubscriptionsOperationID)
@@ -568,8 +568,6 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error searching Subscriptions in repo")
 	}
 
-	nowMarker := timestamp.MustFromContext(ctx)
-
 	// Return response to client
 	response := &restapi.QuerySubscriptionsResponse{
 		Subscriptions: make([]restapi.Subscription, 0),
@@ -577,7 +575,7 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, reque
 	for _, sub := range subs {
 		// Do not return subscriptions which are expired.
 		// This implementation decision is described and motivated in https://github.com/interuss/tsc/pull/12.
-		isExpired := sub.EndTime.Before(nowMarker)
+		isExpired := sub.EndTime.Before(now)
 		if !isExpired && sub.Manager == payload.Manager {
 			// Get dependent Operations
 			dependentOps, err := repo.GetDependentOperationalIntents(ctx, sub.ID)
