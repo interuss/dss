@@ -157,6 +157,12 @@ func cellsFromOutlineSCDRest(vol3 *restapi.Volume3D) (s2.CellUnion, error) {
 }
 
 func circleCellsFromSCDRest(c *restapi.Circle) (s2.CellUnion, error) {
+	if c.Center == nil {
+		return nil, stacktrace.NewError("Missing `center` from circle")
+	}
+	if c.Radius == nil {
+		return nil, stacktrace.NewError("Missing `radius` from circle")
+	}
 	lat := float64(c.Center.Lat)
 	lng := float64(c.Center.Lng)
 	if err := geo.ValidateLatLng(lat, lng); err != nil {
