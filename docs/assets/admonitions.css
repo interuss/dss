@@ -1,0 +1,20 @@
+/* Boxes for procedures: inputs, outputs, waits on other USSs, checks. */
+.md-typeset .admonition.inputs, .md-typeset details.inputs { border-color: #448aff; }
+.md-typeset .inputs > .admonition-title, .md-typeset .inputs > summary { background-color: #448aff1a; }
+.md-typeset .inputs > .admonition-title::before, .md-typeset .inputs > summary::before {
+  background-color: #448aff; -webkit-mask-image: var(--md-admonition-icon--info); mask-image: var(--md-admonition-icon--info); }
+
+.md-typeset .admonition.outputs, .md-typeset details.outputs { border-color: #00c853; }
+.md-typeset .outputs > .admonition-title, .md-typeset .outputs > summary { background-color: #00c8531a; }
+.md-typeset .outputs > .admonition-title::before, .md-typeset .outputs > summary::before {
+  background-color: #00c853; -webkit-mask-image: var(--md-admonition-icon--success); mask-image: var(--md-admonition-icon--success); }
+
+.md-typeset .admonition.wait, .md-typeset details.wait { border-color: #ff9100; }
+.md-typeset .wait > .admonition-title, .md-typeset .wait > summary { background-color: #ff91001a; }
+.md-typeset .wait > .admonition-title::before, .md-typeset .wait > summary::before {
+  background-color: #ff9100; -webkit-mask-image: var(--md-admonition-icon--warning); mask-image: var(--md-admonition-icon--warning); }
+
+.md-typeset .admonition.check, .md-typeset details.check { border-color: #7c4dff; }
+.md-typeset .check > .admonition-title, .md-typeset .check > summary { background-color: #7c4dff1a; }
+.md-typeset .check > .admonition-title::before, .md-typeset .check > summary::before {
+  background-color: #7c4dff; -webkit-mask-image: var(--md-admonition-icon--question); mask-image: var(--md-admonition-icon--question); }

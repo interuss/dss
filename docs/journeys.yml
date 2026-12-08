@@ -1,0 +1,57 @@
+# Order of the pages of each journey, as paths under docs/.
+# Checked by mkdocs_journeys.py; uncomment lines when the page is written.
+journeys:
+  single-instance:
+    # - plan/choices.md
+    # - plan/pool-settings.md
+    # - plan/instance-values.md
+    # - deploy/tools.md
+    # - deploy/infrastructure.md
+    # - deploy/certificates.md
+    # - deploy/services.md
+    # - deploy/cleanup.md
+    # - deploy/verify-instance.md
+
+  # A single instance that others will join later.
+  initial-instance:
+    # - plan/choices.md
+    # - plan/pool-settings.md
+    # - plan/instance-values.md
+    # - deploy/tools.md
+    # - deploy/infrastructure.md
+    # - deploy/certificates.md
+    # - deploy/services.md
+    # - deploy/cleanup.md
+    # - deploy/verify-instance.md
+    # - coordinate/share-pool-info.md       # pool settings, CA bundle, node addresses for joiners
+
+  joining-instance:
+    # - plan/choices.md
+    # - plan/pool-settings.md               # obtained from the pool
+    # - plan/instance-values.md
+    # - deploy/tools.md
+    # - deploy/infrastructure.md            # other instances' nodes go into *_external_nodes here
+    # - deploy/certificates.md              # imports the pool's CA bundle
+    # - coordinate/request-trust.md         # send this instance's CA; wait for every member
+    # - deploy/services.md
+    # - coordinate/request-admission.md     # Yugabyte ADD_SERVER / Raftstore add; wait
+    # - deploy/cleanup.md
+    # - deploy/verify-instance.md
+    # - coordinate/verify-pool.md           # interoperability test on the whole pool
+
+  # Every existing member, when an instance joins.
+  pool-member-when-joining:
+    # - coordinate/receive-join-request.md  # gives the joiner's CA and node addresses
+    # - coordinate/trust-joiner-ca.md       # add the CA, apply, restart, confirm
+    # - coordinate/admit-joiner-nodes.md    # one member only: ADD_SERVER / dssctl raft add
+    # - coordinate/add-joiner-nodes.md      # the joiner's nodes into the external nodes
+
+  leaving-instance:
+    # - decommission/announce-leave.md
+    # - decommission/remove-nodes.md        # Raftstore remove / Yugabyte REMOVE_SERVER / CRDB decommission
+    # - decommission/destroy.md             # Terraform, Helm, Tanka or Minikube
+
+  # Every remaining member, when an instance leaves.
+  pool-member-when-leaving:
+    # - coordinate/remove-leaver-nodes.md   # from the external nodes
+    # - coordinate/remove-leaver-ca.md      # after its last node is gone, then restart

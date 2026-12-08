@@ -1,0 +1,10 @@
+# Values that are needed or produced by a procedure but not defined by Terraform.
+#
+# Terraform variables and outputs are used under their own names (e.g.
+# `app_hostname`, `cluster_context`) and described in
+# deploy/infrastructure/modules/terraform-*-dss/TFVARS.gen.md: do not repeat
+# them here. mkdocs_journeys.py warns if a name below is also a Terraform name.
+#
+# Empty for now: each rework PR declares the values its pages introduce,
+# as `name: one-line description`.
+values: {}
