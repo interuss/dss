@@ -4,7 +4,7 @@ This section provides instructions to prepare a local minikube cluster and to
 deploy the DSS infrastructure onto it.
 
 Minikube is going to take care of most of the work by spawning a local kubernetes cluster.
-The deployment is **self-contained**: nothing is exposed outside the cluster
+The deployment is self-contained: nothing is exposed outside the cluster
 (no public IP, no public DNS, no external load balancer).  The datastore nodes
 and the DSS services address each other through in-cluster service names, and
 you reach the DSS gateway from your workstation with a kubectl port-forward
