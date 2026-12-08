@@ -13,9 +13,9 @@ import (
 	"github.com/interuss/stacktrace"
 )
 
-func (r *repo) SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (r *repo) SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.CellsVolume4D, manager dssmodels.Manager) ([]*scdmodels.Subscription, error) {
 	return r.consensus.HandleReadPayload[[]*scdmodels.Subscription](ctx, operations.ProposalPayload(&scdpb.Payload{Payload: &scdpb.Payload_SearchSubscriptionsRepoCall{
-		SearchSubscriptionsRepoCall: &scdpb.SearchSubscriptionsRepoCall{Volume: cellsVolume.ToProto()},
+		SearchSubscriptionsRepoCall: &scdpb.SearchSubscriptionsRepoCall{Volume: cellsVolume.ToProto(), Manager: manager.String()},
 	}}))
 }
 
