@@ -15,6 +15,7 @@ import (
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.etcd.io/raft/v3"
 )
 
 func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
@@ -305,4 +306,78 @@ func TestConsensusTransportErrorAndWALRecovery(t *testing.T) {
 	n2 := openTestNodeOnListener(t, l, peerURL, dataDir, defaultTestSnapshotInterval)
 	n2.waitReady(t)
 	assert.Equal(t, map[string]string{"before-crash": "present"}, n2.readAll(t))
+}
+
+func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
+	nodes := []*testNode{
+		startTestNode(t, t.TempDir(), defaultTestSnapshotInterval),
+		startTestNode(t, t.TempDir(), defaultTestSnapshotInterval),
+		startTestNode(t, t.TempDir(), defaultTestSnapshotInterval),
+	}
+	bootstrapCluster(t, nodes[0], nodes[1:]...)
+	n1, n2 := nodes[0], nodes[1]
+
+	// requireRole waits until every node has applied that nodeID is a learner or a voter, both in the membership and in raft.
+	requireRole := func(nodeID uint64, learner bool) {
+		t.Helper()
+		require.Eventually(t, func() bool {
+			for _, n := range nodes {
+				members, err := n.consensus.Members()
+				if err != nil || members.Nodes[nodeID].State != node.Member || members.Nodes[nodeID].Learner != learner {
+					return false
+				}
+				_, isRaftLearner := n.consensus.node.RaftNode().Status().Config.Learners[nodeID]
+				if isRaftLearner != learner {
+					return false
+				}
+			}
+			return true
+		}, testReadyTimeout, testPollInterval)
+	}
+
+	n1Info, err := n1.consensus.Node()
+	require.NoError(t, err)
+	n2Info, err := n2.consensus.Node()
+	require.NoError(t, err)
+
+	// A node added as a learner serves reads and forwards writes.
+	n4 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	added, err := n1.consensus.AddNode(t.Context(), n4.url, true)
+	require.NoError(t, err)
+	assert.True(t, added.Learner)
+	n4.waitReady(t)
+	nodes = append(nodes, n4)
+	requireRole(added.ID, true)
+
+	n1.put(t, "from-voter", "ok")
+	n4.put(t, "from-learner", "ok")
+	got := n4.readAll(t)
+	assert.Equal(t, "ok", got["from-voter"])
+	assert.Equal(t, "ok", got["from-learner"])
+
+	// Promoting it from a follower makes it a voter, and promoting a voter again does nothing.
+	require.NoError(t, n2.consensus.Promote(t.Context(), added.ID))
+	requireRole(added.ID, false)
+	require.NoError(t, n2.consensus.Promote(t.Context(), added.ID))
+
+	// Demoting the leader makes it a learner and another voter takes over.
+	require.NoError(t, n1.consensus.Demote(t.Context(), n1Info.ID))
+	requireRole(n1Info.ID, true)
+	require.Eventually(t, func() bool {
+		members, err := n2.consensus.Members()
+		return err == nil && members.LeaderID != raft.None && members.LeaderID != n1Info.ID
+	}, testReadyTimeout, testPollInterval)
+	n2.put(t, "after-leader-demotion", "ok")
+	assert.Equal(t, "ok", n1.readAll(t)["after-leader-demotion"])
+
+	// Demoting a voter is rejected when it would leave fewer than 3 voters, and demoting a learner again does nothing.
+	err = n2.consensus.Demote(t.Context(), n2Info.ID)
+	assert.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	requireRole(n2Info.ID, false)
+	require.NoError(t, n2.consensus.Demote(t.Context(), n1Info.ID))
+
+	// Only a member can promote or demote.
+	waiting := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	err = waiting.consensus.Promote(t.Context(), n1Info.ID)
+	assert.Equal(t, dsserr.PreconditionFailed, stacktrace.GetCode(err))
 }

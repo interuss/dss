@@ -277,13 +277,14 @@ func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload 
 	}
 }
 
-// AddNode proposes adding the node reachable by its peers at peerURL as a voter of the Raft group.
+// AddNode proposes adding the node reachable by its peers at peerURL to the Raft group,
+// as a learner if learner is set and as a voter otherwise.
 // The ID of the node is read from the node itself, which must be waiting.
 // It blocks until the change is applied or ctx is cancelled, and returns the added node as a member of the group.
 // It returns a dsserr.AlreadyExists error if the node is not waiting or does not run this group in this cluster, or
-// if peerURL is already used by another member, and a dsserr.Unavailable error if the node cannot be reached or this
-// node is not a member of the group.
-func (c *Consensus) AddNode(ctx context.Context, peerURL string) (node.Info, error) {
+// if peerURL is already used by another member, a dsserr.Unavailable error if the node cannot be reached, and a
+// dsserr.PreconditionFailed error if this node is not a member of the group.
+func (c *Consensus) AddNode(ctx context.Context, peerURL string, learner bool) (node.Info, error) {
 	peer, err := c.transport.FetchPeer(ctx, peerURL)
 	if err != nil {
 		return node.Info{}, stacktrace.Propagate(err, "failed to fetch node at %s", peerURL)
@@ -295,15 +296,40 @@ func (c *Consensus) AddNode(ctx context.Context, peerURL string) (node.Info, err
 		return node.Info{}, stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the node at %s is %s, only a waiting node can be added", peerURL, peer.State)
 	}
 
-	err = c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeAddNode.Enum(), NodeId: new(peer.ID)}, confChangeContext{URL: peerURL})
+	changeType := raftpb.ConfChangeAddNode
+	if learner {
+		changeType = raftpb.ConfChangeAddLearnerNode
+	}
+	err = c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: changeType.Enum(), NodeId: new(peer.ID)}, confChangeContext{URL: peerURL})
 	if err != nil {
 		return node.Info{}, err
 	}
-	return node.Info{ID: peer.ID, URL: peerURL, State: node.Member}, nil
+	return node.Info{ID: peer.ID, URL: peerURL, State: node.Member, Learner: learner}, nil
+}
+
+// Promote proposes making the learner nodeID a voter of the Raft group. It does nothing if nodeID is already a voter.
+// It blocks until the change is applied or ctx is cancelled.
+// It returns a dsserr.PreconditionFailed error if this node is not a member of the group.
+func (c *Consensus) Promote(ctx context.Context, nodeID uint64) error {
+	if mem, ok := c.membership.Member(nodeID); ok && !mem.Learner {
+		return nil
+	}
+	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeAddNode.Enum(), NodeId: new(nodeID)}, confChangeContext{})
+}
+
+// Demote proposes making the voter nodeID a learner of the Raft group. It does nothing if nodeID is already a learner.
+// It blocks until the change is applied or ctx is cancelled.
+// It returns a dsserr.PreconditionFailed error if this node is not a member of the group.
+func (c *Consensus) Demote(ctx context.Context, nodeID uint64) error {
+	if mem, ok := c.membership.Member(nodeID); ok && mem.Learner {
+		return nil
+	}
+	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeAddLearnerNode.Enum(), NodeId: new(nodeID)}, confChangeContext{})
 }
 
 // RemoveNode proposes removing nodeID from the Raft group. Its ID is retired and can never be reused.
 // It blocks until the change is applied or ctx is cancelled.
+// It returns a dsserr.PreconditionFailed error if this node is not a member of the group.
 func (c *Consensus) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(nodeID)}, confChangeContext{})
 }
@@ -341,17 +367,19 @@ func (c *Consensus) Members() (Membership, error) {
 }
 
 func (c *Consensus) Node() (node.Info, error) {
+	self, _ := c.membership.Member(c.nodeID)
 	return node.Info{
-		ID:    c.nodeID,
-		URL:   c.publicURL,
-		State: c.node.Current(),
+		ID:      c.nodeID,
+		URL:     c.publicURL,
+		State:   c.node.Current(),
+		Learner: self.Learner,
 	}, nil
 }
 
 // Bootstrap starts a new Raft group with this node as its only member, and blocks until this node is its leader (bootstrap is completed)
 // or ctx is cancelled. Only a waiting node can bootstrap a group, otherwise a dsserr.AlreadyExists error is returned.
 func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
-	selfCtx, err := proto.Marshal(&proposalpb.Member{PeerUrl: c.publicURL})
+	selfCtx, err := proto.Marshal(&proposalpb.ConfChangeContext{PeerUrl: c.publicURL})
 	if err != nil {
 		return Membership{}, stacktrace.Propagate(err, "failed to marshal the context of this node")
 	}
@@ -443,17 +471,17 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 
 	raftNode, err := c.node.Member()
 	if err != nil {
-		return err
+		return stacktrace.PropagateWithCode(err, dsserr.PreconditionFailed, "only a member of the Raft group can change its membership")
 	}
 
-	err = c.membership.ValidateConfChange(change, cctx.Member)
+	err = c.membership.ValidateConfChange(change, cctx.URL)
 	if err != nil {
 		return err
 	}
 
 	cctx.ID = uuid.New().String()
 
-	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, Member: &proposalpb.Member{PeerUrl: cctx.URL}})
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to marshal config change context")
 	}
