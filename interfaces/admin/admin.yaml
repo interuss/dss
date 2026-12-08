@@ -71,7 +71,7 @@ components:
         learner:
           description: >-
             Whether the member is a learner, receiving the log without voting: it serves requests but does not count
-            in the quorum of the group. Otherwise, it is a voter. Absent for a node that is not a member.
+            in the quorum of the group. Otherwise, it is a voter. Specified only when 'state' is 'member'.
           type: boolean
 
     RaftNodeLearner:
