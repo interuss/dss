@@ -1,14 +1,9 @@
-locals {
-  # The minikube module currently supports the raft datastore only
-  datastore_type = var.datastore_type == "raft" ? var.datastore_type : fail("the terraform-minikube-dss module currently supports the raft datastore only")
-}
-
 module "terraform-minikube-kubernetes" {
   source = "../../dependencies/terraform-minikube-kubernetes"
 
   minikube_kubernetes_context_name = var.minikube_kubernetes_context_name
   kubernetes_namespace             = var.kubernetes_namespace
-  datastore_type                   = local.datastore_type
+  datastore_type                   = var.datastore_type
   node_count                       = var.node_count
 }
 
@@ -38,7 +33,7 @@ module "terraform-commons-dss" {
   core_service_env               = var.core_service_env
   gcp_prof_service_name          = var.gcp_prof_service_name
   db_hostname_suffix             = module.terraform-minikube-kubernetes.db_hostname_suffix
-  datastore_type                 = local.datastore_type
+  datastore_type                 = var.datastore_type
   datastore_max_open_conns       = var.datastore_max_open_conns
   dump_requests                  = var.dump_requests
   idle_timeout                   = var.idle_timeout

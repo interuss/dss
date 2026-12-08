@@ -10,6 +10,10 @@ and the DSS services address each other through in-cluster service names, and
 you reach the DSS gateway from your workstation with a kubectl port-forward
 (see [services deployment](../services/index.md)).
 
+!!! warning
+    Only the raft store is supported for the moment
+
+
 ## Getting started
 
 ### Prerequisites
@@ -40,7 +44,7 @@ You can also use any other tool as needed. You can switch to the cluster's conte
 1. Create a new folder in `/deploy/infrastructure/personal/` for the deployment named for example: `terraform-minikube-dss`.
 2. From `/deploy/infrastructure/modules/terraform-minikube-dss`, copy `main.tf`, `output.tf`, `variables.gen.tf` and `terraform.dev.example.tfvars` to the infrastructure personal folder.
 3. In the infrastructure personal folder (e.g. `/deploy/infrastructure/personal/terraform-minikube-dss`):
-    1. Rename `terraform.dev.example.tfvars` to `terraform.tfvars` and adapt it to your configuration (minikube profile name, datastore, number of nodes...).
+    1. Rename `terraform.dev.example.tfvars` to `terraform.tfvars` and adapt it to your configuration (minikube profile name, number of nodes...).
     2. Check that the directory contains the following files:
         1. main.tf
         2. output.tf
