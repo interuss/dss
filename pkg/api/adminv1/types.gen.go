@@ -50,9 +50,12 @@ type CreateRaftGroupMemberParameters struct {
 	AutoPromote *bool `json:"auto_promote,omitempty"`
 }
 
-// Request to create a Raft group with this DSS node as its only member. Used for bootstrapping a new Raft group, which is then joined by the other nodes one at a time.
+// Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members. Used for bootstrapping a new Raft group.
 type CreateRaftGroupParameters struct {
 	GroupName RaftGroupName `json:"group_name"`
+
+	// URLs at which the members of the Raft group send Raft messages to the other initial members. Each of these nodes must be waiting.
+	Peers *[]string `json:"peers,omitempty"`
 }
 
 // A Raft group, as known by this DSS node.

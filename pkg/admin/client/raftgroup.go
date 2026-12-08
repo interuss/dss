@@ -91,8 +91,8 @@ func (g *RaftGroup) Node(ctx context.Context) (*restapi.RaftNode, error) {
 	}
 }
 
-func (g *RaftGroup) Bootstrap(ctx context.Context) (*restapi.RaftGroup, error) {
-	resp, err := g.client.CreateRaftGroup(ctx, &restapi.CreateRaftGroupParameters{GroupName: g.name})
+func (g *RaftGroup) Bootstrap(ctx context.Context, peerURLs []string) (*restapi.RaftGroup, error) {
+	resp, err := g.client.CreateRaftGroup(ctx, &restapi.CreateRaftGroupParameters{GroupName: g.name, Peers: &peerURLs})
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
 	}
@@ -105,6 +105,8 @@ func (g *RaftGroup) Bootstrap(ctx context.Context) (*restapi.RaftGroup, error) {
 		return nil, responseError(http.StatusNotFound, resp.Response404.Message)
 	case resp.Response409 != nil:
 		return nil, responseError(http.StatusConflict, resp.Response409.Message)
+	case resp.Response503 != nil:
+		return nil, responseError(http.StatusServiceUnavailable, resp.Response503.Message)
 	case resp.Response500 != nil:
 		return nil, responseError(http.StatusInternalServerError, &resp.Response500.ErrorMessage)
 	default:

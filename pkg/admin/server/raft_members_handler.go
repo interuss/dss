@@ -41,12 +41,21 @@ func (s *Server) CreateRaftGroup(ctx context.Context, req *restapi.CreateRaftGro
 			Message: dsserr.Handle(ctx, err)}}
 	}
 
-	membership, err := group.Bootstrap(ctx)
+	var peers []string
+	if req.Body.Peers != nil {
+		peers = *req.Body.Peers
+	}
+	membership, err := group.Bootstrap(ctx, peers)
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not create the %s raft group", req.Body.GroupName)
+		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
 		switch stacktrace.GetCode(err) {
+		case dsserr.BadRequest:
+			return restapi.CreateRaftGroupResponseSet{Response400: errResp}
 		case dsserr.AlreadyExists:
-			return restapi.CreateRaftGroupResponseSet{Response409: &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}}
+			return restapi.CreateRaftGroupResponseSet{Response409: errResp}
+		case dsserr.Unavailable:
+			return restapi.CreateRaftGroupResponseSet{Response503: errResp}
 		default:
 			return restapi.CreateRaftGroupResponseSet{Response500: &api.InternalServerErrorBody{
 				ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Got an unexpected error"))}}
