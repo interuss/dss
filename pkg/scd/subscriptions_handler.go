@@ -2,11 +2,13 @@ package scd
 
 import (
 	"context"
+	"errors"
 
 	"github.com/interuss/dss/pkg/api"
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dssauth "github.com/interuss/dss/pkg/auth"
 	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/operations"
@@ -173,6 +175,10 @@ func (a *Server) QuerySubscriptions(ctx context.Context, req *restapi.QuerySubsc
 	// Parse area of interest to a cells-native volume
 	cellsVolume, err := scdmodels.CellsVolume4DFromSCDRest(aoi)
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.QuerySubscriptionsResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.QuerySubscriptionsResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Failed to convert to internal geometry model"))}}
 	}

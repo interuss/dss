@@ -81,6 +81,10 @@ func (s *Server) CreateIdentificationServiceArea(ctx context.Context, req *resta
 	url := string(req.Body.FlightsUrl)
 	payload, err := operations.NewInsertISAPayload(id, dssmodels.Owner(*req.Auth.ClientID), url, s.Locality, extents, s.AllowHTTPBaseUrls)
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.CreateIdentificationServiceAreaResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.CreateIdentificationServiceAreaResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, err)}}
 	}
@@ -151,6 +155,10 @@ func (s *Server) UpdateIdentificationServiceArea(ctx context.Context, req *resta
 
 	payload, err := operations.NewUpdateISAPayload(id, dssmodels.Owner(*req.Auth.ClientID), url, s.Locality, version, extents, s.AllowHTTPBaseUrls)
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.UpdateIdentificationServiceAreaResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.UpdateIdentificationServiceAreaResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, err)}}
 	}

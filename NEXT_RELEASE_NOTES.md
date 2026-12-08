@@ -61,6 +61,7 @@ The release notes should contain at least the following sections:
 * SCD: Operational Intents can now be created with any state.
 * SCD: Constraints results are now filtered by altitudes
 * SCD: Creating or updating a Subscription now requires an outline (polygon or circle) in its extents and returns `400` otherwise (per the OpenAPI specification).
+* RID and SCD: requests whose area is too large now return `413` instead of `400` when creating or updating ISAs, Operational Intents and Constraints, and when querying Operational Intents, Constraints and SCD Subscriptions (per the OpenAPI specification).
 
 ## Minimal database schema version
 
