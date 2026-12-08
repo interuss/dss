@@ -1,4 +1,4 @@
-# Values a procedure needs or produces that Terraform does not define.
+# Values that are needed or produced by a procedure but not defined by Terraform.
 #
 # Terraform variables and outputs are used under their own names (e.g.
 # `app_hostname`, `cluster_context`) and described in
