@@ -27,10 +27,7 @@ The following tables describe the variables of this terraform module.
                     <td><code>string</code></td>
                     <td><em>Required</em></td>
                     <td><p>Name of the minikube profile to deploy to (= its kubectl context name, see
-<code>minikube profile list</code>). The generated Tanka environment targets this context
-by name (spec.contextNames) and the generated scripts use it as kubectl
---context, so the deployment never relies on the currently active kubectl
-context.</p>
+<code>minikube profile list</code>).</p>
 <p>Example: <code>dss-local-cluster</code></p>
 </td>
                 </tr><tr>
