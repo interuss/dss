@@ -211,7 +211,7 @@ func (r *repo) Apply(ctx context.Context, proposal proposal.Proposal) (any, erro
 		}
 		var cellsVolume dssmodels.CellsVolume4D
 		cellsVolume.FromProto(volume)
-		return r.Store.GetRepo().SearchSubscriptions(ctx, cellsVolume)
+		return r.Store.GetRepo().SearchSubscriptions(ctx, cellsVolume, dssmodels.Manager(payload.SearchSubscriptionsRepoCall.GetManager()))
 
 	case *scdpb.Payload_GetSubscriptionRepoCall:
 		var id dssmodels.ID

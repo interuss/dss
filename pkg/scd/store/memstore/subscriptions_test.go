@@ -78,12 +78,12 @@ func TestSearchSubscriptions(t *testing.T) {
 	_, err := r.UpsertSubscription(ctx, sampleSubscription())
 	require.NoError(t, err)
 
-	res, err := r.SearchSubscriptions(ctx, cellsVolume4D(cells, nil, nil, nil, nil))
+	res, err := r.SearchSubscriptions(ctx, cellsVolume4D(cells, nil, nil, nil, nil), manager)
 	require.NoError(t, err)
 	require.Len(t, res, 1)
 
 	// No covering cells returns nil.
-	res, err = r.SearchSubscriptions(ctx, cellsVolume4D(s2.CellUnion{}, nil, nil, nil, nil))
+	res, err = r.SearchSubscriptions(ctx, cellsVolume4D(s2.CellUnion{}, nil, nil, nil, nil), manager)
 	require.NoError(t, err)
 	require.Nil(t, res)
 }

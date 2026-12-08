@@ -47,6 +47,7 @@ message QuerySubscriptionsOperation {
 
 message SearchSubscriptionsRepoCall {
     models.CellsVolume4D volume = 1;
+    string manager = 2;
 }
 
 message GetSubscriptionRepoCall {

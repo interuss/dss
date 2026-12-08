@@ -49,8 +49,8 @@ type OperationalIntent interface {
 
 // Subscription abstracts subscription-specific interactions with the backing repository.
 type Subscription interface {
-	// SearchSubscriptions returns all Subscriptions in "cellsVolume".
-	SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error)
+	// SearchSubscriptions returns all Subscriptions of "manager" in "cellsVolume".
+	SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.CellsVolume4D, manager dssmodels.Manager) ([]*scdmodels.Subscription, error)
 
 	// GetSubscription returns the Subscription referenced by id, or nil and no
 	// error if the Subscription doesn't exist

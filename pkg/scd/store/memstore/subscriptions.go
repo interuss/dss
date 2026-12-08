@@ -50,11 +50,14 @@ func (r *repo) subscriptionsInCellsVolume(cellsVolume dssmodels.CellsVolume4D) i
 	}
 }
 
-func (r *repo) SearchSubscriptions(_ context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (r *repo) SearchSubscriptions(_ context.Context, cellsVolume dssmodels.CellsVolume4D, manager dssmodels.Manager) ([]*scdmodels.Subscription, error) {
 	subscriptions := r.subscriptionsInCellsVolume(cellsVolume)
 
 	var out []*scdmodels.Subscription
 	for rec := range subscriptions {
+		if rec.Manager != manager {
+			continue
+		}
 		out = append(out, rec.toModel())
 
 		if len(out) > dssmodels.MaxResultLimit {

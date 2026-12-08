@@ -377,6 +377,7 @@ func (x *QuerySubscriptionsOperation) GetManager() string {
 type SearchSubscriptionsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
+	Manager       string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -416,6 +417,13 @@ func (x *SearchSubscriptionsRepoCall) GetVolume() *pb.CellsVolume4D {
 		return x.Volume
 	}
 	return nil
+}
+
+func (x *SearchSubscriptionsRepoCall) GetManager() string {
+	if x != nil {
+		return x.Manager
+	}
+	return ""
 }
 
 type GetSubscriptionRepoCall struct {
@@ -710,9 +718,10 @@ const file_scd_subscriptions_proto_rawDesc = "" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"x\n" +
 	"\x1bQuerySubscriptionsOperation\x12?\n" +
 	"\x10area_of_interest\x18\x01 \x01(\v2\x15.models.CellsVolume4DR\x0eareaOfInterest\x12\x18\n" +
-	"\amanager\x18\x02 \x01(\tR\amanager\"L\n" +
+	"\amanager\x18\x02 \x01(\tR\amanager\"f\n" +
 	"\x1bSearchSubscriptionsRepoCall\x12-\n" +
-	"\x06volume\x18\x01 \x01(\v2\x15.models.CellsVolume4DR\x06volume\")\n" +
+	"\x06volume\x18\x01 \x01(\v2\x15.models.CellsVolume4DR\x06volume\x12\x18\n" +
+	"\amanager\x18\x02 \x01(\tR\amanager\")\n" +
 	"\x17GetSubscriptionRepoCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\"\x82\x01\n" +
 	"\x1aUpsertSubscriptionRepoCall\x125\n" +

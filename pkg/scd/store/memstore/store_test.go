@@ -240,6 +240,6 @@ func TestSearchMoreThanMaxResultLimit(t *testing.T) {
 	_, err = r.SearchConstraints(ctx, volume)
 	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
 
-	_, err = r.SearchSubscriptions(ctx, volume)
+	_, err = r.SearchSubscriptions(ctx, volume, manager)
 	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
 }

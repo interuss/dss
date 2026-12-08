@@ -559,7 +559,7 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, now t
 	}
 
 	// Perform search query on Store
-	subs, err := repo.SearchSubscriptions(ctx, payload.AreaOfInterest)
+	subs, err := repo.SearchSubscriptions(ctx, payload.AreaOfInterest, payload.Manager)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching Subscriptions in repo")
 	}
@@ -572,7 +572,7 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, now t
 		// Do not return subscriptions which are expired.
 		// This implementation decision is described and motivated in https://github.com/interuss/tsc/pull/12.
 		isExpired := sub.EndTime.Before(now)
-		if !isExpired && sub.Manager == payload.Manager {
+		if !isExpired {
 			// Get dependent Operations
 			dependentOps, err := repo.GetDependentOperationalIntents(ctx, sub.ID)
 			if err != nil {
