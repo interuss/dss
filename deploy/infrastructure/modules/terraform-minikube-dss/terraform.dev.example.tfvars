@@ -3,8 +3,9 @@
 
 # Kubernetes configuration
 # The minikube profile name of the cluster to deploy to (= kubectl context name).
+# It keys the generated workspace
 minikube_kubernetes_context_name = "dss-local-cluster"
-# The name of the DSS instance: the generated workspace and certificates are keyed on it.
+# The name of the DSS instance
 cluster_name                      = "dss-local-cluster"
 node_count                        = 3
 minikube_kubernetes_storage_class = "standard"
