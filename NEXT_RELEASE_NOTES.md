@@ -60,6 +60,7 @@ The release notes should contain at least the following sections:
 * Grafana version deployed by Tanka and Helm has been upgraded to version 13.3. Please ensure your custom configuration is compatible.
 * SCD: Operational Intents can now be created with any state.
 * SCD: Constraints results are now filtered by altitudes
+* SCD: Creating or updating a Subscription now requires an outline (polygon or circle) in its extents and returns `400` otherwise (per the OpenAPI specification).
 
 ## Minimal database schema version
 

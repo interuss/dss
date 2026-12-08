@@ -6,7 +6,6 @@ import (
 
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
-	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/pb/scdpb"
@@ -163,10 +162,7 @@ func newSubscription(subscriptionid restapi.SubscriptionID, manager dssmodels.Ma
 	}
 
 	volume, err := scdmodels.CellsVolume4DFromSCDRest(&params.Extents)
-	switch err {
-	case nil, geo.ErrMissingSpatialVolume, geo.ErrMissingFootprint:
-		// We may be able to fill these values from a previous Subscription or via defaults.
-	default:
+	if err != nil {
 		return nil, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Invalid area")
 	}
 
