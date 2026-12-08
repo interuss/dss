@@ -238,7 +238,7 @@ spec:
           image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
           command: [ 'sh', '-c', "until wget -nv https://dss.ci.aws-interuss.uspace.dev/healthy; do echo waiting for dss to be available from the public internet; sleep 2; done" ]
       containers:
-        - image: interuss/monitoring:v0.39.0@sha256:afb40182bcd806a8f5246e6a5487787e33800cea5605e780b68d507f140fd171
+        - image: interuss/monitoring:v0.40.0@sha256:99cb1bdf04ed8b0d27c483c1ce68c247ef0aa4957f7e8d57b5605fbf334f958f
           name: uss-qualifier
           workingDir: /app/monitoring/uss_qualifier
           volumeMounts:
