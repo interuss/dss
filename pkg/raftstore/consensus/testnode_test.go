@@ -157,7 +157,7 @@ func (n *testNode) bootstrap(t *testing.T) {
 
 func (n *testNode) addNode(t *testing.T, peer *testNode) {
 	t.Helper()
-	_, err := n.consensus.AddNode(t.Context(), peer.url, false)
+	_, err := n.consensus.AddNode(t.Context(), peer.url, false, false)
 	require.NoError(t, err)
 	peer.waitReady(t)
 }

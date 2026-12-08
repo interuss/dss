@@ -22,9 +22,11 @@ const (
 )
 
 type Member struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PeerUrl       string                 `protobuf:"bytes,1,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
-	Learner       bool                   `protobuf:"varint,2,opt,name=learner,proto3" json:"learner,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	PeerUrl string                 `protobuf:"bytes,1,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
+	Learner bool                   `protobuf:"varint,2,opt,name=learner,proto3" json:"learner,omitempty"`
+	// auto_promote is set if the learner should promote itself to voter once it has caught up.
+	AutoPromote   bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -73,6 +75,13 @@ func (x *Member) GetLearner() bool {
 	return false
 }
 
+func (x *Member) GetAutoPromote() bool {
+	if x != nil {
+		return x.AutoPromote
+	}
+	return false
+}
+
 // ConfChangeContext is used as the raftpb.ConfChange and raftpb.ConfChangeV2 Context.
 // It carries the information needed to apply the config change.
 type ConfChangeContext struct {
@@ -80,7 +89,9 @@ type ConfChangeContext struct {
 	// id is used to track the proposal until it is applied.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// peer_url is the URL of the node added by the config change.
-	PeerUrl       string `protobuf:"bytes,2,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
+	PeerUrl string `protobuf:"bytes,2,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
+	// auto_promote is set when the node is added as a learner that promotes itself to voter once it has caught up.
+	AutoPromote   bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -129,17 +140,26 @@ func (x *ConfChangeContext) GetPeerUrl() string {
 	return ""
 }
 
+func (x *ConfChangeContext) GetAutoPromote() bool {
+	if x != nil {
+		return x.AutoPromote
+	}
+	return false
+}
+
 var File_group_proto protoreflect.FileDescriptor
 
 const file_group_proto_rawDesc = "" +
 	"\n" +
-	"\vgroup.proto\x12\x17dss.raftstore.consensus\"=\n" +
+	"\vgroup.proto\x12\x17dss.raftstore.consensus\"`\n" +
 	"\x06Member\x12\x19\n" +
 	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\x12\x18\n" +
-	"\alearner\x18\x02 \x01(\bR\alearner\">\n" +
+	"\alearner\x18\x02 \x01(\bR\alearner\x12!\n" +
+	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\"a\n" +
 	"\x11ConfChangeContext\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
-	"\bpeer_url\x18\x02 \x01(\tR\apeerUrlB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\bpeer_url\x18\x02 \x01(\tR\apeerUrl\x12!\n" +
+	"\fauto_promote\x18\x03 \x01(\bR\vautoPromoteB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_group_proto_rawDescOnce sync.Once

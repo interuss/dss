@@ -27,13 +27,14 @@ func TestValidateConfChange(t *testing.T) {
 	node6 := "http://node6:9011"
 
 	tests := []struct {
-		name     string
-		change   *raftpb.ConfChangeSingle
-		url      string
-		voters   []uint64
-		learners []uint64
-		wantErr  bool
-		wantCode stacktrace.ErrorCode
+		name        string
+		change      *raftpb.ConfChangeSingle
+		url         string
+		autoPromote bool
+		voters      []uint64
+		learners    []uint64
+		wantErr     bool
+		wantCode    stacktrace.ErrorCode
 	}{
 		{name: "add new node", change: add(6), url: node6, voters: voters},
 		{name: "add invalid ID", change: add(raft.None), url: node6, voters: voters, wantErr: true},
@@ -60,6 +61,8 @@ func TestValidateConfChange(t *testing.T) {
 		{name: "demote learner", change: addLearner(6), voters: voters, learners: []uint64{6}},
 		{name: "demote non member", change: addLearner(6), voters: voters, wantErr: true},
 		{name: "demote below minimum voters", change: addLearner(3), voters: []uint64{1, 2, 3}, learners: []uint64{6}, wantErr: true},
+		{name: "add learner with auto promote", change: addLearner(6), url: node6, autoPromote: true, voters: voters},
+		{name: "add voter with auto promote", change: add(6), url: node6, autoPromote: true, voters: voters, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -72,7 +75,7 @@ func TestValidateConfChange(t *testing.T) {
 				members[id] = Member{URL: fmt.Sprintf("http://node%d:9011", id), Learner: true}
 			}
 			m := &Membership{members: members, removed: removed}
-			err := m.ValidateConfChange(tt.change, tt.url)
+			err := m.ValidateConfChange(tt.change, tt.url, tt.autoPromote)
 			if !tt.wantErr {
 				require.NoError(t, err)
 				return

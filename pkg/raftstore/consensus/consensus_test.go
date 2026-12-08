@@ -342,7 +342,7 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 
 	// A node added as a learner serves reads and forwards writes.
 	n4 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
-	added, err := n1.consensus.AddNode(t.Context(), n4.url, true)
+	added, err := n1.consensus.AddNode(t.Context(), n4.url, true, false)
 	require.NoError(t, err)
 	assert.True(t, added.Learner)
 	n4.waitReady(t)

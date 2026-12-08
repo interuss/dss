@@ -279,12 +279,13 @@ func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload 
 
 // AddNode proposes adding the node reachable by its peers at peerURL to the Raft group,
 // as a learner if learner is set and as a voter otherwise.
+// A learner added with autoPromote promotes itself to voter once it has caught up.
 // The ID of the node is read from the node itself, which must be waiting.
 // It blocks until the change is applied or ctx is cancelled, and returns the added node as a member of the group.
 // It returns a dsserr.AlreadyExists error if the node is not waiting or does not run this group in this cluster, or
 // if peerURL is already used by another member, a dsserr.Unavailable error if the node cannot be reached, and a
 // dsserr.PreconditionFailed error if this node is not a member of the group.
-func (c *Consensus) AddNode(ctx context.Context, peerURL string, learner bool) (node.Info, error) {
+func (c *Consensus) AddNode(ctx context.Context, peerURL string, learner, autoPromote bool) (node.Info, error) {
 	peer, err := c.transport.FetchPeer(ctx, peerURL)
 	if err != nil {
 		return node.Info{}, stacktrace.Propagate(err, "failed to fetch node at %s", peerURL)
@@ -300,11 +301,11 @@ func (c *Consensus) AddNode(ctx context.Context, peerURL string, learner bool) (
 	if learner {
 		changeType = raftpb.ConfChangeAddLearnerNode
 	}
-	err = c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: changeType.Enum(), NodeId: new(peer.ID)}, confChangeContext{URL: peerURL})
+	err = c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: changeType.Enum(), NodeId: new(peer.ID)}, confChangeContext{URL: peerURL, AutoPromote: autoPromote})
 	if err != nil {
 		return node.Info{}, err
 	}
-	return node.Info{ID: peer.ID, URL: peerURL, State: node.Member, Learner: learner}, nil
+	return node.Info{ID: peer.ID, URL: peerURL, State: node.Member, Learner: learner, AutoPromote: autoPromote}, nil
 }
 
 // Promote proposes making the learner nodeID a voter of the Raft group. It does nothing if nodeID is already a voter.
@@ -474,14 +475,14 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 		return stacktrace.PropagateWithCode(err, dsserr.PreconditionFailed, "only a member of the Raft group can change its membership")
 	}
 
-	err = c.membership.ValidateConfChange(change, cctx.URL)
+	err = c.membership.ValidateConfChange(change, cctx.URL, cctx.AutoPromote)
 	if err != nil {
 		return err
 	}
 
 	cctx.ID = uuid.New().String()
 
-	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL})
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to marshal config change context")
 	}
