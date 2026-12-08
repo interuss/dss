@@ -75,17 +75,18 @@ A procedural page has a short front matter and states what it needs and gives wi
 ```markdown
 ---
 kind: procedure            # procedure, background or reference
-applies_to: [joining-instance, yugabytedb]
+applies_to: [joining-instance, yugabytedb]  # journey names of journeys.yml, datastore, tool or infrastructure
 ---
 
 !!! inputs "Before you start"
-    - `existing_pool_cas`: from any member of the pool.
-    - `cluster_context`
+    - `datastore_type`
+    - `app_hostname`
 
 (steps)
 
 !!! outputs "You now have"
-    - `instance_ca`
+    - `cluster_context`
+    - `gateway_address`
 ```
 
 * A value is named after its Terraform variable or output when it has one (e.g. `app_hostname`, `cluster_context`), described in [TFVARS.gen.md](https://github.com/interuss/dss/blob/master/deploy/infrastructure/modules/terraform-google-dss/TFVARS.gen.md). Other values are declared once in [`values.yml`](https://github.com/interuss/dss/blob/master/docs/values.yml); add a line there when you introduce one.

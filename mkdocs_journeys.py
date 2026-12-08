@@ -4,7 +4,8 @@ A value name is either a Terraform variable or output (described in TFVARS.gen.m
 or a value declared in docs/values.yml, which must not repeat a Terraform name.
 
 For each page listed in a journey:
-- front matter has `kind` and `applies_to` from the allowed lists;
+- front matter has `kind` and `applies_to`, whose values are journey names of
+  docs/journeys.yml or options from APPLIES_TO_OPTIONS;
 - every name in its `inputs` / `outputs` boxes is a known value name;
 - each tab set using a standard label lists every option of its group, in order.
 For each journey: every input of a page is an output of an earlier page.
@@ -23,9 +24,9 @@ import yaml
 log = logging.getLogger("mkdocs.hooks.journeys")
 
 KINDS = {"procedure", "background", "reference"}
-APPLIES_TO = {
+# Besides the journey names of docs/journeys.yml.
+APPLIES_TO_OPTIONS = {
     "all",
-    "single-instance", "initial-instance", "joining-instance",
     "cockroachdb", "yugabytedb", "raftstore",
     "helm", "tanka",
     "aws", "google-cloud", "existing-cluster", "minikube",
@@ -78,15 +79,15 @@ def _tab_sets(text):
         yield labels
 
 
-def _check_page(page, text, known):
+def _check_page(page, text, known, applies_to_allowed):
     """Returns the (inputs, outputs) of a page, logging its problems."""
     m = _FRONT_MATTER.match(text)
     meta = (yaml.safe_load(m.group(1)) if m else None) or {}
     if meta.get("kind") not in KINDS:
         log.warning(f"{page}: front matter needs `kind:` set to one of {sorted(KINDS)}.")
     applies_to = meta.get("applies_to") or []
-    if not applies_to or set(applies_to) - APPLIES_TO:
-        log.warning(f"{page}: front matter needs `applies_to:` with values from {sorted(APPLIES_TO)}.")
+    if not applies_to or set(applies_to) - applies_to_allowed:
+        log.warning(f"{page}: front matter needs `applies_to:` with values from {sorted(applies_to_allowed)}.")
 
     boxes = {"inputs": set(), "outputs": set()}
     for kind, body in _BOX.findall(text):
@@ -116,6 +117,7 @@ def on_pre_build(config, **kwargs):
             "remove it from docs/values.yml."
         )
     known = terraform | values.keys()
+    applies_to_allowed = APPLIES_TO_OPTIONS | journeys.keys()
 
     pages = {}
     for page in sorted({p for steps in journeys.values() for p in steps or []}):
@@ -124,7 +126,7 @@ def on_pre_build(config, **kwargs):
             log.warning(f"docs/journeys.yml lists {page}, which does not exist.")
             continue
         with open(path, encoding="utf-8") as f:
-            pages[page] = _check_page(page, f.read(), known)
+            pages[page] = _check_page(page, f.read(), known, applies_to_allowed)
 
     for role, steps in journeys.items():
         available = set()
