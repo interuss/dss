@@ -27,9 +27,15 @@ KINDS = {"procedure", "background", "reference"}
 # Besides the journey names of docs/journeys.yml.
 APPLIES_TO_OPTIONS = {
     "all",
-    "cockroachdb", "yugabytedb", "raftstore",
-    "helm", "tanka",
-    "aws", "google-cloud", "existing-cluster", "minikube",
+    "cockroachdb",
+    "yugabytedb",
+    "raftstore",
+    "helm",
+    "tanka",
+    "aws",
+    "google-cloud",
+    "existing-cluster",
+    "minikube",
 }
 TAB_GROUPS = [
     ["CockroachDB", "YugabyteDB", "Raftstore"],
@@ -72,7 +78,11 @@ def _tab_sets(text):
         if m and indent in (None, len(m.group(1))):
             labels.append(m.group(2))
             indent = len(m.group(1))
-        elif line.strip() and indent is not None and len(line) - len(line.lstrip()) <= indent:
+        elif (
+            line.strip()
+            and indent is not None
+            and len(line) - len(line.lstrip()) <= indent
+        ):
             yield labels
             labels, indent = [], None
     if labels:
@@ -84,10 +94,14 @@ def _check_page(page, text, known, applies_to_allowed):
     m = _FRONT_MATTER.match(text)
     meta = (yaml.safe_load(m.group(1)) if m else None) or {}
     if meta.get("kind") not in KINDS:
-        log.warning(f"{page}: front matter needs `kind:` set to one of {sorted(KINDS)}.")
+        log.warning(
+            f"{page}: front matter needs `kind:` set to one of {sorted(KINDS)}."
+        )
     applies_to = meta.get("applies_to") or []
     if not applies_to or set(applies_to) - applies_to_allowed:
-        log.warning(f"{page}: front matter needs `applies_to:` with values from {sorted(applies_to_allowed)}.")
+        log.warning(
+            f"{page}: front matter needs `applies_to:` with values from {sorted(applies_to_allowed)}."
+        )
 
     boxes = {"inputs": set(), "outputs": set()}
     for kind, body in _BOX.findall(text):
@@ -101,7 +115,9 @@ def _check_page(page, text, known, applies_to_allowed):
     for labels in _tab_sets(text):
         for group in TAB_GROUPS:
             if set(labels) & set(group) and labels != group:
-                log.warning(f"{page}: tabs {labels} should be exactly {group}, in this order.")
+                log.warning(
+                    f"{page}: tabs {labels} should be exactly {group}, in this order."
+                )
     return boxes["inputs"], boxes["outputs"]
 
 
