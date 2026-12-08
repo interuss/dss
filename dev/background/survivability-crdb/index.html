@@ -2169,29 +2169,29 @@
 <hr>
 <h2 id="1-setting-node-locality">1. Setting Node Locality<a class="headerlink" href="#1-setting-node-locality" title="Permanent link">¶</a></h2>
 <p>When starting each CockroachDB node, you must configure its <code>--locality</code> flag to specify which DSS provider and node it represents. For the purpose of ensuring survivability of the cluster, it is important that all DSS providers align of the structure of their locality settings.
-We recommend that the locality use first at least the DSS provider key (i.e. <code>dss</code>), and optionally second the <code>node</code> key.
-CockroachDB distributes range replicas hierarchically following the order of keys in <code>--locality</code>. If other locality keys must precede the DSS provider key (for example, <code>region</code> before <code>dss</code>), you must ensure that:
-- all DSS providers use the same key to identify themselves, with a value unique to each provider (e.g., <code>dss=dss1</code>);
+We recommend that the locality use first at least the DSS provider key (i.e. <code>zone</code>), and optionally second the <code>node</code> key.
+CockroachDB distributes range replicas hierarchically following the order of keys in <code>--locality</code>. If other locality keys must precede the DSS provider key (for example, <code>region</code> before <code>zone</code>), you must ensure that:
+- all DSS providers use the same key to identify themselves, with a value unique to each provider (e.g., <code>zone=dss1</code>);
 - the total number of replicas (<code>num_replicas</code>) is at least equal to the number of unique combinations of the DSS provider key and all locality keys preceding it.</p>
 <p>Example: with three DSS providers each with two nodes define the following localities:
-- <code>region=east,dss=dss1,node=dss1_node1</code>
-- <code>region=west,dss=dss1,node=dss1_node2</code>
-- <code>region=east,dss=dss2,node=dss2_node1</code>
-- <code>region=west,dss=dss2,node=dss2_node2</code>
-- <code>region=east,dss=dss3,node=dss3_node3</code>
-- <code>region=west,dss=dss3,node=dss3_node3</code>
-Then, the total number of replicas should be set to at least 6 (2 <code>region</code> * 3 <code>dss</code>).</p>
+- <code>region=east,zone=dss1,node=dss1_node1</code>
+- <code>region=west,zone=dss1,node=dss1_node2</code>
+- <code>region=east,zone=dss2,node=dss2_node1</code>
+- <code>region=west,zone=dss2,node=dss2_node2</code>
+- <code>region=east,zone=dss3,node=dss3_node3</code>
+- <code>region=west,zone=dss3,node=dss3_node3</code>
+Then, the total number of replicas should be set to at least 6 (2 <code>region</code> * 3 <code>zone</code>).</p>
 <p>If, for some reason specific to your deployment, this is not possible to achieve, you will need to configure specific range constraints on your deployment to ensure survivability. This is however not within the scope of this documentation.</p>
 <div class="admonition danger">
 <p class="admonition-title">Ordering Constraint</p>
-<p>The ordering of the <code>--locality</code> flag keys must be exactly the same across all CockroachDB nodes in the cluster (e.g., <code>dss</code> first, then <code>node</code>). Mixing the order (e.g., <code>node</code> then <code>dss</code> on some nodes) will cause CockroachDB to treat them as incompatible locality hierarchies and fail to apply constraints correctly.</p>
+<p>The ordering of the <code>--locality</code> flag keys must be exactly the same across all CockroachDB nodes in the cluster (e.g., <code>zone</code> first, then <code>node</code>). Mixing the order (e.g., <code>node</code> then <code>zone</code> on some nodes) will cause CockroachDB to treat them as incompatible locality hierarchies and fail to apply constraints correctly.</p>
 </div>
 <h3 id="flag-format">Flag Format<a class="headerlink" href="#flag-format" title="Permanent link">¶</a></h3>
 <div class="language-shell highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
 <span class="normal"><a href="#__codelineno-0-2">2</a></span>
-<span class="normal"><a href="#__codelineno-0-3">3</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1"></a>--locality<span class="o">=</span><span class="nv">dss</span><span class="o">=</span>&lt;dss_id&gt;,node<span class="o">=</span>&lt;node_id&gt;
+<span class="normal"><a href="#__codelineno-0-3">3</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1"></a>--locality<span class="o">=</span><span class="nv">zone</span><span class="o">=</span>&lt;dss_id&gt;,node<span class="o">=</span>&lt;node_id&gt;
 <a id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="c1"># or</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3"></a>--locality<span class="o">=</span><span class="nv">dss</span><span class="o">=</span>&lt;dss_id&gt;
+<a id="__codelineno-0-3" name="__codelineno-0-3"></a>--locality<span class="o">=</span><span class="nv">zone</span><span class="o">=</span>&lt;dss_id&gt;
 </code></pre></div></td></tr></tbody></table></div>
 <p>Where:
 * <code>&lt;dss_id&gt;</code> is a unique identifier for the DSS provider (e.g., <code>dss1</code>, <code>dss2</code>, <code>dss3</code>).
@@ -2199,14 +2199,14 @@ Then, the total number of replicas should be set to at least 6 (2 <code>region</
 <h3 id="example-configuration-for-a-pool-of-3-dss-providers">Example Configuration for a pool of 3 DSS providers<a class="headerlink" href="#example-configuration-for-a-pool-of-3-dss-providers" title="Permanent link">¶</a></h3>
 <ul>
 <li><strong>DSS 1 (dss1)</strong>:</li>
-<li>Node 0: <code>--locality=dss=dss1,node=node-0</code></li>
-<li>Node 1: <code>--locality=dss=dss1,node=node-1</code></li>
+<li>Node 0: <code>--locality=zone=dss1,node=node-0</code></li>
+<li>Node 1: <code>--locality=zone=dss1,node=node-1</code></li>
 <li><strong>DSS 2 (dss2)</strong>:</li>
-<li>Node 0: <code>--locality=dss=dss2,node=node-0</code></li>
-<li>Node 1: <code>--locality=dss=dss2,node=node-1</code></li>
+<li>Node 0: <code>--locality=zone=dss2,node=node-0</code></li>
+<li>Node 1: <code>--locality=zone=dss2,node=node-1</code></li>
 <li><strong>DSS 3 (dss3)</strong>:</li>
-<li>Node 0: <code>--locality=dss=dss3,node=node-0</code></li>
-<li>Node 1: <code>--locality=dss=dss3,node=node-1</code></li>
+<li>Node 0: <code>--locality=zone=dss3,node=node-0</code></li>
+<li>Node 1: <code>--locality=zone=dss3,node=node-1</code></li>
 </ul>
 <h2 id="2-configuring-replication-constraints-alter-range">2. Configuring Replication Constraints (<code>ALTER RANGE</code>)<a class="headerlink" href="#2-configuring-replication-constraints-alter-range" title="Permanent link">¶</a></h2>
 <p>By default, CockroachDB automatically distributes replicas to optimize resource usage and load. To enforce the "one replica per DSS" survivability rule, you must manually define replication zone constraints using the <code>ALTER RANGE default CONFIGURE ZONE</code> SQL command.</p>
@@ -2217,13 +2217,13 @@ Then, the total number of replicas should be set to at least 6 (2 <code>region</
 <span class="normal"><a href="#__codelineno-1-2">2</a></span>
 <span class="normal"><a href="#__codelineno-1-3">3</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="k">ALTER</span><span class="w"> </span><span class="n">RANGE</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="n">CONFIGURE</span><span class="w"> </span><span class="k">ZONE</span><span class="w"> </span><span class="k">USING</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="w">  </span><span class="n">num_replicas</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="w">  </span><span class="k">constraints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'{"+dss=dss1": 1, "+dss=dss2": 1, "+dss=dss3": 1}'</span><span class="p">;</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="w">  </span><span class="k">constraints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'{"+zone=dss1": 1, "+zone=dss2": 1, "+zone=dss3": 1}'</span><span class="p">;</span>
 </code></pre></div></td></tr></tbody></table></div>
 <h3 id="explanation-of-the-parameters">Explanation of the Parameters:<a class="headerlink" href="#explanation-of-the-parameters" title="Permanent link">¶</a></h3>
 <ul>
 <li><code>num_replicas = 3</code>: Tells CockroachDB to keep 3 copies of each range.</li>
 <li><code>constraints</code>: A JSON object specifying per-replica constraints. Consult the <a href="https://docs.cockroachlabs.com/docs/v24.1/configure-replication-zones">CockroachDB documentation about replication controls</a> for handling more complex use-cases.<ul>
-<li><code>"+dss=dss1": 1</code> tells CockroachDB that at least one replica must be located on of the nodes matching the locality <code>dss=dss1</code>.</li>
+<li><code>"+zone=dss1": 1</code> tells CockroachDB that at least one replica must be located on of the nodes matching the locality <code>zone=dss1</code>.</li>
 </ul>
 </li>
 </ul>
@@ -2248,7 +2248,7 @@ Then, the total number of replicas should be set to at least 6 (2 <code>region</
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 27, 2026 11:10:22 UTC">November 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 10:40:29 UTC">December 8, 2026</span>
   </span>
 
     
