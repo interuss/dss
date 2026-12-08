@@ -102,14 +102,22 @@ components:
 
     CreateRaftGroupParameters:
       description: >-
-        Request to create a Raft group with this DSS node as its only member.
-        Used for bootstrapping a new Raft group, which is then joined by the other nodes one at a time.
+        Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members.
+        Used for bootstrapping a new Raft group.
       type: object
       required:
         - group_name
       properties:
         group_name:
           $ref: '#/components/schemas/RaftGroupName'
+        peers:
+          description: >-
+            URLs at which the members of the Raft group send Raft messages to the other initial members. Each of these
+            nodes must be waiting.
+          type: array
+          items:
+            type: string
+          example: [ https://1.db.interuss.example.com:9500, https://2.db.interuss.example.com:9500 ]
 
     RaftGroup:
       description: A Raft group, as known by this DSS node.
@@ -265,10 +273,11 @@ paths:
 
   /admin/v1/raft/groups:
     post:
-      summary: Create a new Raft group with this DSS node as its only member
+      summary: Create a new Raft group with this DSS node and the listed nodes as its initial members
       description: >-
-        This DSS node must be waiting, i.e. not a member of a group with this name yet. The other nodes are then added
-        to the group one at a time. The request returns once this DSS node is the leader of the new group.
+        This DSS node and the listed nodes must be waiting, i.e. not members of a group with this name yet. Other nodes
+        can then be added to the group one at a time. The request returns once the new group has a leader, which requires
+        a quorum of the initial members to be reachable.
       operationId: createRaftGroup
       tags: [ group ]
       requestBody:
@@ -279,7 +288,7 @@ paths:
               $ref: '#/components/schemas/CreateRaftGroupParameters'
       responses:
         '200':
-          description: The Raft group was created. It is returned with this DSS node as its only member.
+          description: The Raft group was created. It is returned with its initial members.
           content:
             application/json:
               schema:
@@ -297,7 +306,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: This DSS node is not waiting, it is or was a member of a Raft group with this name.
+          description: This DSS node or a listed node cannot be an initial member of a new Raft group with this name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: A listed node cannot be reached at its URL.
           content:
             application/json:
               schema:

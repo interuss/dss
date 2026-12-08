@@ -58,7 +58,7 @@ const CreateRaftGroupOperationID = "adminv1.CreateRaftGroup"
 func (request *CreateRaftGroupRequest) OperationID() string { return CreateRaftGroupOperationID }
 
 type CreateRaftGroupResponseSet struct {
-	// The Raft group was created. It is returned with this DSS node as its only member.
+	// The Raft group was created. It is returned with its initial members.
 	Response200 *RaftGroup
 
 	// The request was not properly formed.
@@ -67,8 +67,11 @@ type CreateRaftGroupResponseSet struct {
 	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
 	Response404 *ErrorResponse
 
-	// This DSS node is not waiting, it is or was a member of a Raft group with this name.
+	// This DSS node or a listed node cannot be an initial member of a new Raft group with this name.
 	Response409 *ErrorResponse
+
+	// A listed node cannot be reached at its URL.
+	Response503 *ErrorResponse
 
 	// Auto-generated internal server error response
 	Response500 *api.InternalServerErrorBody
@@ -341,9 +344,9 @@ type Implementation interface {
 	// Representation of this node within the specified group. It is available for every group that the node runs, including while the node waits to create or join it.
 	GetThisRaftNode(ctx context.Context, req *GetThisRaftNodeRequest) GetThisRaftNodeResponseSet
 
-	// Create a new Raft group with this DSS node as its only member
+	// Create a new Raft group with this DSS node and the listed nodes as its initial members
 	// ---
-	// This DSS node must be waiting, i.e. not a member of a group with this name yet. The other nodes are then added to the group one at a time. The request returns once this DSS node is the leader of the new group.
+	// This DSS node and the listed nodes must be waiting, i.e. not members of a group with this name yet. Other nodes can then be added to the group one at a time. The request returns once the new group has a leader, which requires a quorum of the initial members to be reachable.
 	CreateRaftGroup(ctx context.Context, req *CreateRaftGroupRequest) CreateRaftGroupResponseSet
 
 	// Retrieve the specified Raft group, as known by this DSS node

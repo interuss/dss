@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"sync/atomic"
 	"time"
 	"uuid"
@@ -377,17 +378,46 @@ func (c *Consensus) Node() (node.Info, error) {
 	}, nil
 }
 
-// Bootstrap starts a new Raft group with this node as its only member, and blocks until this node is its leader (bootstrap is completed)
-// or ctx is cancelled. Only a waiting node can bootstrap a group, otherwise a dsserr.AlreadyExists error is returned.
-func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
-	selfCtx, err := proto.Marshal(&proposalpb.ConfChangeContext{PeerUrl: c.publicURL})
-	if err != nil {
-		return Membership{}, stacktrace.Propagate(err, "failed to marshal the context of this node")
+// Bootstrap starts a new Raft group with this node and the waiting nodes at peerURLs as its initial voters, and blocks
+// until ctx is cancelled or the group has a leader (bootstrap is completed) which requires a quorum of the initial voters to be reachable.
+// Only a waiting node can bootstrap a group, and only with waiting peers, otherwise a dsserr.AlreadyExists error is returned.
+// Invalid peerURLs return a dsserr.BadRequest error and an unreachable peer a dsserr.Unavailable error.
+func (c *Consensus) Bootstrap(ctx context.Context, peerURLs []string) (Membership, error) {
+	urls := []string{c.publicURL}
+	ids := []uint64{c.nodeID}
+	for _, peerURL := range peerURLs {
+		if slices.Contains(urls, peerURL) {
+			return Membership{}, stacktrace.NewErrorWithCode(dsserr.BadRequest, "URL %s is listed twice or is the URL of this node", peerURL)
+		}
+		peer, err := c.transport.FetchPeer(ctx, peerURL)
+		if err != nil {
+			return Membership{}, stacktrace.Propagate(err, "failed to fetch node at %s", peerURL)
+		}
+		if peer.URL != peerURL {
+			return Membership{}, stacktrace.NewErrorWithCode(dsserr.BadRequest, "the node at %s describes itself as being at %s", peerURL, peer.URL)
+		}
+		if peer.State != node.Waiting {
+			return Membership{}, stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the node at %s is %s, only a waiting node can be an initial member", peerURL, peer.State)
+		}
+		if slices.Contains(ids, peer.ID) {
+			return Membership{}, stacktrace.NewErrorWithCode(dsserr.BadRequest, "the node at %s has the same ID %d as another initial member", peerURL, peer.ID)
+		}
+		urls = append(urls, peerURL)
+		ids = append(ids, peer.ID)
 	}
 
-	// We pass member as the Context so that every node records the URL of this node when applying the config change.
+	// We pass each member as the Context so that every node records its URL when applying the config change.
+	peers := make([]raft.Peer, len(urls))
+	for i, url := range urls {
+		memberCtx, err := proto.Marshal(&proposalpb.ConfChangeContext{PeerUrl: url})
+		if err != nil {
+			return Membership{}, stacktrace.Propagate(err, "failed to marshal the context of node %s", url)
+		}
+		peers[i] = raft.Peer{ID: ids[i], Context: memberCtx}
+	}
+
 	started, state := c.startNode(func() raft.Node {
-		return raft.StartNode(c.config, []raft.Peer{{ID: c.nodeID, Context: selfCtx}})
+		return raft.StartNode(c.config, peers)
 	})
 	if !started {
 		return Membership{}, stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "only a waiting node can bootstrap a Raft group, the state of this node is %s", state)
@@ -396,21 +426,14 @@ func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
 
 	ticker := time.NewTicker(c.tickInterval)
 	defer ticker.Stop()
-	for {
-		membership, err := c.Members()
-		if err != nil {
-			return Membership{}, err
-		}
-		if c.Ready() && membership.LeaderID == c.nodeID && len(membership.Nodes) > 0 {
-			return membership, nil
-		}
-
+	for !c.Ready() {
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():
 			return Membership{}, ctx.Err()
 		}
 	}
+	return c.Members()
 }
 
 // RunAsLeader runs fn in the background when this node is the leader of the group.

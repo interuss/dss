@@ -41,7 +41,7 @@ func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
 		close(leaderStopped)
 	})
 
-	membership, err := n1.consensus.Bootstrap(t.Context())
+	membership, err := n1.consensus.Bootstrap(t.Context(), nil)
 	require.NoError(t, err)
 	assert.Equal(t, info.ID, membership.LeaderID)
 	n1.waitReady(t)
@@ -58,7 +58,7 @@ func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
 	require.Eventually(t, func() bool { return postElectionRuns.Load() == 1 }, testReadyTimeout, testPollInterval)
 
 	// Bootstrapping a second time is rejected.
-	_, err = n1.consensus.Bootstrap(t.Context())
+	_, err = n1.consensus.Bootstrap(t.Context(), nil)
 	assert.Equal(t, dsserr.AlreadyExists, stacktrace.GetCode(err))
 
 	// Write enough entries to cross SnapshotIntervalEntries (3) and verify linearizable read.
@@ -83,6 +83,50 @@ func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
 
 	n2.waitReady(t)
 	assert.Equal(t, got, n2.readAll(t))
+}
+
+func TestConsensusBootstrapWithInvalidPeers(t *testing.T) {
+	n1 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n2 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	member := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	member.bootstrap(t)
+
+	for name, tc := range map[string]struct {
+		peers []string
+		code  stacktrace.ErrorCode
+	}{
+		"own URL":          {[]string{n2.url, n1.url}, dsserr.BadRequest},
+		"unreachable peer": {[]string{n2.url, "http://127.0.0.1:1"}, dsserr.Unavailable},
+		"member peer":      {[]string{n2.url, member.url}, dsserr.AlreadyExists},
+	} {
+		_, err := n1.consensus.Bootstrap(t.Context(), tc.peers)
+		assert.Equal(t, tc.code, stacktrace.GetCode(err), name)
+		for _, n := range []*testNode{n1, n2} {
+			info, err := n.consensus.Node()
+			require.NoError(t, err)
+			assert.Equal(t, node.Waiting, info.State, name)
+		}
+	}
+}
+
+func TestConsensusBootstrapWithPeers(t *testing.T) {
+	n1 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n2 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n3 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+
+	membership, err := n1.consensus.Bootstrap(t.Context(), []string{n2.url, n3.url})
+	require.NoError(t, err)
+	assert.Len(t, membership.Nodes, 3)
+
+	n2.waitReady(t)
+	n3.waitReady(t)
+	n3.put(t, "k", "v")
+	for _, n := range []*testNode{n1, n2, n3} {
+		assert.Equal(t, map[string]string{"k": "v"}, n.readAll(t))
+		m, err := n.consensus.Members()
+		require.NoError(t, err)
+		assert.Equal(t, membership.Nodes, m.Nodes)
+	}
 }
 
 func TestConsensusReplicationAndSnapshotCatchUp(t *testing.T) {
