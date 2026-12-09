@@ -25,9 +25,9 @@ type repo struct {
 // state is the serializable in-memory state.
 type state struct {
 	// ISAs holds the stored ISAs keyed by ID.
-	ISAs map[dssmodels.ID]*isaRecord
+	ISAs *memstore.Table[dssmodels.ID, *isaRecord]
 	// Subscriptions holds the stored subscriptions keyed by ID.
-	Subscriptions map[dssmodels.ID]*subscriptionRecord
+	Subscriptions *memstore.Table[dssmodels.ID, *subscriptionRecord]
 	// EvictionConfig holds the eviction settings, nil until they are first set.
 	EvictionConfig *dssmodels.EvictionConfig
 	// LastEviction is the proposal timestamp of the last successful cleanup job, zero if none ran.
@@ -77,8 +77,8 @@ func newRepo() *repo {
 func (r *repo) resetState() {
 
 	r.state = state{
-		ISAs:          map[dssmodels.ID]*isaRecord{},
-		Subscriptions: map[dssmodels.ID]*subscriptionRecord{},
+		ISAs:          memstore.NewTable(map[dssmodels.ID]*isaRecord{}),
+		Subscriptions: memstore.NewTable(map[dssmodels.ID]*subscriptionRecord{}),
 	}
 
 	r.Checkpoint()
@@ -144,8 +144,8 @@ func (rec *subscriptionRecord) version() *dssmodels.Version {
 	return dssmodels.VersionFromTime(rec.UpdatedAt)
 }
 
-func findForWrite[R versionedRecord](store map[dssmodels.ID]R, id dssmodels.ID, want *dssmodels.Version) (R, bool) {
-	rec, ok := store[id]
+func findForWrite[R versionedRecord](store *memstore.Table[dssmodels.ID, R], id dssmodels.ID, want *dssmodels.Version) (R, bool) {
+	rec, ok := store.Get(id)
 	if !ok || !rec.version().Matches(want) {
 		var zero R
 		return zero, false
@@ -162,9 +162,9 @@ func (rec *isaRecord) endTime() time.Time { return rec.EndTime }
 func (rec *subscriptionRecord) endTime() time.Time { return rec.EndTime }
 
 // listExpired returns the sorted IDs of the records whose end time is at or before threshold.
-func listExpired[R expiringRecord](store map[dssmodels.ID]R, threshold time.Time) []dssmodels.ID {
+func listExpired[R expiringRecord](store *memstore.Table[dssmodels.ID, R], threshold time.Time) []dssmodels.ID {
 	var out []dssmodels.ID
-	for id, rec := range store {
+	for id, rec := range store.All() {
 		if !rec.endTime().After(threshold) {
 			out = append(out, id)
 		}
@@ -176,23 +176,15 @@ func listExpired[R expiringRecord](store map[dssmodels.ID]R, threshold time.Time
 // deleteExpired deletes up to limit records whose end time is at or before threshold and returns their IDs.
 // The limit applies to the IDs sorted by listExpired to ensure deterministic behavior.
 // A limit of 0 means unlimited.
-func deleteExpired[R expiringRecord](store map[dssmodels.ID]R, threshold time.Time, limit int) []dssmodels.ID {
+func deleteExpired[R expiringRecord](store *memstore.Table[dssmodels.ID, R], threshold time.Time, limit int) []dssmodels.ID {
 	ids := listExpired(store, threshold)
 	if limit > 0 && len(ids) > limit {
 		ids = ids[:limit]
 	}
 	for _, id := range ids {
-		delete(store, id)
+		store.Delete(id)
 	}
 	return ids
-}
-
-func (rec *isaRecord) clone() *isaRecord {
-	cp := *rec
-	cp.Cells = slices.Clone(rec.Cells)
-	cp.AltitudeHi = utils.ClonePtr(rec.AltitudeHi)
-	cp.AltitudeLo = utils.ClonePtr(rec.AltitudeLo)
-	return &cp
 }
 
 func (rec *subscriptionRecord) clone() *subscriptionRecord {
@@ -203,28 +195,18 @@ func (rec *subscriptionRecord) clone() *subscriptionRecord {
 	return &cp
 }
 
-// clone returns a deep copy of s. May be optimzed in speed by not cloning everything, as long
-// rest of the package don't mutate fields, iff speed of this function is important.
-func (s state) clone() state {
-	isas := make(map[dssmodels.ID]*isaRecord, len(s.ISAs))
-	for id, rec := range s.ISAs {
-		isas[id] = rec.clone()
-	}
-	subs := make(map[dssmodels.ID]*subscriptionRecord, len(s.Subscriptions))
-	for id, rec := range s.Subscriptions {
-		subs[id] = rec.clone()
-	}
-	return state{ISAs: isas, Subscriptions: subs, EvictionConfig: s.EvictionConfig, LastEviction: s.LastEviction, EvictionDisabled: s.EvictionDisabled}
-}
-
 // Checkpoint ask the repo to store a quick, internal checkpoint with its current state.
 // There is at most one check point, any existing checkpoint is overwritten
 func (r *repo) Checkpoint() {
-	r.checkpoint = r.state.clone()
+	r.state.ISAs.Checkpoint()
+	r.state.Subscriptions.Checkpoint()
+	r.checkpoint = r.state
 }
 
 // Restore replaces the current state with the latest checkpoint. May be called multiple time
 // to restore the same checkpoint.
 func (r *repo) Restore() {
-	r.state = r.checkpoint.clone()
+	r.state = r.checkpoint
+	r.state.ISAs.Restore()
+	r.state.Subscriptions.Restore()
 }

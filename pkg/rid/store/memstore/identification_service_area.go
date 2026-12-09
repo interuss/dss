@@ -46,7 +46,7 @@ func (rec *isaRecord) toModel() *ridmodels.IdentificationServiceArea {
 }
 
 func (r *repo) GetISA(_ context.Context, id dssmodels.ID, _ bool) (*ridmodels.IdentificationServiceArea, error) {
-	rec, ok := r.state.ISAs[id]
+	rec, ok := r.state.ISAs.Get(id)
 	if !ok {
 		return nil, nil
 	}
@@ -57,14 +57,14 @@ func (r *repo) InsertISA(ctx context.Context, isa *ridmodels.IdentificationServi
 	if err := validateWriteData(isa.Cells, isa.StartTime, isa.EndTime); err != nil {
 		return nil, err
 	}
-	if _, ok := r.state.ISAs[isa.ID]; ok {
+	if _, ok := r.state.ISAs.Get(isa.ID); ok {
 		return nil, stacktrace.NewError("ISA with id %s already exists", isa.ID)
 	}
 
 	now := timestamp.MustFromContext(ctx)
 
 	rec := isaRecordFromModel(isa, now)
-	r.state.ISAs[isa.ID] = rec
+	r.state.ISAs.Set(isa.ID, rec)
 	return rec.toModel(), nil
 }
 
@@ -82,7 +82,7 @@ func (r *repo) UpdateISA(ctx context.Context, isa *ridmodels.IdentificationServi
 	rec := isaRecordFromModel(isa, now)
 	rec.Owner = prev.Owner // It's not possible to update the owner of an ISA, this ensure it's to changed to a new value.
 
-	r.state.ISAs[isa.ID] = rec
+	r.state.ISAs.Set(isa.ID, rec)
 	return rec.toModel(), nil
 }
 
@@ -92,7 +92,7 @@ func (r *repo) DeleteISA(_ context.Context, isa *ridmodels.IdentificationService
 		return nil, nil
 	}
 	out := rec.toModel()
-	delete(r.state.ISAs, isa.ID)
+	r.state.ISAs.Delete(isa.ID)
 	return out, nil
 }
 
@@ -106,7 +106,7 @@ func (r *repo) SearchISAs(_ context.Context, cells s2.CellUnion, earliest *time.
 
 	want := cellSet(cells)
 	var out []*ridmodels.IdentificationServiceArea
-	for _, rec := range r.state.ISAs {
+	for _, rec := range r.state.ISAs.All() {
 		// ends_at >= earliest
 		if rec.EndTime.Before(*earliest) {
 			continue
@@ -136,5 +136,5 @@ func (r *repo) DeleteExpiredISAs(_ context.Context, threshold time.Time, limit i
 }
 
 func (r *repo) CountISAs(_ context.Context) (int64, error) {
-	return int64(len(r.state.ISAs)), nil
+	return int64(r.state.ISAs.Len()), nil
 }
