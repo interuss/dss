@@ -40,6 +40,7 @@ This checklist outlines the major decisions and steps required to deploy a non-l
 * [ ] Decide on the datastore you will use (CockroachDB, YugabyteDB or the experimental Raft store). All participants in a DSS Pool must use the same datastore, so plan accordingly.
 * [ ] Decide how and where you will deploy [the infrastructure](./infrastructure/index.md) of your DSS instances:
     * This repository provides Terraform configurations for [Amazon Web Services (EKS)](infrastructure/aws.md) and [Google Cloud (GKE)](infrastructure/google.md) to deploy a Kubernetes cluster (the infrastructure into which the Services will be deployed).
+    * Latency between the DSS instances of a pool strongly affects its performance: review [latency](../background/latency.md) and choose locations with the other participants of your DSS pool.
 * [ ] Decide how and where you will deploy [the services](./services/index.md) of your DSS instances:
     * This repository provides [Tanka](https://github.com/interuss/dss/blob/master/deploy/services/tanka/) files and [Helm Charts](https://github.com/interuss/dss/blob/master/deploy/services/helm-charts/dss) to be used to deploy Services into a Kubernetes cluster. Terraform will automatically generate these configurations if needed.
 * [ ] Prepare sufficient resources for the services.

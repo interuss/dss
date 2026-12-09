@@ -116,6 +116,7 @@ markdown_extensions:
       permalink: true # displays a permalink next to headings
 
   - attr_list  # Enable creation of custom anchors
+  - pymdownx.blocks.caption # enables image captions
 
 extra_javascript:
   - assets/checkbox.js
