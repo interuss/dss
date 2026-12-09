@@ -158,7 +158,7 @@ AWS_MODULE_VARIABLES = (
 
 # dependencies/terraform-minikube-kubernetes
 MINIKUBE_KUBERNETES_VARIABLES = [
-    "minikube_kubernetes_context_name",
+    "cluster_name",
     "kubernetes_namespace",
     "datastore_type",
     "node_count",
@@ -166,7 +166,6 @@ MINIKUBE_KUBERNETES_VARIABLES = [
 
 # modules/terraform-minikube-dss
 MINIKUBE_MODULE_VARIABLES = [
-    "minikube_kubernetes_context_name",
     "minikube_kubernetes_storage_class",
 ] + [v for v in COMMONS_DSS_VARIABLES if v != "db_hostname_suffix"]
 

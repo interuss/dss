@@ -7,7 +7,7 @@ output "workspace_location" {
 }
 
 output "cluster_context" {
-  value = var.minikube_kubernetes_context_name
+  value = var.cluster_name
 }
 
 # This module only supports the raft datastore. The output exists to host

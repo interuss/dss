@@ -1,10 +1,10 @@
 module "terraform-minikube-kubernetes" {
   source = "../../dependencies/terraform-minikube-kubernetes"
 
-  minikube_kubernetes_context_name = var.minikube_kubernetes_context_name
-  kubernetes_namespace             = var.kubernetes_namespace
-  datastore_type                   = var.datastore_type
-  node_count                       = var.node_count
+  cluster_name         = var.cluster_name
+  kubernetes_namespace = var.kubernetes_namespace
+  datastore_type       = var.datastore_type
+  node_count           = var.node_count
 }
 
 module "terraform-commons-dss" {
@@ -63,7 +63,7 @@ module "terraform-commons-dss" {
   node_count                     = var.node_count
 
   kubernetes_cloud_provider_name = module.terraform-minikube-kubernetes.kubernetes_cloud_provider_name
-  kubernetes_context_name        = var.minikube_kubernetes_context_name
+  kubernetes_context_name        = var.cluster_name
   kubernetes_get_credentials_cmd = module.terraform-minikube-kubernetes.kubernetes_get_credentials_cmd
   kubernetes_api_endpoint        = module.terraform-minikube-kubernetes.kubernetes_api_endpoint
   nodes_public_address_template  = module.terraform-minikube-kubernetes.nodes_public_address_template

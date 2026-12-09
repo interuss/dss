@@ -2,10 +2,8 @@
 # See TFVARS.gen.md for the full set of variables and related descriptions.
 
 # Kubernetes configuration
-# The minikube profile name of the cluster to deploy to (= kubectl context name).
-# It keys the generated workspace
-minikube_kubernetes_context_name = "dss-local-cluster"
-# The name of the DSS instance
+# The name of the DSS instance. For minikube it is also the profile name of the
+# cluster to deploy to (= kubectl context name), and it keys the generated workspace.
 cluster_name                      = "dss-local-cluster"
 node_count                        = 3
 minikube_kubernetes_storage_class = "standard"

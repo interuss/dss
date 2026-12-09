@@ -23,14 +23,6 @@ The following tables describe the variables of this terraform module.
                 </tr>
             </thead>
             <tbody><tr>
-                    <td><a id="minikube_kubernetes_context_name" href="#minikube_kubernetes_context_name">minikube_kubernetes_context_name</a></td>
-                    <td><code>string</code></td>
-                    <td><em>Required</em></td>
-                    <td><p>Name of the minikube profile to deploy to (= its kubectl context name, see
-<code>minikube profile list</code>).</p>
-<p>Example: <code>dss-local-cluster</code></p>
-</td>
-                </tr><tr>
                     <td><a id="minikube_kubernetes_storage_class" href="#minikube_kubernetes_storage_class">minikube_kubernetes_storage_class</a></td>
                     <td><code>string</code></td>
                     <td><code>"standard"</code></td>
