@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/golang/geo/s2"
-	dsserr "github.com/interuss/dss/pkg/errors"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/timestamp"
@@ -60,7 +59,7 @@ func (r *repo) SearchSubscriptions(_ context.Context, cellsVolume dssmodels.Cell
 		out = append(out, rec.toModel())
 
 		if len(out) > dssmodels.MaxResultLimit {
-			return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d subscriptions match", dssmodels.MaxResultLimit)
+			return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many subscriptions match")
 		}
 	}
 	return out, nil

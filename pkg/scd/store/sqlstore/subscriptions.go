@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/logging"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
@@ -60,7 +59,6 @@ func init() {
 	)
 }
 
-// limitRows appends LIMIT MaxResultLimit+1 (plain SELECT only) and turns overflow into a BadRequest.
 func (c *repo) fetchSubscriptions(ctx context.Context, q dsssql.Queryable, limitRows bool, query string, args ...any) ([]*scdmodels.Subscription, error) {
 	if limitRows {
 		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
@@ -113,7 +111,7 @@ func (c *repo) fetchSubscriptions(ctx context.Context, q dsssql.Queryable, limit
 	}
 
 	if limitRows && len(payload) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d subscriptions match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many subscriptions match")
 	}
 
 	return payload, nil

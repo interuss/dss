@@ -51,7 +51,6 @@ func init() {
 	)
 }
 
-// limitRows appends LIMIT MaxResultLimit+1 (plain SELECT only) and turns overflow into a BadRequest.
 func (s *repo) fetchOperationalIntents(ctx context.Context, q dsssql.Queryable, limitRows bool, query string, args ...any) ([]*scdmodels.OperationalIntent, error) {
 	if limitRows {
 		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
@@ -124,7 +123,7 @@ func (s *repo) fetchOperationalIntents(ctx context.Context, q dsssql.Queryable, 
 	}
 
 	if limitRows && len(payload) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d operational intents match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many operational intents match")
 	}
 
 	return payload, nil

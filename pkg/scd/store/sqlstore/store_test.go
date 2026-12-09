@@ -7,13 +7,11 @@ import (
 	"time"
 
 	"github.com/golang/geo/s2"
-	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/logging"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/scd/repos"
 	"github.com/interuss/dss/pkg/sqlstore"
 	"github.com/interuss/dss/pkg/sqlstore/params"
-	"github.com/interuss/stacktrace"
 	"github.com/jonboulle/clockwork"
 	"github.com/stretchr/testify/require"
 )
@@ -112,9 +110,9 @@ func TestSearchMoreThanMaxResultLimit(t *testing.T) {
 	// One more is an error rather than a truncated list.
 	insert(1)
 	_, err = repo.SearchOperationalIntents(ctx, volume)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 	_, err = repo.SearchConstraints(ctx, volume)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 	_, err = repo.SearchSubscriptions(ctx, volume, "me")
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 }

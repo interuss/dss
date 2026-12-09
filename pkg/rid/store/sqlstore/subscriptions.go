@@ -21,7 +21,6 @@ const (
 )
 
 // process a query that should return one or many subscriptions.
-// limitRows appends LIMIT MaxResultLimit+1 (plain SELECT only) and turns overflow into a BadRequest.
 func (r *repo) process(ctx context.Context, limitRows bool, query string, args ...any) ([]*ridmodels.Subscription, error) {
 	if limitRows {
 		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
@@ -72,7 +71,7 @@ func (r *repo) process(ctx context.Context, limitRows bool, query string, args .
 	}
 
 	if limitRows && len(payload) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d subscriptions match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many subscriptions match")
 	}
 
 	return payload, nil

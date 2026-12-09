@@ -21,7 +21,6 @@ const (
 	updateISAFields = "id, url, cells, starts_at, ends_at, writer, updated_at"
 )
 
-// limitRows appends LIMIT MaxResultLimit+1 (plain SELECT only) and turns overflow into a BadRequest.
 func (r *repo) fetchISAs(ctx context.Context, limitRows bool, query string, args ...any) ([]*ridmodels.IdentificationServiceArea, error) {
 	if limitRows {
 		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
@@ -65,7 +64,7 @@ func (r *repo) fetchISAs(ctx context.Context, limitRows bool, query string, args
 	}
 
 	if limitRows && len(payload) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d ISAs match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many ISAs match")
 	}
 
 	return payload, nil

@@ -558,8 +558,15 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, now t
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QuerySubscriptionsOperationID)
 	}
 
+	// Do not return subscriptions which are expired.
+	// This implementation decision is described and motivated in https://github.com/interuss/tsc/pull/12.
+	aoi := payload.AreaOfInterest
+	if aoi.StartTime == nil || aoi.StartTime.Before(now) {
+		aoi.StartTime = &now
+	}
+
 	// Perform search query on Store
-	subs, err := repo.SearchSubscriptions(ctx, payload.AreaOfInterest, payload.Manager)
+	subs, err := repo.SearchSubscriptions(ctx, aoi, payload.Manager)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching Subscriptions in repo")
 	}
@@ -569,22 +576,17 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, now t
 		Subscriptions: make([]restapi.Subscription, 0),
 	}
 	for _, sub := range subs {
-		// Do not return subscriptions which are expired.
-		// This implementation decision is described and motivated in https://github.com/interuss/tsc/pull/12.
-		isExpired := sub.EndTime.Before(now)
-		if !isExpired {
-			// Get dependent Operations
-			dependentOps, err := repo.GetDependentOperationalIntents(ctx, sub.ID)
-			if err != nil {
-				return nil, stacktrace.Propagate(err, "Could not find dependent Operations")
-			}
-
-			p, err := sub.ToRest(dependentOps)
-			if err != nil {
-				return nil, stacktrace.Propagate(err, "Error converting Subscription model to REST")
-			}
-			response.Subscriptions = append(response.Subscriptions, *p)
+		// Get dependent Operations
+		dependentOps, err := repo.GetDependentOperationalIntents(ctx, sub.ID)
+		if err != nil {
+			return nil, stacktrace.Propagate(err, "Could not find dependent Operations")
 		}
+
+		p, err := sub.ToRest(dependentOps)
+		if err != nil {
+			return nil, stacktrace.Propagate(err, "Error converting Subscription model to REST")
+		}
+		response.Subscriptions = append(response.Subscriptions, *p)
 	}
 
 	return response, nil
