@@ -1,4 +1,4 @@
-FROM astral/uv:0.13.10-python3.14-alpine@sha256:179094b1d334e618d67378ecbe2a4e94cb58493d787a1cc4d41881c48140f533
+FROM astral/uv:0.13.12-python3.14-alpine@sha256:3e4ac99e17e410399eeb230114c40ce8746a0cf5895e22f3623a76063398baff
 
 COPY --from=golang:1.27.4-alpine /usr/local/go/ /usr/local/go/
 ENV PATH="/usr/local/go/bin:${PATH}"
