@@ -7,7 +7,6 @@ import (
 
 	"github.com/golang/geo/s2"
 	"github.com/interuss/dss/pkg/memstore"
-	"github.com/interuss/dss/pkg/memstore/utils"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
@@ -25,13 +24,13 @@ type repo struct {
 // state is the serializable in-memory state.
 type state struct {
 	// Constraints holds the stored constraints keyed by ID.
-	Constraints map[dssmodels.ID]*constraintRecord
+	Constraints *memstore.Table[dssmodels.ID, *constraintRecord]
 	// Subscriptions holds the stored subscriptions keyed by ID.
-	Subscriptions map[dssmodels.ID]*subscriptionRecord
+	Subscriptions *memstore.Table[dssmodels.ID, *subscriptionRecord]
 	// OperationalIntents holds the stored operational intents keyed by ID.
-	OperationalIntents map[dssmodels.ID]*operationalIntentRecord
+	OperationalIntents *memstore.Table[dssmodels.ID, *operationalIntentRecord]
 	// Availabilities holds the stored USS availabilities keyed by USS Manager.
-	Availabilities map[dssmodels.Manager]*availabilityRecord
+	Availabilities *memstore.Table[dssmodels.Manager, *availabilityRecord]
 	// EvictionConfig holds the eviction settings, nil until they are first set.
 	EvictionConfig *dssmodels.EvictionConfig
 	// LastEviction is the proposal timestamp of the last successful cleanup job, zero if none ran.
@@ -100,10 +99,10 @@ func newRepo() *repo {
 
 func (r *repo) resetState() {
 	r.state = state{
-		Constraints:        map[dssmodels.ID]*constraintRecord{},
-		Subscriptions:      map[dssmodels.ID]*subscriptionRecord{},
-		OperationalIntents: map[dssmodels.ID]*operationalIntentRecord{},
-		Availabilities:     map[dssmodels.Manager]*availabilityRecord{},
+		Constraints:        memstore.NewTable(map[dssmodels.ID]*constraintRecord{}),
+		Subscriptions:      memstore.NewTable(map[dssmodels.ID]*subscriptionRecord{}),
+		OperationalIntents: memstore.NewTable(map[dssmodels.ID]*operationalIntentRecord{}),
+		Availabilities:     memstore.NewTable(map[dssmodels.Manager]*availabilityRecord{}),
 	}
 	r.Checkpoint()
 }
@@ -165,9 +164,9 @@ func (rec *subscriptionRecord) endTime() time.Time { return rec.EndTime }
 func (rec *operationalIntentRecord) endTime() time.Time { return *rec.CellsVolume4D.EndTime }
 
 // listExpired returns the sorted IDs of the records whose end time is at or before threshold.
-func listExpired[R expiringRecord](store map[dssmodels.ID]R, threshold time.Time) []dssmodels.ID {
+func listExpired[R expiringRecord](store *memstore.Table[dssmodels.ID, R], threshold time.Time) []dssmodels.ID {
 	var out []dssmodels.ID
-	for id, rec := range store {
+	for id, rec := range store.All() {
 		// ends_at <= threshold
 		if !rec.endTime().After(threshold) {
 			out = append(out, id)
@@ -180,21 +179,15 @@ func listExpired[R expiringRecord](store map[dssmodels.ID]R, threshold time.Time
 // deleteExpired deletes up to limit records whose end time is at or before threshold and returns their IDs.
 // The limit applies to the IDs sorted by listExpired to ensure deterministic behavior.
 // A limit of 0 means unlimited.
-func deleteExpired[R expiringRecord](store map[dssmodels.ID]R, threshold time.Time, limit int) []dssmodels.ID {
+func deleteExpired[R expiringRecord](store *memstore.Table[dssmodels.ID, R], threshold time.Time, limit int) []dssmodels.ID {
 	ids := listExpired(store, threshold)
 	if limit > 0 && len(ids) > limit {
 		ids = ids[:limit]
 	}
 	for _, id := range ids {
-		delete(store, id)
+		store.Delete(id)
 	}
 	return ids
-}
-
-func (rec *constraintRecord) clone() *constraintRecord {
-	cp := *rec
-	cp.Volume = rec.Volume.Clone()
-	return &cp
 }
 
 func (rec *subscriptionRecord) clone() *subscriptionRecord {
@@ -203,57 +196,22 @@ func (rec *subscriptionRecord) clone() *subscriptionRecord {
 	return &cp
 }
 
-func (rec *operationalIntentRecord) clone() *operationalIntentRecord {
-	cp := *rec
-	cp.PastOVNs = slices.Clone(rec.PastOVNs)
-	cp.SubscriptionID = utils.ClonePtr(rec.SubscriptionID)
-	cp.CellsVolume4D = rec.CellsVolume4D.Clone()
-	return &cp
-}
-
-func (rec *availabilityRecord) clone() *availabilityRecord {
-	cp := *rec
-	return &cp
-}
-
-// clone returns a deep copy of s. May be optimzed in speed by not cloning everything, as long
-// rest of the package don't mutate fields, iff speed of this function is important.
-func (s state) clone() state {
-	constraints := make(map[dssmodels.ID]*constraintRecord, len(s.Constraints))
-	for id, rec := range s.Constraints {
-		constraints[id] = rec.clone()
-	}
-	subs := make(map[dssmodels.ID]*subscriptionRecord, len(s.Subscriptions))
-	for id, rec := range s.Subscriptions {
-		subs[id] = rec.clone()
-	}
-	ois := make(map[dssmodels.ID]*operationalIntentRecord, len(s.OperationalIntents))
-	for id, rec := range s.OperationalIntents {
-		ois[id] = rec.clone()
-	}
-	avails := make(map[dssmodels.Manager]*availabilityRecord, len(s.Availabilities))
-	for uss, rec := range s.Availabilities {
-		avails[uss] = rec.clone()
-	}
-	return state{
-		Constraints:        constraints,
-		Subscriptions:      subs,
-		OperationalIntents: ois,
-		Availabilities:     avails,
-		EvictionConfig:     s.EvictionConfig,
-		LastEviction:       s.LastEviction,
-		EvictionDisabled:   s.EvictionDisabled,
-	}
-}
-
 // Checkpoint ask the repo to store a quick, internal checkpoint with its current state.
 // There is at most one check point, any existing checkpoint is overwritten
 func (r *repo) Checkpoint() {
-	r.checkpoint = r.state.clone()
+	r.state.Constraints.Checkpoint()
+	r.state.Subscriptions.Checkpoint()
+	r.state.OperationalIntents.Checkpoint()
+	r.state.Availabilities.Checkpoint()
+	r.checkpoint = r.state
 }
 
 // Restore replaces the current state with the latest checkpoint. May be called multiple time
 // to restore the same checkpoint.
 func (r *repo) Restore() {
-	r.state = r.checkpoint.clone()
+	r.state = r.checkpoint
+	r.state.Constraints.Restore()
+	r.state.Subscriptions.Restore()
+	r.state.OperationalIntents.Restore()
+	r.state.Availabilities.Restore()
 }

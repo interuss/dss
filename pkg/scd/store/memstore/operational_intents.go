@@ -68,7 +68,7 @@ func (r *repo) buildOperationalIntents(ctx context.Context, recs []*operationalI
 }
 
 func (r *repo) GetOperationalIntent(ctx context.Context, id dssmodels.ID) (*scdmodels.OperationalIntent, error) {
-	rec, ok := r.state.OperationalIntents[id]
+	rec, ok := r.state.OperationalIntents.Get(id)
 	if !ok {
 		return nil, nil
 	}
@@ -80,10 +80,10 @@ func (r *repo) GetOperationalIntent(ctx context.Context, id dssmodels.ID) (*scdm
 }
 
 func (r *repo) DeleteOperationalIntent(_ context.Context, id dssmodels.ID) error {
-	if _, ok := r.state.OperationalIntents[id]; !ok {
+	if _, ok := r.state.OperationalIntents.Get(id); !ok {
 		return stacktrace.NewError("Could not delete Operation that does not exist")
 	}
-	delete(r.state.OperationalIntents, id)
+	r.state.OperationalIntents.Delete(id)
 	return nil
 }
 
@@ -119,7 +119,7 @@ func (r *repo) UpsertOperationalIntent(ctx context.Context, operation *scdmodels
 		UpdatedAt:       now,
 		CellsVolume4D:   operation.Clone(),
 	}
-	r.state.OperationalIntents[operation.ID] = rec
+	r.state.OperationalIntents.Set(operation.ID, rec)
 
 	built, err := r.buildOperationalIntents(ctx, []*operationalIntentRecord{rec})
 	if err != nil {
@@ -135,7 +135,7 @@ func (r *repo) SearchOperationalIntents(ctx context.Context, cellsVolume dssmode
 
 	want := cellSet(cellsVolume.Cells)
 	var matched []*operationalIntentRecord
-	for _, rec := range r.state.OperationalIntents {
+	for _, rec := range r.state.OperationalIntents.All() {
 		if !overlaps(rec.CellsVolume4D.Cells, want) {
 			continue
 		}
@@ -161,7 +161,7 @@ func (r *repo) SearchOperationalIntents(ctx context.Context, cellsVolume dssmode
 
 func (r *repo) GetDependentOperationalIntents(_ context.Context, subscriptionID dssmodels.ID) ([]dssmodels.ID, error) {
 	var dependentOps []dssmodels.ID
-	for _, rec := range r.state.OperationalIntents {
+	for _, rec := range r.state.OperationalIntents.All() {
 		if rec.SubscriptionID != nil && *rec.SubscriptionID == subscriptionID {
 			dependentOps = append(dependentOps, rec.ID)
 		}
@@ -178,5 +178,5 @@ func (r *repo) DeleteExpiredOperationalIntents(_ context.Context, threshold time
 }
 
 func (r *repo) CountOperationalIntents(_ context.Context) (int64, error) {
-	return int64(len(r.state.OperationalIntents)), nil
+	return int64(r.state.OperationalIntents.Len()), nil
 }

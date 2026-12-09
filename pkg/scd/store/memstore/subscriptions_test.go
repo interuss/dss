@@ -1,7 +1,6 @@
 package memstore
 
 import (
-	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -268,7 +267,7 @@ func TestDeleteExpiredSubscriptions(t *testing.T) {
 	}
 	requireOperationalIntents := func(t *testing.T, want ...dssmodels.ID) {
 		t.Helper()
-		require.ElementsMatch(t, want, slices.Collect(maps.Keys(r.state.OperationalIntents)))
+		require.ElementsMatch(t, want, slices.Collect(r.state.OperationalIntents.Keys()))
 	}
 
 	// sub1 and sub2 are expired, sub3 is not.
