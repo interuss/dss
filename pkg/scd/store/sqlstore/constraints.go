@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
@@ -53,7 +52,6 @@ func init() {
 	)
 }
 
-// limitRows appends LIMIT MaxResultLimit+1 (plain SELECT only) and turns overflow into a BadRequest.
 func (c *repo) fetchConstraints(ctx context.Context, q dsssql.Queryable, limitRows bool, query string, args ...any) ([]*scdmodels.Constraint, error) {
 	if limitRows {
 		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
@@ -98,7 +96,7 @@ func (c *repo) fetchConstraints(ctx context.Context, q dsssql.Queryable, limitRo
 	}
 
 	if limitRows && len(payload) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d constraints match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many constraints match")
 	}
 
 	return payload, nil

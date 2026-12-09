@@ -135,7 +135,7 @@ func (a *Server) QueryOperationalIntentReferences(ctx context.Context, req *rest
 	response, err := dssstore.TransactWithResult[repos.Repository, *restapi.QueryOperationalIntentReferenceResponse](ctx, a.Store, payload)
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not query operational intent")
-		if stacktrace.GetCode(err) == dsserr.BadRequest {
+		if stacktrace.GetCode(err) == dsserr.BadRequest || errors.Is(err, dssmodels.ErrTooManyResults) {
 			return restapi.QueryOperationalIntentReferencesResponseSet{Response400: &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}}
 		}
 		return restapi.QueryOperationalIntentReferencesResponseSet{Response500: &api.InternalServerErrorBody{
@@ -169,6 +169,9 @@ func (a *Server) CreateOperationalIntentReference(ctx context.Context, req *rest
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not put Operational Intent Reference")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
+		if errors.Is(err, dssmodels.ErrTooManyResults) {
+			return restapi.CreateOperationalIntentReferenceResponseSet{Response400: errResp}
+		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.CreateOperationalIntentReferenceResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
@@ -216,6 +219,9 @@ func (a *Server) UpdateOperationalIntentReference(ctx context.Context, req *rest
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not put Operational Intent Reference")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
+		if errors.Is(err, dssmodels.ErrTooManyResults) {
+			return restapi.UpdateOperationalIntentReferenceResponseSet{Response400: errResp}
+		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.UpdateOperationalIntentReferenceResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}

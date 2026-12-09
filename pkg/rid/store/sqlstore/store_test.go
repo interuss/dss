@@ -9,7 +9,6 @@ import (
 
 	"github.com/golang/geo/s2"
 	"github.com/google/uuid"
-	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/logging"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
@@ -17,7 +16,6 @@ import (
 	"github.com/interuss/dss/pkg/sqlstore"
 	"github.com/interuss/dss/pkg/sqlstore/params"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/stacktrace"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jonboulle/clockwork"
 	"github.com/stretchr/testify/require"
@@ -289,9 +287,9 @@ func TestSearchMoreThanMaxResultLimit(t *testing.T) {
 	// One more is an error rather than a truncated list.
 	insert(1)
 	_, err = repo.SearchISAs(ctx, cells, &now, nil)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 	_, err = repo.SearchSubscriptions(ctx, cells)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 	_, err = repo.SearchSubscriptionsByOwner(ctx, cells, "me")
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 }

@@ -9,12 +9,10 @@ import (
 
 	"github.com/golang/geo/s2"
 	"github.com/google/uuid"
-	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/memstore"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/timestamp"
-	"github.com/interuss/stacktrace"
 	"github.com/jonboulle/clockwork"
 	"github.com/stretchr/testify/require"
 )
@@ -174,8 +172,8 @@ func TestSearchMoreThanMaxResultLimit(t *testing.T) {
 	}
 
 	_, err := r.SearchISAs(ctx, cells, &start, nil)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 
 	_, err = r.SearchSubscriptions(ctx, cells)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 }
