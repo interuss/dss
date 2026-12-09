@@ -2,7 +2,7 @@
 #
 # `docker build` should be run from this folder
 
-FROM python:3.15.2@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
+FROM python:3.16.0a1@sha256:b977a241709204181414e9f3adb87141df52319e0aee6427077e18fa34f29a67
 ADD ./requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 RUN rm -rf __pycache__
