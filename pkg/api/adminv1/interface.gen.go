@@ -121,7 +121,7 @@ type CreateRaftGroupMemberResponseSet struct {
 	// The node was added. It is returned as a member of the Raft group.
 	Response200 *RaftNode
 
-	// The request was not properly formed, or adding the node would lead to an invalid membership.
+	// The request was not properly formed, `auto_promote` is set without `learner`, or adding the node would lead to an invalid membership.
 	Response400 *ErrorResponse
 
 	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
