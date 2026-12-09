@@ -23,8 +23,9 @@ authorization = {
 
 # Datastore
 datastore_type = "raft" # The minikube module currently supports the raft datastore only.
-# Unique name of this DSS instance among the participants of a pool.
-locality = "dss-local-cluster"
+# Unique name of this DSS instance among the participants of a pool,
+# in the form "zone=<ID>".
+locality = "zone=dss-local-cluster"
 # Required, but only meaningful for the cockroachdb datastore: inert with raft.
 should_init = true
 
