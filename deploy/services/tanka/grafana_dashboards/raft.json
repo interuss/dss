@@ -48,7 +48,7 @@
         "kind": "Panel",
         "spec": {
           "id": 1,
-          "title": "Current state",
+          "title": "Nodes",
           "description": "",
           "links": [],
           "data": {
@@ -66,116 +66,202 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_state{group=\"$group\",node_id=~\"$node_id\"} == 1",
-                        "legendFormat": "{{node_id}}: {{state}}"
+                        "expr": "max by (url, state) (raft_state{group=\"$group\",url=~\"$url\"} == 1)",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
                       }
                     },
                     "refId": "A",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "max by (url, leader_url) (raft_leader_id{group=\"$group\",url=~\"$url\"})",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "max by (url) (raft_term{group=\"$group\",url=~\"$url\"})",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "max by (url) (raft_commit_index{group=\"$group\",url=~\"$url\"})",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
+                      }
+                    },
+                    "refId": "D",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "max by (url) (raft_applied_index{group=\"$group\",url=~\"$url\"})",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
+                      }
+                    },
+                    "refId": "E",
+                    "hidden": false
+                  }
                 }
               ],
-              "transformations": [],
+              "transformations": [
+                {
+                  "kind": "merge",
+                  "spec": {
+                    "id": "merge",
+                    "options": {}
+                  }
+                },
+                {
+                  "kind": "organize",
+                  "spec": {
+                    "id": "organize",
+                    "options": {
+                      "excludeByName": {
+                        "Time": true,
+                        "Value #A": true,
+                        "Value #B": true
+                      },
+                      "indexByName": {
+                        "url": 0,
+                        "state": 1,
+                        "leader_url": 2,
+                        "Value #C": 3,
+                        "Value #D": 4,
+                        "Value #E": 5
+                      },
+                      "renameByName": {
+                        "url": "Node",
+                        "state": "State",
+                        "leader_url": "Leader",
+                        "Value #C": "Term",
+                        "Value #D": "Commit index",
+                        "Value #E": "Applied index"
+                      }
+                    }
+                  }
+                }
+              ],
               "queryOptions": {}
             }
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "stat",
+            "group": "table",
             "version": "13.0.1",
             "spec": {
               "options": {
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "textMode": "name",
-                "wideLayout": true
+                "cellHeight": "sm",
+                "showHeader": true
               },
               "fieldConfig": {
                 "defaults": {
-                  "mappings": [],
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    }
                   }
                 },
                 "overrides": [
                   {
                     "matcher": {
-                      "id": "byRegexp",
-                      "options": ".*StateFollower"
+                      "id": "byName",
+                      "options": "State"
                     },
                     "properties": [
                       {
-                        "id": "color",
+                        "id": "custom.cellOptions",
                         "value": {
-                          "mode": "fixed",
-                          "fixedColor": "blue"
+                          "type": "color-text"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byRegexp",
-                      "options": ".*StateCandidate"
-                    },
-                    "properties": [
+                      },
                       {
-                        "id": "color",
-                        "value": {
-                          "mode": "fixed",
-                          "fixedColor": "yellow"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byRegexp",
-                      "options": ".*StateLeader"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "fixed",
-                          "fixedColor": "green"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byRegexp",
-                      "options": ".*StatePreCandidate"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "fixed",
-                          "fixedColor": "orange"
-                        }
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "type": "value",
+                            "options": {
+                              "StateLeader": {
+                                "text": "Leader",
+                                "color": "green",
+                                "index": 0
+                              },
+                              "StateFollower": {
+                                "text": "Follower",
+                                "color": "blue",
+                                "index": 1
+                              },
+                              "StatePreCandidate": {
+                                "text": "Pre-candidate",
+                                "color": "orange",
+                                "index": 2
+                              },
+                              "StateCandidate": {
+                                "text": "Candidate",
+                                "color": "yellow",
+                                "index": 3
+                              }
+                            }
+                          }
+                        ]
                       }
                     ]
                   }
@@ -207,8 +293,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_peer_latency_seconds{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}}"
+                        "expr": "raft_peer_latency_seconds{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}}"
                       }
                     },
                     "refId": "A",
@@ -324,8 +410,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_peer_latency_average_seconds{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}}"
+                        "expr": "raft_peer_latency_average_seconds{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}}"
                       }
                     },
                     "refId": "A",
@@ -441,8 +527,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_peer_latency_min_seconds{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}} min"
+                        "expr": "raft_peer_latency_min_seconds{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}} min"
                       }
                     },
                     "refId": "A",
@@ -460,8 +546,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_peer_latency_max_seconds{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}} max"
+                        "expr": "raft_peer_latency_max_seconds{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}} max"
                       }
                     },
                     "refId": "B",
@@ -577,8 +663,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_peer_latency_stddev_seconds{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}}"
+                        "expr": "raft_peer_latency_stddev_seconds{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}}"
                       }
                     },
                     "refId": "A",
@@ -694,8 +780,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "rate(raft_peer_send_success_total{group=\"$group\",peer_id=~\"$peer_id\"}[5m])",
-                        "legendFormat": "{{peer_id}} success/s"
+                        "expr": "rate(raft_peer_send_success_total{group=\"$group\",peer_url=~\"$peer_url\"}[5m])",
+                        "legendFormat": "{{peer_url}} success/s"
                       }
                     },
                     "refId": "A",
@@ -713,8 +799,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "rate(raft_peer_send_fail_total{group=\"$group\",peer_id=~\"$peer_id\"}[5m])",
-                        "legendFormat": "{{peer_id}} fail/s"
+                        "expr": "rate(raft_peer_send_fail_total{group=\"$group\",peer_url=~\"$peer_url\"}[5m])",
+                        "legendFormat": "{{peer_url}} fail/s"
                       }
                     },
                     "refId": "B",
@@ -830,8 +916,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_peer_send_fail_total{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}}"
+                        "expr": "raft_peer_send_fail_total{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}}"
                       }
                     },
                     "refId": "A",
@@ -1314,105 +1400,6 @@
           }
         }
       },
-      "panel-2": {
-        "kind": "Panel",
-        "spec": {
-          "id": 2,
-          "title": "Is leader",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "prometheus"
-                      },
-                      "spec": {
-                        "expr": "raft_is_leader{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "13.0.1",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "textMode": "value_and_name",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "mappings": [
-                    {
-                      "type": "value",
-                      "options": {
-                        "0": {
-                          "text": "No",
-                          "color": "red"
-                        }
-                      }
-                    },
-                    {
-                      "type": "value",
-                      "options": {
-                        "1": {
-                          "text": "Yes",
-                          "color": "green"
-                        }
-                      }
-                    }
-                  ],
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "panel-20": {
         "kind": "Panel",
         "spec": {
@@ -1568,166 +1555,6 @@
           }
         }
       },
-      "panel-3": {
-        "kind": "Panel",
-        "spec": {
-          "id": 3,
-          "title": "Current leader ID",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "prometheus"
-                      },
-                      "spec": {
-                        "expr": "raft_leader_id{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}: {{leader_id}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "13.0.1",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "textMode": "name",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "short",
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-4": {
-        "kind": "Panel",
-        "spec": {
-          "id": 4,
-          "title": "Current term",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "prometheus"
-                      },
-                      "spec": {
-                        "expr": "raft_term{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "13.0.1",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "textMode": "value_and_name",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "short",
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "panel-5": {
         "kind": "Panel",
         "spec": {
@@ -1750,8 +1577,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_term{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}"
+                        "expr": "raft_term{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}}"
                       }
                     },
                     "refId": "A",
@@ -1867,8 +1694,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "changes(raft_is_leader{group=\"$group\",node_id=~\"$node_id\"}[1h])",
-                        "legendFormat": "{{node_id}} flips/1h"
+                        "expr": "changes(raft_is_leader{group=\"$group\",url=~\"$url\"}[1h])",
+                        "legendFormat": "{{url}} flips/1h"
                       }
                     },
                     "refId": "A",
@@ -1984,8 +1811,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_commit_index{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}} commit"
+                        "expr": "raft_commit_index{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}} commit"
                       }
                     },
                     "refId": "A",
@@ -2003,8 +1830,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_applied_index{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}} applied"
+                        "expr": "raft_applied_index{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}} applied"
                       }
                     },
                     "refId": "B",
@@ -2120,8 +1947,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_commit_index{group=\"$group\",node_id=~\"$node_id\"} - raft_applied_index{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}"
+                        "expr": "raft_commit_index{group=\"$group\",url=~\"$url\"} - raft_applied_index{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}}"
                       }
                     },
                     "refId": "A",
@@ -2237,8 +2064,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_follower_lag_entries{group=\"$group\",peer_id=~\"$peer_id\"}",
-                        "legendFormat": "{{peer_id}}"
+                        "expr": "raft_follower_lag_entries{group=\"$group\",peer_url=~\"$peer_url\"}",
+                        "legendFormat": "{{peer_url}}"
                       }
                     },
                     "refId": "A",
@@ -2354,8 +2181,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_log_entries{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}"
+                        "expr": "raft_log_entries{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}}"
                       }
                     },
                     "refId": "A",
@@ -2471,8 +2298,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_applied_index{group=\"$group\",node_id=~\"$node_id\"} - raft_snapshot_index{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}}"
+                        "expr": "raft_applied_index{group=\"$group\",url=~\"$url\"} - raft_snapshot_index{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}}"
                       }
                     },
                     "refId": "A",
@@ -2588,8 +2415,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.99, sum by (le, node_id) (rate(raft_snapshot_duration_seconds_bucket{group=\"$group\",node_id=~\"$node_id\"}[5m])))",
-                        "legendFormat": "{{node_id}} p99"
+                        "expr": "histogram_quantile(0.99, sum by (le, url) (rate(raft_snapshot_duration_seconds_bucket{group=\"$group\",url=~\"$url\"}[5m])))",
+                        "legendFormat": "{{url}} p99"
                       }
                     },
                     "refId": "A",
@@ -2607,8 +2434,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.50, sum by (le, node_id) (rate(raft_snapshot_duration_seconds_bucket{group=\"$group\",node_id=~\"$node_id\"}[5m])))",
-                        "legendFormat": "{{node_id}} p50"
+                        "expr": "histogram_quantile(0.50, sum by (le, url) (rate(raft_snapshot_duration_seconds_bucket{group=\"$group\",url=~\"$url\"}[5m])))",
+                        "legendFormat": "{{url}} p50"
                       }
                     },
                     "refId": "B",
@@ -2724,8 +2551,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "increase(raft_snapshot_duration_seconds_count{group=\"$group\",node_id=~\"$node_id\"}[1h])",
-                        "legendFormat": "{{node_id}}"
+                        "expr": "increase(raft_snapshot_duration_seconds_count{group=\"$group\",url=~\"$url\"}[1h])",
+                        "legendFormat": "{{url}}"
                       }
                     },
                     "refId": "A",
@@ -2841,8 +2668,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.99, sum by (le, node_id, type) (rate(raft_proposal_duration_seconds_bucket{group=\"$group\",node_id=~\"$node_id\"}[5m])))",
-                        "legendFormat": "{{node_id}} {{type}} p99"
+                        "expr": "histogram_quantile(0.99, sum by (le, url, type) (rate(raft_proposal_duration_seconds_bucket{group=\"$group\",url=~\"$url\"}[5m])))",
+                        "legendFormat": "{{url}} {{type}} p99"
                       }
                     },
                     "refId": "A",
@@ -2860,8 +2687,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.50, sum by (le, node_id, type) (rate(raft_proposal_duration_seconds_bucket{group=\"$group\",node_id=~\"$node_id\"}[5m])))",
-                        "legendFormat": "{{node_id}} {{type}} p50"
+                        "expr": "histogram_quantile(0.50, sum by (le, url, type) (rate(raft_proposal_duration_seconds_bucket{group=\"$group\",url=~\"$url\"}[5m])))",
+                        "legendFormat": "{{url}} {{type}} p50"
                       }
                     },
                     "refId": "B",
@@ -2977,8 +2804,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "raft_proposals_pending{group=\"$group\",node_id=~\"$node_id\"}",
-                        "legendFormat": "{{node_id}} {{type}}"
+                        "expr": "raft_proposals_pending{group=\"$group\",url=~\"$url\"}",
+                        "legendFormat": "{{url}} {{type}}"
                       }
                     },
                     "refId": "A",
@@ -3094,8 +2921,8 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "sum by (node_id, type) (rate(raft_proposal_duration_seconds_count{group=\"$group\",node_id=~\"$node_id\"}[5m]))",
-                        "legendFormat": "{{node_id}} {{type}}"
+                        "expr": "sum by (url, type) (rate(raft_proposal_duration_seconds_count{group=\"$group\",url=~\"$url\"}[5m]))",
+                        "legendFormat": "{{url}} {{type}}"
                       }
                     },
                     "refId": "A",
@@ -3211,7 +3038,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "rate(process_cpu_seconds_total[5m]) * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "rate(process_cpu_seconds_total[5m]) * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -3328,7 +3155,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "process_resident_memory_bytes * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "process_resident_memory_bytes * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -3445,7 +3272,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "(go_memstats_heap_inuse_bytes + go_memstats_heap_idle_bytes) * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "(go_memstats_heap_inuse_bytes + go_memstats_heap_idle_bytes) * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -3562,7 +3389,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "go_memstats_sys_bytes * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "go_memstats_sys_bytes * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -3679,7 +3506,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "go_goroutines * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "go_goroutines * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -3796,7 +3623,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "go_gc_duration_seconds{quantile=\"0.75\"} * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "go_gc_duration_seconds{quantile=\"0.75\"} * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -3913,7 +3740,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "rate(go_memstats_alloc_bytes_total[5m]) * on(instance) group_left(node_id) count by (instance, node_id) (raft_snapshot_index{group=\"aux\"})",
+                        "expr": "rate(go_memstats_alloc_bytes_total[5m]) * on(instance) group_left(url) count by (instance, url) (raft_snapshot_index{group=\"aux\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4030,7 +3857,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "rate(process_cpu_seconds_total[5m]) * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "rate(process_cpu_seconds_total[5m]) * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4147,7 +3974,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "process_resident_memory_bytes * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "process_resident_memory_bytes * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4264,7 +4091,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "(go_memstats_heap_inuse_bytes + go_memstats_heap_idle_bytes) * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "(go_memstats_heap_inuse_bytes + go_memstats_heap_idle_bytes) * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4381,7 +4208,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "go_memstats_sys_bytes * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "go_memstats_sys_bytes * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4498,7 +4325,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "go_goroutines * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "go_goroutines * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4615,7 +4442,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "go_gc_duration_seconds{quantile=\"0.75\"} * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "go_gc_duration_seconds{quantile=\"0.75\"} * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4732,7 +4559,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "rate(go_memstats_alloc_bytes_total[5m]) * on(instance) group_left(node_id) count by (instance, node_id) (raft_term{group=\"$group\",node_id=~\"$node_id\"})",
+                        "expr": "rate(go_memstats_alloc_bytes_total[5m]) * on(instance) group_left(url) count by (instance, url) (raft_term{group=\"$group\",url=~\"$url\"})",
                         "legendFormat": "{{pod_name}}"
                       }
                     },
@@ -4955,8 +4782,8 @@
                                 "spec": {
                                   "x": 0,
                                   "y": 0,
-                                  "width": 6,
-                                  "height": 4,
+                                  "width": 24,
+                                  "height": 6,
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "panel-1"
@@ -4966,47 +4793,8 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 6,
-                                  "y": 0,
-                                  "width": 6,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "panel-2"
-                                  }
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 12,
-                                  "y": 0,
-                                  "width": 6,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "panel-3"
-                                  }
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 18,
-                                  "y": 0,
-                                  "width": 6,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "panel-4"
-                                  }
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
                                   "x": 0,
-                                  "y": 4,
+                                  "y": 6,
                                   "width": 12,
                                   "height": 7,
                                   "element": {
@@ -5019,7 +4807,7 @@
                                 "kind": "GridLayoutItem",
                                 "spec": {
                                   "x": 12,
-                                  "y": 4,
+                                  "y": 6,
                                   "width": 12,
                                   "height": 7,
                                   "element": {
@@ -5032,7 +4820,7 @@
                                 "kind": "GridLayoutItem",
                                 "spec": {
                                   "x": 0,
-                                  "y": 11,
+                                  "y": 13,
                                   "width": 12,
                                   "height": 7,
                                   "element": {
@@ -5045,7 +4833,7 @@
                                 "kind": "GridLayoutItem",
                                 "spec": {
                                   "x": 12,
-                                  "y": 11,
+                                  "y": 13,
                                   "width": 12,
                                   "height": 7,
                                   "element": {
@@ -5712,7 +5500,7 @@
       {
         "kind": "QueryVariable",
         "spec": {
-          "name": "node_id",
+          "name": "url",
           "current": {
             "text": "All",
             "value": "$__all"
@@ -5728,7 +5516,7 @@
               "name": "prometheus"
             },
             "spec": {
-              "__legacyStringValue": "label_values(raft_term{group=~\"$group\"}, node_id)"
+              "__legacyStringValue": "label_values(raft_term{group=~\"$group\"}, url)"
             }
           },
           "regex": "",
@@ -5743,7 +5531,7 @@
       {
         "kind": "QueryVariable",
         "spec": {
-          "name": "peer_id",
+          "name": "peer_url",
           "current": {
             "text": "All",
             "value": "$__all"
@@ -5759,7 +5547,7 @@
               "name": "prometheus"
             },
             "spec": {
-              "__legacyStringValue": "label_values(raft_peer_latency_average_seconds{group=~\"$group\"}, peer_id)"
+              "__legacyStringValue": "label_values(raft_peer_latency_average_seconds{group=~\"$group\"}, peer_url)"
             }
           },
           "regex": "",

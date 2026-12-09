@@ -52,9 +52,12 @@ type metrics struct {
 
 // newMetrics exposes the Raft status of this node as OpenTelemetry instruments.
 // Peer metrics are only reported by the leader.
+// memberURL returns the URL of a member of the group, or an empty string if it is not one.
 func newMetrics(
 	group string,
 	nodeID uint64,
+	nodeURL string,
+	memberURL func(uint64) string,
 	nodeState *node.NodeState,
 	storage *storage.Storage,
 	snapshotIndex *atomic.Uint64,
@@ -113,7 +116,7 @@ func newMetrics(
 	m := &metrics{
 		baseAttrs: []attribute.KeyValue{
 			attribute.String("group", group),
-			attribute.String("node_id", types.ID(nodeID).String()),
+			attribute.String("url", nodeURL),
 		},
 		proposalDuration: proposalDuration,
 		snapshotDuration: snapshotDuration,
@@ -147,7 +150,7 @@ func newMetrics(
 		o.ObserveInt64(gauges[metricTerm], int64(status.GetTerm()), attrs)
 		o.ObserveInt64(gauges[metricCommitIndex], int64(status.GetCommit()), attrs)
 		o.ObserveInt64(gauges[metricAppliedIndex], int64(status.Applied), attrs)
-		o.ObserveInt64(gauges[metricLeaderID], 1, metric.WithAttributes(m.attributes(attribute.String("leader_id", types.ID(status.Lead).String()))...))
+		o.ObserveInt64(gauges[metricLeaderID], 1, metric.WithAttributes(m.attributes(attribute.String("leader_url", memberURL(status.Lead)))...))
 
 		isLeader := int64(0)
 		if status.RaftState == raft.StateLeader {
@@ -161,14 +164,15 @@ func newMetrics(
 		}
 
 		for id, pr := range status.Progress {
-			if id == nodeID {
+			peerURL := memberURL(id)
+			if id == nodeID || peerURL == "" {
 				continue
 			}
 			lag := uint64(0)
 			if status.GetCommit() > pr.Match {
 				lag = status.GetCommit() - pr.Match
 			}
-			o.ObserveInt64(gauges[metricFollowerLagEntries], int64(lag), metric.WithAttributes(m.attributes(attribute.String("peer_id", types.ID(id).String()))...))
+			o.ObserveInt64(gauges[metricFollowerLagEntries], int64(lag), metric.WithAttributes(m.attributes(attribute.String("peer_url", peerURL))...))
 		}
 
 		type peerStats struct {
@@ -186,7 +190,15 @@ func newMetrics(
 
 		const msToSeconds = 1.0 / 1000.0
 		for peerID, fs := range followers {
-			peerAttrs := metric.WithAttributes(m.attributes(attribute.String("peer_id", peerID))...)
+			id, err := types.IDFromString(peerID)
+			if err != nil {
+				return stacktrace.Propagate(err, "failed to parse peer ID %s", peerID)
+			}
+			peerURL := memberURL(uint64(id))
+			if peerURL == "" {
+				continue
+			}
+			peerAttrs := metric.WithAttributes(m.attributes(attribute.String("peer_url", peerURL))...)
 			o.ObserveFloat64(latencies[metricPeerLatencySeconds], fs.latency.Current*msToSeconds, peerAttrs)
 			o.ObserveFloat64(latencies[metricPeerLatencyAverageSeconds], fs.latency.Average*msToSeconds, peerAttrs)
 			o.ObserveFloat64(latencies[metricPeerLatencyStddevSeconds], fs.latency.StandardDeviation*msToSeconds, peerAttrs)
