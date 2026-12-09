@@ -28,6 +28,9 @@ type RaftNode struct {
 
 	// Whether the member is a learner, receiving the log without voting: it serves requests but does not count in the quorum of the group. Otherwise, it is a voter. Specified only when 'state' is 'member'.
 	Learner *bool `json:"learner,omitempty"`
+
+	// Whether the learner promotes itself to voter once it has caught up with the leader. Absent for a node that is not a learner.
+	AutoPromote *bool `json:"auto_promote,omitempty"`
 }
 
 // Whether a member of a Raft group is a learner (`true`) or a voter (`false`).
@@ -42,6 +45,9 @@ type CreateRaftGroupMemberParameters struct {
 
 	// Whether the node is added as a learner. Otherwise, it is added as a voter.
 	Learner *bool `json:"learner,omitempty"`
+
+	// Whether the node, added as a learner, promotes itself to voter once it has caught up with the leader. Requires `learner`.
+	AutoPromote *bool `json:"auto_promote,omitempty"`
 }
 
 // Request to create a Raft group with this DSS node as its only member. Used for bootstrapping a new Raft group, which is then joined by the other nodes one at a time.
