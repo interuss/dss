@@ -34,7 +34,7 @@ func New(
 	nodeURL *url.URL,
 	tlsInfo etcdtransport.TLSInfo,
 	raftReceiver rafthttp.Raft,
-	describe func() (node.Info, error),
+	describe func() (node.Self, error),
 	l *Listener,
 ) (*Transport, error) {
 	nodeIDStr := fmt.Sprintf("%d", nodeID)
@@ -90,7 +90,7 @@ func (t *Transport) ErrorC() <-chan error {
 	return t.transport.ErrorC
 }
 
-func (t *Transport) FetchPeer(ctx context.Context, peerURL string) (node.Info, error) {
+func (t *Transport) FetchPeer(ctx context.Context, peerURL string) (node.Self, error) {
 	return t.endpoint.fetch(ctx, peerURL)
 }
 

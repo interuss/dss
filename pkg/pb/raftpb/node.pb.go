@@ -122,10 +122,12 @@ func (x *Identity) GetNodeId() uint64 {
 
 // NodeInfo describes a DSS node in a Raft group. It is what the DSS nodes exchange on the Raft listener.
 type NodeInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	State         NodeState              `protobuf:"varint,3,opt,name=state,proto3,enum=dss.raftstore.consensus.NodeState" json:"state,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Url   string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	State NodeState              `protobuf:"varint,3,opt,name=state,proto3,enum=dss.raftstore.consensus.NodeState" json:"state,omitempty"`
+	// applied_index is the index of the last entry applied by the node.
+	AppliedIndex  uint64 `protobuf:"varint,4,opt,name=applied_index,json=appliedIndex,proto3" json:"applied_index,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -181,6 +183,13 @@ func (x *NodeInfo) GetState() NodeState {
 	return NodeState_NODE_STATE_UNSPECIFIED
 }
 
+func (x *NodeInfo) GetAppliedIndex() uint64 {
+	if x != nil {
+		return x.AppliedIndex
+	}
+	return 0
+}
+
 var File_node_proto protoreflect.FileDescriptor
 
 const file_node_proto_rawDesc = "" +
@@ -188,11 +197,12 @@ const file_node_proto_rawDesc = "" +
 	"\n" +
 	"node.proto\x12\x17dss.raftstore.consensus\"#\n" +
 	"\bIdentity\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\x04R\x06nodeId\"f\n" +
+	"\anode_id\x18\x01 \x01(\x04R\x06nodeId\"\x8b\x01\n" +
 	"\bNodeInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x128\n" +
-	"\x05state\x18\x03 \x01(\x0e2\".dss.raftstore.consensus.NodeStateR\x05state*n\n" +
+	"\x05state\x18\x03 \x01(\x0e2\".dss.raftstore.consensus.NodeStateR\x05state\x12#\n" +
+	"\rapplied_index\x18\x04 \x01(\x04R\fappliedIndex*n\n" +
 	"\tNodeState\x12\x1a\n" +
 	"\x16NODE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12NODE_STATE_WAITING\x10\x01\x12\x15\n" +
