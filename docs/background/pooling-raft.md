@@ -57,10 +57,13 @@ may all be replaced, one by one, so that a given group eventually contains none
 of its original nodes.
 Each Raft group is created by bootstrapping it on a single waiting node with `dssctl raft bootstrap`.
 The node becomes the only member of the group, and all the other nodes join it with `dssctl raft add`.
+They join as learners, which do not count in the quorum, and become voters once they have caught up with the
+leader (with `--auto-promote`) or once promoted with `dssctl raft promote`.
 
 The deployment tools can run this bootstrap automatically on the first node of
 one DSS instance, with the automatic bootstrap option: it then adds the other
-nodes of this instance and the listed nodes of the other participants.
+nodes of this instance and the listed nodes of the other participants, with
+`--auto-promote`.
 
 ## Additional requirements
 
