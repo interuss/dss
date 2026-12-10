@@ -16,6 +16,7 @@ const (
 	Waiting State = "waiting" // waiting for the Raft group to be formed or for this node to be added to the group
 	Member  State = "member"
 	Removed State = "removed"
+	Failed  State = "failed" // the group stopped on an error and won't be restarted
 )
 
 // Info describes a DSS node in a Raft group.
@@ -84,4 +85,11 @@ func (t *NodeState) SetRemoved() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.state = Removed
+}
+
+// SetFailed records that the group stopped on this node and won't be restarted.
+func (t *NodeState) SetFailed() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.state = Failed
 }

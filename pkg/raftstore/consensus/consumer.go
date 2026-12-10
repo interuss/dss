@@ -56,6 +56,7 @@ type consumer struct {
 	readyC    chan struct{} // closed once this node is a member of the group and knows its leader
 	stopC     chan struct{} // when closed, signals shutdown to the raft updates consumer goroutine
 	doneC     chan struct{} // closed when the raft updates consumer exits
+	failedC   chan *failure // receives why the consumer exits, unless stopC stopped it
 
 	confState     *raftpb.ConfState
 	leaderID      uint64
@@ -99,6 +100,7 @@ func newConsumer(
 		readyC:           make(chan struct{}),
 		stopC:            make(chan struct{}),
 		doneC:            make(chan struct{}),
+		failedC:          make(chan *failure, 1),
 	}
 
 	snap, err := storage.Snapshot()
@@ -116,6 +118,12 @@ func newConsumer(
 			return nil, stacktrace.Propagate(err, "failed to restore membership")
 		}
 		commitC <- proposal.EntryCommit{Snapshot: initSnapshot.AppSnapshot}
+	} else {
+		// there is no snapshot to load, so we empty the state. Otherwise a group that is started again in this
+		// process would apply its WAL on top of the state it left.
+		done := make(chan proposal.Result, 1)
+		commitC <- proposal.EntryCommit{Reset: true, Done: done}
+		<-done
 	}
 
 	c.confState = snap.GetMetadata().GetConfState()
@@ -145,8 +153,14 @@ func (c *consumer) entriesToApply(entries []*raftpb.Entry) ([]*raftpb.Entry, err
 	return result, nil
 }
 
-// startRaftUpdatesConsumer starts a goroutine that processes the Ready channel of the Raft node and applies committed entries to the state machine
-// TODO: restart the store when this goroutine stops on an error
+// fail reports why the consumer exits. The group is then stopped and started again by Consensus.restartOnFailure.
+func (c *consumer) fail(kind failureKind, err error) {
+	c.logger.Error("raft group failed", zap.String("kind", string(kind)), zap.Error(err))
+	c.failedC <- &failure{kind: kind, err: err}
+}
+
+// startRaftUpdatesConsumer starts a goroutine that processes the Ready channel of the Raft node and applies committed entries to the state machine.
+// It exits on the first error, see fail.
 func (c *consumer) startRaftUpdatesConsumer() {
 	raftNode := c.node.RaftNode()
 	go func() {
@@ -163,11 +177,11 @@ func (c *consumer) startRaftUpdatesConsumer() {
 			case <-ticker.C:
 				raftNode.Tick()
 			case err := <-c.storage.PurgeErrC():
-				c.logger.Error("failed to purge old WAL segments and snapshots", zap.Error(err))
+				c.fail(kindStorage, stacktrace.Propagate(err, "failed to purge old WAL segments and snapshots"))
 				return
 			case raftUpdate, ok := <-raftNode.Ready():
 				if !ok {
-					c.logger.Error("could not read from Ready()")
+					c.fail(kindCorrupt, stacktrace.NewError("could not read from Ready()"))
 					return
 				}
 
@@ -178,26 +192,26 @@ func (c *consumer) startRaftUpdatesConsumer() {
 
 				err := c.storage.HandleReceivedState(raftUpdate.Snapshot, raftUpdate.HardState, raftUpdate.Entries)
 				if err != nil {
-					c.logger.Error("failed to handle received snapshot", zap.Error(err))
+					c.fail(kindStorage, stacktrace.Propagate(err, "failed to handle received snapshot"))
 					return
 				}
 
 				if !raft.IsEmptySnap(raftUpdate.Snapshot) {
-					if raftUpdate.Snapshot.GetMetadata().GetIndex() <= c.appliedIndex {
-						c.logger.Error("snapshot index shall be greater than current applied index",
-							zap.Uint64("snapshotIndex", raftUpdate.Snapshot.GetMetadata().GetIndex()), zap.Uint64("appliedIndex", c.appliedIndex))
+					index := raftUpdate.Snapshot.GetMetadata().GetIndex()
+					if index <= c.appliedIndex {
+						c.fail(kindCorrupt, stacktrace.NewError("snapshot index %d shall be greater than current applied index %d", index, c.appliedIndex))
 						return
 					}
 
 					env, err := decodeSnapshot(raftUpdate.Snapshot.GetData())
 					if err != nil {
-						c.logger.Error("failed to decode received snapshot", zap.Error(err))
+						c.fail(kindCorrupt, stacktrace.Propagate(err, "failed to decode received snapshot"))
 						return
 					}
 
 					err = c.membership.Restore(env.Members, env.Removed)
 					if err != nil {
-						c.logger.Error("failed to restore membership", zap.Error(err))
+						c.fail(kindCorrupt, stacktrace.Propagate(err, "failed to restore membership"))
 						return
 					}
 					c.commitC <- proposal.EntryCommit{Snapshot: env.AppSnapshot}
@@ -212,25 +226,18 @@ func (c *consumer) startRaftUpdatesConsumer() {
 
 				entries, err := c.entriesToApply(raftUpdate.CommittedEntries)
 				if err != nil {
-					c.logger.Error("failed to get entries to apply", zap.Error(err))
+					c.fail(kindCorrupt, stacktrace.Propagate(err, "failed to get entries to apply"))
 					return
 				}
 
 				err = c.publishEntries(entries)
 				if errors.Is(err, errSelfRemoved) {
-					c.logger.Warn("this node was removed from the Raft group, stopping")
 					c.node.SetRemoved()
-					// TODO: let the store do this through Stop, which needs a signal from here
-					c.transport.StopPeers()
-					raftNode.Stop()
-					// to start again as a waiting node
-					if err := c.storage.Archive(c.nodeID); err != nil {
-						c.logger.Error("failed to archive the local state", zap.Error(err))
-					}
+					c.fail(kindRemoved, err)
 					return
 				}
 				if err != nil {
-					c.logger.Error("failed to publish entries", zap.Error(err))
+					c.fail(kindOf(err, kindCorrupt), stacktrace.Propagate(err, "failed to publish entries"))
 					return
 				}
 
@@ -251,10 +258,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				}
 			case err := <-c.transport.ErrorC():
 				// rafthttp reports critical errors here (e.g. this node was removed) and asks to stop the raft node and transport
-				c.logger.Error("transport error", zap.Error(err))
-				// TODO: same as above
-				c.transport.StopPeers()
-				raftNode.Stop()
+				c.fail(kindTransport, err)
 				return
 			}
 		}
@@ -301,7 +305,7 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 	}
 
 	if err := c.storage.TriggerSnapshot(c.appliedIndex, c.confState, data); err != nil {
-		return stacktrace.Propagate(err, "failed to trigger snapshot")
+		return &failure{kind: kindStorage, err: stacktrace.Propagate(err, "failed to trigger snapshot")}
 	}
 
 	c.metrics.recordSnapshot(context.Background(), start)

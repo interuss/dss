@@ -148,6 +148,12 @@ func (s *Store[R]) processCommits(ctx context.Context, commitCh <-chan proposal.
 				return
 			}
 
+			if commit.Reset {
+				s.raftRepo.Reset()
+				commit.Done <- proposal.Result{}
+				continue
+			}
+
 			if commit.Snapshot != nil {
 				if err := s.raftRepo.RestoreFromSnapshot(commit.Snapshot); err != nil {
 					s.logger.Fatal("failed to restore from snapshot", zap.Error(err))

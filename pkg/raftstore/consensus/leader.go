@@ -59,7 +59,7 @@ func (l *leaderRoutines) start(r leaderRoutine) {
 }
 
 // transferLeadership hands the leadership over to the most up-to-date active voter if this node is the leader.
-func (c *Consensus) transferLeadership(ctx context.Context) {
+func (c *group) transferLeadership(ctx context.Context) {
 	raftNode, state := c.node.Get()
 	if state != node.Member {
 		return

@@ -24,6 +24,8 @@ type RaftNode struct {
 	// * `member`: Node is a member of the group.
 	//
 	// * `removed`: Node was removed from the group. Its ID can never be added to the group again.
+	//
+	// * `failed`: The group stopped on this node after an error and is not restarted automatically. The DSS node needs to be restarted.
 	State string `json:"state"`
 }
 

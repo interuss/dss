@@ -42,16 +42,18 @@ type heartbeat struct {
 }
 
 func newRepo() *repo {
+	r := &repo{}
+	r.Reset()
+	return r
+}
 
-	state := state{
+// Reset empties the repo.
+func (r *repo) Reset() {
+	r.state = state{
 		Participants: map[locality]*participant{},
 		Heartbeats:   map[heartbeatKey]*heartbeat{},
 	}
-
-	return &repo{
-		state:      state,
-		checkpoint: state.clone(),
-	}
+	r.Checkpoint()
 }
 
 func Init(ctx context.Context, logger *zap.Logger) (*memstore.Store[repos.Repository], error) {

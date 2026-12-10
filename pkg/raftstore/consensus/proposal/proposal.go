@@ -21,6 +21,8 @@ type EntryCommit struct {
 	Done     chan Result
 
 	Snapshot *raftpb.Snapshot
+	// Reset asks to empty the state, before the entries of the WAL are applied again. Done receives once it is emptied.
+	Reset bool
 }
 
 type Proposal struct {

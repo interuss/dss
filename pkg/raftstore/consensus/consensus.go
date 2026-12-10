@@ -24,7 +24,26 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+// Consensus runs the Raft group on this node and starts it again when it fails, see restartOnFailure.
+// It only holds what is needed to start the group, the group itself serves the requests.
 type Consensus struct {
+	logger         *zap.Logger
+	params         params.ConnectParameters
+	getAppSnapshot func() (*proposalpb.Snapshot, error)
+	commitC        chan<- proposal.EntryCommit
+	listener       *transport.Listener
+
+	leader *leaderRoutines
+
+	// group is the group that currently runs, or the last one that ran if we gave up starting it again.
+	group atomic.Pointer[group]
+
+	stopC chan struct{} // closed by Stop
+	doneC chan struct{} // closed when restartOnFailure exits
+}
+
+// group is the Raft group as run by this node from one start to the next one.
+type group struct {
 	logger *zap.Logger
 
 	nodeID    uint64
@@ -50,6 +69,8 @@ type Consensus struct {
 
 	membership *membership.Membership
 	metrics    *metrics
+
+	stopped bool // set by stop, which is never called by two goroutines at the same time
 }
 
 func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- proposal.EntryCommit) (*Consensus, error) {
@@ -61,6 +82,81 @@ func NewConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 }
 
 func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- proposal.EntryCommit, l *transport.Listener) (*Consensus, error) {
+	consensus := &Consensus{
+		logger:         logger,
+		params:         connectParams,
+		getAppSnapshot: provider,
+		commitC:        commitC,
+		listener:       l,
+
+		leader: &leaderRoutines{},
+
+		stopC: make(chan struct{}),
+		doneC: make(chan struct{}),
+	}
+	if err := consensus.startGroup(ctx); err != nil {
+		return nil, err
+	}
+	go consensus.restartOnFailure(ctx)
+
+	return consensus, nil
+}
+
+// startGroup starts the group from what its storage holds and makes it the one that serves the requests.
+func (c *Consensus) startGroup(ctx context.Context) error {
+	grp, err := newGroup(ctx, c.logger, c.params, c.getAppSnapshot, c.commitC, c.listener, c.leader)
+	if err != nil {
+		return err
+	}
+	c.group.Store(grp)
+	return nil
+}
+
+// Stop stops restarting the group, then stops it, see group.Stop. Call it only once.
+func (c *Consensus) Stop(ctx context.Context) error {
+	close(c.stopC)
+	<-c.doneC
+	return c.group.Load().Stop(ctx)
+}
+
+// RunAsLeader runs fn in the background when this node is the leader of the group.
+// The context of fn derives from ctx and is canceled when this node stops being the leader or the raft updates consumer exits.
+// fn must return once its context is done, otherwise it keeps running after this node stops being the leader.
+func (c *Consensus) RunAsLeader(ctx context.Context, fn func(ctx context.Context)) {
+	c.leader.add(ctx, fn)
+}
+
+// The requests below are served by the group that currently runs.
+
+func (c *Consensus) HandleReadPayload[Result any](ctx context.Context, payload *proposalpb.Payload) (Result, error) {
+	return c.group.Load().HandleReadPayload[Result](ctx, payload)
+}
+
+func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload *proposalpb.Payload) (Result, error) {
+	return c.group.Load().HandleWritePayload[Result](ctx, payload)
+}
+
+func (c *Consensus) AddNode(ctx context.Context, peerURL string) (node.Info, error) {
+	return c.group.Load().AddNode(ctx, peerURL)
+}
+
+func (c *Consensus) RemoveNode(ctx context.Context, nodeID uint64) error {
+	return c.group.Load().RemoveNode(ctx, nodeID)
+}
+
+func (c *Consensus) Members() (Membership, error) { return c.group.Load().Members() }
+
+func (c *Consensus) Node() (node.Info, error) { return c.group.Load().Node() }
+
+func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
+	return c.group.Load().Bootstrap(ctx)
+}
+
+func (c *Consensus) Ready() bool { return c.group.Load().Ready() }
+
+// newGroup starts the group on this node from what its storage holds. A node that holds Raft state runs its raft
+// node again, otherwise it waits to be added to a group or to bootstrap one.
+func newGroup(ctx context.Context, logger *zap.Logger, connectParams params.ConnectParameters, provider func() (*proposalpb.Snapshot, error), commitC chan<- proposal.EntryCommit, l *transport.Listener, leader *leaderRoutines) (*group, error) {
 	storage, nodeID, hasState, err := storage.New(ctx, logger.With(zap.String("component", "storage")), connectParams.DataDir, connectParams.SnapshotCatchupEntries, connectParams.Purge)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to initialize storage")
@@ -75,7 +171,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	config := connectParams.RaftConfig(nodeID, storage)
 	config.Logger = &ZapRaftLogger{sugar: logger.WithOptions(zap.AddCallerSkip(1)).Sugar()}
 
-	consensus := &Consensus{
+	consensus := &group{
 		logger: logging.WithValuesFromContext(ctx, logger).With(zap.Uint64("nodeID", nodeID)),
 
 		nodeID:       nodeID,
@@ -87,7 +183,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 		storage: storage,
 		commitC: commitC,
 
-		leader:      &leaderRoutines{},
+		leader:      leader,
 		tracker:     proposal.NewWriteTracker(),
 		readTracker: proposal.NewReadTracker(),
 
@@ -147,6 +243,8 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	case consensus.membership.IsIDRemoved(nodeID):
 		consensus.logger.Warn("this node was removed from the Raft group")
 		consensus.node.SetRemoved()
+		// reported like a removal applied while running, so that the group is started again as a new node
+		consensus.consumer.fail(kindRemoved, errSelfRemoved)
 	case hasState:
 		consensus.logger.Info("restarting raft node", zap.String("address", nodeUrl.String()))
 		consensus.startNode(func() raft.Node { return raft.RestartNode(consensus.config) })
@@ -159,7 +257,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 
 // startNode makes this node a member of the group with the raft node returned by newNode and starts the consumer of
 // its updates, if this node is waiting. It returns whether the raft node was started, and the state of this node.
-func (c *Consensus) startNode(newNode func() raft.Node) (bool, node.State) {
+func (c *group) startNode(newNode func() raft.Node) (bool, node.State) {
 	started, state := c.node.Start(newNode)
 	if started {
 		c.consumer.startRaftUpdatesConsumer()
@@ -167,10 +265,20 @@ func (c *Consensus) startNode(newNode func() raft.Node) (bool, node.State) {
 	return started, state
 }
 
-// Attempt to transfer leadership,  stops the Raft node and closes its WAL. Call it only once.
-func (c *Consensus) Stop(ctx context.Context) error {
+// Stop attempts to transfer leadership, then stops the group, see stop.
+func (c *group) Stop(ctx context.Context) error {
 	c.logger.Info("stopping consensus")
 	c.transferLeadership(ctx)
+	return c.stop(ctx)
+}
+
+// stop stops the consumer, the transport and the raft node, and closes the WAL. It does nothing when called again.
+func (c *group) stop(ctx context.Context) error {
+	if c.stopped {
+		return nil
+	}
+	c.stopped = true
+
 	if err := c.metrics.unregister(); err != nil {
 		c.logger.Error("failed to unregister raft metrics", zap.Error(err))
 	}
@@ -179,8 +287,8 @@ func (c *Consensus) Stop(ctx context.Context) error {
 	c.transport.Close()
 
 	var err error
-	// only a member still runs a raft node and its consumer
-	if raftNode, state := c.node.Get(); state == node.Member {
+	// the consumer only runs once the raft node is started
+	if raftNode := c.node.RaftNode(); raftNode != nil {
 		select {
 		case <-c.consumer.doneC:
 		case <-ctx.Done():
@@ -202,7 +310,7 @@ func (c *Consensus) Stop(ctx context.Context) error {
 // node's own appliedIndex to catch up to it, and only then executes the read against local state.
 // This gives the same linearizability guarantee as proposing through the log, without writing an
 // entry that every node would otherwise have to persist and replicate.
-func (c *Consensus) HandleReadPayload[Result any](ctx context.Context, payload *proposalpb.Payload) (Result, error) {
+func (c *group) HandleReadPayload[Result any](ctx context.Context, payload *proposalpb.Payload) (Result, error) {
 	defer c.metrics.recordProposal(ctx, time.Now(), "read")
 
 	var zero Result
@@ -244,7 +352,7 @@ func (c *Consensus) HandleReadPayload[Result any](ctx context.Context, payload *
 }
 
 // HandleWritePayload blocks until the proposal is committed and applied / dropped or until ctx is cancelled.
-func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload *proposalpb.Payload) (Result, error) {
+func (c *group) HandleWritePayload[Result any](ctx context.Context, payload *proposalpb.Payload) (Result, error) {
 	defer c.metrics.recordProposal(ctx, time.Now(), "write")
 
 	var zero Result
@@ -283,7 +391,7 @@ func (c *Consensus) HandleWritePayload[Result any](ctx context.Context, payload 
 // It returns a dsserr.AlreadyExists error if the node is not waiting or does not run this group in this cluster, or
 // if peerURL is already used by another member, and a dsserr.Unavailable error if the node cannot be reached or this
 // node is not a member of the group.
-func (c *Consensus) AddNode(ctx context.Context, peerURL string) (node.Info, error) {
+func (c *group) AddNode(ctx context.Context, peerURL string) (node.Info, error) {
 	peer, err := c.transport.FetchPeer(ctx, peerURL)
 	if err != nil {
 		return node.Info{}, stacktrace.Propagate(err, "failed to fetch node at %s", peerURL)
@@ -304,7 +412,7 @@ func (c *Consensus) AddNode(ctx context.Context, peerURL string) (node.Info, err
 
 // RemoveNode proposes removing nodeID from the Raft group. Its ID is retired and can never be reused.
 // It blocks until the change is applied or ctx is cancelled.
-func (c *Consensus) RemoveNode(ctx context.Context, nodeID uint64) error {
+func (c *group) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(nodeID)}, confChangeContext{})
 }
 
@@ -322,7 +430,7 @@ type Membership struct {
 
 // Members returns the membership of the Raft group as currently known by this node.
 // It returns a dsserr.NotFound error while this node is waiting to bootstrap or join the group.
-func (c *Consensus) Members() (Membership, error) {
+func (c *group) Members() (Membership, error) {
 	if c.node.Current() == node.Waiting {
 		return Membership{}, stacktrace.NewErrorWithCode(dsserr.NotFound, "this node is waiting to bootstrap or join the Raft group")
 	}
@@ -340,7 +448,7 @@ func (c *Consensus) Members() (Membership, error) {
 	}, nil
 }
 
-func (c *Consensus) Node() (node.Info, error) {
+func (c *group) Node() (node.Info, error) {
 	return node.Info{
 		ID:    c.nodeID,
 		URL:   c.publicURL,
@@ -350,7 +458,7 @@ func (c *Consensus) Node() (node.Info, error) {
 
 // Bootstrap starts a new Raft group with this node as its only member, and blocks until this node is its leader (bootstrap is completed)
 // or ctx is cancelled. Only a waiting node can bootstrap a group, otherwise a dsserr.AlreadyExists error is returned.
-func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
+func (c *group) Bootstrap(ctx context.Context) (Membership, error) {
 	selfCtx, err := proto.Marshal(&proposalpb.Member{PeerUrl: c.publicURL})
 	if err != nil {
 		return Membership{}, stacktrace.Propagate(err, "failed to marshal the context of this node")
@@ -384,16 +492,9 @@ func (c *Consensus) Bootstrap(ctx context.Context) (Membership, error) {
 	}
 }
 
-// RunAsLeader runs fn in the background when this node is the leader of the group.
-// The context of fn derives from ctx and is canceled when this node stops being the leader or the raft updates consumer exits.
-// fn must return once its context is done, otherwise it keeps running after this node stops being the leader.
-func (c *Consensus) RunAsLeader(ctx context.Context, fn func(ctx context.Context)) {
-	c.leader.add(ctx, fn)
-}
-
 // Ready returns whether this node can serve requests, i.e. it is a member of the Raft group, currently knows its leader
 // and the Raft group is not stopped.
-func (c *Consensus) Ready() bool {
+func (c *group) Ready() bool {
 	select {
 	case <-c.consumer.stopC:
 		return false
@@ -414,7 +515,7 @@ func (c *Consensus) Ready() bool {
 
 // readyNode returns the raft node, waiting up to an election timeout for this node to be ready,
 // or a dsserr.Unavailable error if this node cannot serve requests.
-func (c *Consensus) readyNode(ctx context.Context) (raft.Node, error) {
+func (c *group) readyNode(ctx context.Context) (raft.Node, error) {
 	timeout := time.After(time.Duration(c.config.ElectionTick) * c.tickInterval)
 	for !c.Ready() {
 		select {
@@ -433,7 +534,7 @@ func (c *Consensus) readyNode(ctx context.Context) (raft.Node, error) {
 // is silently dropped by the leader, in which case this blocks until ctx is cancelled.
 // The changes proposed by this node are queued, so that they do not drop each other. A change proposed by
 // another node, or right after a leader election, can still be dropped.
-func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfChangeSingle, cctx confChangeContext) error {
+func (c *group) proposeConfChange(ctx context.Context, change *raftpb.ConfChangeSingle, cctx confChangeContext) error {
 	select {
 	case c.confChangeC <- struct{}{}:
 	case <-ctx.Done():
@@ -484,7 +585,7 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 
 // Process implements the rafthttp.Raft interface.
 // It is called by the transport when a message is received from another Raft node.
-func (c *Consensus) Process(ctx context.Context, m *raftpb.Message) error {
+func (c *group) Process(ctx context.Context, m *raftpb.Message) error {
 	if m.GetTo() != c.nodeID {
 		return stacktrace.NewError("received a message for node %d, this node is %d", m.GetTo(), c.nodeID)
 	}
@@ -524,12 +625,12 @@ func (e removedNodeError) WriteTo(w http.ResponseWriter) {
 }
 
 // IsIDRemoved implements the rafthttp.Raft interface.
-func (c *Consensus) IsIDRemoved(id uint64) bool {
+func (c *group) IsIDRemoved(id uint64) bool {
 	return c.membership.IsIDRemoved(id)
 }
 
 // ReportUnreachable implements the rafthttp.Raft interface.
-func (c *Consensus) ReportUnreachable(id uint64) {
+func (c *group) ReportUnreachable(id uint64) {
 	raftNode, err := c.node.Member()
 	if err != nil {
 		c.logger.Warn("failed to report unreachable node", zap.Uint64("nodeID", id), zap.Error(err))
@@ -539,7 +640,7 @@ func (c *Consensus) ReportUnreachable(id uint64) {
 }
 
 // ReportSnapshot implements the rafthttp.Raft interface.
-func (c *Consensus) ReportSnapshot(id uint64, status raft.SnapshotStatus) {
+func (c *group) ReportSnapshot(id uint64, status raft.SnapshotStatus) {
 	raftNode, err := c.node.Member()
 	if err != nil {
 		c.logger.Warn("failed to report snapshot status", zap.Uint64("nodeID", id), zap.Error(err))

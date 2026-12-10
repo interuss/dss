@@ -70,11 +70,12 @@ type subscriptionRecord struct {
 func newRepo() *repo {
 	r := &repo{}
 	r.eviction = newEviction(r)
-	r.resetState()
+	r.Reset()
 	return r
 }
 
-func (r *repo) resetState() {
+// Reset empties the repo.
+func (r *repo) Reset() {
 
 	r.state = state{
 		ISAs:          map[dssmodels.ID]*isaRecord{},

@@ -17,6 +17,8 @@ type MemRepo[R any] interface {
 	// GetSnapshot returns a snapshot with only the application snapshot of the repo set.
 	GetSnapshot() (*raftpb.Snapshot, error)
 	RestoreFromSnapshot(*raftpb.Snapshot) error
+	// Reset empties the repo.
+	Reset()
 
 	// Checkpoint ask the repo to store a quick, internal checkpoint with its current state.
 	// There is at most one check point, any existing checkpoint is overwritten
