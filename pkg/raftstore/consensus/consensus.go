@@ -106,6 +106,11 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	consensus.metrics, err = newMetrics(
 		connectParams.Group,
 		nodeID,
+		consensus.publicURL,
+		func(id uint64) string {
+			mem, _ := consensus.membership.Member(id)
+			return mem.URL
+		},
 		consensus.node,
 		consensus.storage,
 		&snapshotIndex,
