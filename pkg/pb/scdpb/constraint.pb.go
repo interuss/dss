@@ -23,11 +23,14 @@ const (
 )
 
 type Constraint struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Manager       string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
-	UssBaseUrl    string                 `protobuf:"bytes,3,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
-	Volume        *pb.CellsVolume4D      `protobuf:"bytes,4,opt,name=volume,proto3" json:"volume,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Created by the DSS based on creating client's ID (via access token).
+	// Used internal to the DSS for restricting mutation and deletion operations to manager.
+	Manager string `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
+	// The base URL of a USS implementation that implements the parts of the USS-USS API necessary for providing the details of this constraint.
+	UssBaseUrl    string            `protobuf:"bytes,3,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
+	Volume        *pb.CellsVolume4D `protobuf:"bytes,4,opt,name=volume,proto3" json:"volume,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -90,6 +93,7 @@ func (x *Constraint) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// GetConstraintReferenceOperation returns the constraint by its ID.
 type GetConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -142,6 +146,8 @@ func (x *GetConstraintReferenceOperation) GetManager() string {
 	return ""
 }
 
+// CreateConstraintReferenceOperation creates the constraint and increments the notification index
+// of the subscriptions to constraints it intersects.
 type CreateConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Constraint    *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
@@ -186,6 +192,8 @@ func (x *CreateConstraintReferenceOperation) GetConstraint() *Constraint {
 	return nil
 }
 
+// UpdateConstraintReferenceOperation updates the constraint if the requester manages it and increments the notification index
+// of the subscriptions to constraints intersecting its previous or new volume.
 type UpdateConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Constraint    *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
@@ -238,6 +246,8 @@ func (x *UpdateConstraintReferenceOperation) GetOvn() *OVN {
 	return nil
 }
 
+// DeleteConstraintReferenceOperation deletes the constraint if the requester manages it and increments the notification index
+// of the subscriptions to constraints it intersected.
 type DeleteConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -298,6 +308,7 @@ func (x *DeleteConstraintReferenceOperation) GetOvn() *OVN {
 	return nil
 }
 
+// QueryConstraintReferencesOperation returns the constraints intersecting the area.
 type QueryConstraintReferencesOperation struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	AreaOfInterest *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=area_of_interest,json=areaOfInterest,proto3" json:"area_of_interest,omitempty"`
@@ -350,6 +361,7 @@ func (x *QueryConstraintReferencesOperation) GetManager() string {
 	return ""
 }
 
+// SearchConstraintsRepoCall returns the constraints intersecting the volume.
 type SearchConstraintsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
@@ -394,6 +406,7 @@ func (x *SearchConstraintsRepoCall) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// GetConstraintRepoCall returns the constraint by its ID.
 type GetConstraintRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -438,10 +451,13 @@ func (x *GetConstraintRepoCall) GetId() []byte {
 	return nil
 }
 
+// UpsertConstraintRepoCall creates or replaces the constraint.
 type UpsertConstraintRepoCall struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Constraint    *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
-	Version       int32                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Constraint *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
+	// Numeric version of this entity which increments upon each change in the entity,
+	// regardless of whether any field of the entity changes.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -490,6 +506,7 @@ func (x *UpsertConstraintRepoCall) GetVersion() int32 {
 	return 0
 }
 
+// DeleteConstraintRepoCall deletes the constraint.
 type DeleteConstraintRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -534,6 +551,7 @@ func (x *DeleteConstraintRepoCall) GetId() []byte {
 	return nil
 }
 
+// CountConstraintsRepoCall returns the number of stored constraints.
 type CountConstraintsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

@@ -77,18 +77,25 @@ func (OperationalIntentState) EnumDescriptor() ([]byte, []int) {
 	return file_scd_operational_intents_proto_rawDescGZIP(), []int{0}
 }
 
+// OperationalIntentParams holds the validated parameters of a create or update request.
 type OperationalIntentParams struct {
-	state                protoimpl.MessageState                        `protogen:"open.v1"`
-	Id                   []byte                                        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	NewOvn               *OVN                                          `protobuf:"bytes,2,opt,name=new_ovn,json=newOvn,proto3,oneof" json:"new_ovn,omitempty"`
-	State                OperationalIntentState                        `protobuf:"varint,3,opt,name=state,proto3,enum=scd.OperationalIntentState" json:"state,omitempty"`
-	Volume               *pb.CellsVolume4D                             `protobuf:"bytes,4,opt,name=volume,proto3" json:"volume,omitempty"`
-	SubscriptionId       []byte                                        `protobuf:"bytes,5,opt,name=subscription_id,json=subscriptionId,proto3,oneof" json:"subscription_id,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NewOvn *OVN                   `protobuf:"bytes,2,opt,name=new_ovn,json=newOvn,proto3,oneof" json:"new_ovn,omitempty"`
+	State  OperationalIntentState `protobuf:"varint,3,opt,name=state,proto3,enum=scd.OperationalIntentState" json:"state,omitempty"`
+	Volume *pb.CellsVolume4D      `protobuf:"bytes,4,opt,name=volume,proto3" json:"volume,omitempty"`
+	// The ID of an existing subscription that the USS will use to keep the operator informed about updates
+	// to relevant airspace information. Unset when implicit_subscription is set.
+	SubscriptionId []byte `protobuf:"bytes,5,opt,name=subscription_id,json=subscriptionId,proto3,oneof" json:"subscription_id,omitempty"`
+	// The base URL of a USS implementation that implements the parts of the USS-USS API necessary for providing the details
+	// of this operational intent, and telemetry during non-conformance or contingency, if applicable.
 	UssBaseUrl           string                                        `protobuf:"bytes,6,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
 	ImplicitSubscription *OperationalIntentParams_ImplicitSubscription `protobuf:"bytes,7,opt,name=implicit_subscription,json=implicitSubscription,proto3,oneof" json:"implicit_subscription,omitempty"`
-	Key                  []*OVN                                        `protobuf:"bytes,8,rep,name=key,proto3" json:"key,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Proof that the USS creating or mutating this operational intent was aware of the current state of the airspace.
+	// Only set if the state requires a key.
+	Key           []*OVN `protobuf:"bytes,8,rep,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OperationalIntentParams) Reset() {
@@ -177,6 +184,7 @@ func (x *OperationalIntentParams) GetKey() []*OVN {
 	return nil
 }
 
+// GetOperationalIntentReferenceOperation returns the operational intent by its ID.
 type GetOperationalIntentReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -229,6 +237,7 @@ func (x *GetOperationalIntentReferenceOperation) GetManager() string {
 	return ""
 }
 
+// CreateOperationalIntentReferenceOperation creates the operational intent.
 type CreateOperationalIntentReferenceOperation struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Manager       string                   `protobuf:"bytes,1,opt,name=manager,proto3" json:"manager,omitempty"`
@@ -281,6 +290,7 @@ func (x *CreateOperationalIntentReferenceOperation) GetParams() *OperationalInte
 	return nil
 }
 
+// UpdateOperationalIntentReferenceOperation updates the operational intent if the requester manages it.
 type UpdateOperationalIntentReferenceOperation struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Manager       string                   `protobuf:"bytes,1,opt,name=manager,proto3" json:"manager,omitempty"`
@@ -341,6 +351,7 @@ func (x *UpdateOperationalIntentReferenceOperation) GetParams() *OperationalInte
 	return nil
 }
 
+// DeleteOperationalIntentReferenceOperation deletes the operational intent if the requester manages it.
 type DeleteOperationalIntentReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -401,6 +412,7 @@ func (x *DeleteOperationalIntentReferenceOperation) GetOvn() *OVN {
 	return nil
 }
 
+// QueryOperationalIntentReferencesOperation returns the operational intents intersecting the area.
 type QueryOperationalIntentReferencesOperation struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	AreaOfInterest *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=area_of_interest,json=areaOfInterest,proto3" json:"area_of_interest,omitempty"`
@@ -453,6 +465,7 @@ func (x *QueryOperationalIntentReferencesOperation) GetManager() string {
 	return ""
 }
 
+// GetOperationalIntentRepoCall returns the operational intent by its ID.
 type GetOperationalIntentRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -497,6 +510,7 @@ func (x *GetOperationalIntentRepoCall) GetId() []byte {
 	return nil
 }
 
+// DeleteOperationalIntentRepoCall deletes the operational intent.
 type DeleteOperationalIntentRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -541,6 +555,7 @@ func (x *DeleteOperationalIntentRepoCall) GetId() []byte {
 	return nil
 }
 
+// UpsertOperationalIntentRepoCall creates or replaces the operational intent.
 type UpsertOperationalIntentRepoCall struct {
 	state             protoimpl.MessageState                             `protogen:"open.v1"`
 	OperationalIntent *UpsertOperationalIntentRepoCall_OperationalIntent `protobuf:"bytes,1,opt,name=operational_intent,json=operationalIntent,proto3" json:"operational_intent,omitempty"`
@@ -585,6 +600,7 @@ func (x *UpsertOperationalIntentRepoCall) GetOperationalIntent() *UpsertOperatio
 	return nil
 }
 
+// SearchOperationalIntentsRepoCall returns the operational intents intersecting the volume.
 type SearchOperationalIntentsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
@@ -629,6 +645,7 @@ func (x *SearchOperationalIntentsRepoCall) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// GetDependentOperationalIntentsRepoCall returns the IDs of the operational intents attached to the subscription.
 type GetDependentOperationalIntentsRepoCall struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	SubscriptionId []byte                 `protobuf:"bytes,1,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
@@ -673,6 +690,7 @@ func (x *GetDependentOperationalIntentsRepoCall) GetSubscriptionId() []byte {
 	return nil
 }
 
+// CountOperationalIntentsRepoCall returns the number of stored operational intents.
 type CountOperationalIntentsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -710,10 +728,13 @@ func (*CountOperationalIntentsRepoCall) Descriptor() ([]byte, []int) {
 }
 
 type OperationalIntentParams_ImplicitSubscription struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	BaseUrl        string                 `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
-	ForConstraints bool                   `protobuf:"varint,3,opt,name=for_constraints,json=forConstraints,proto3" json:"for_constraints,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The base URL of a USS implementation of the parts of the USS-USS API necessary for receiving the notifications
+	// that the operational intent must be aware of.
+	BaseUrl string `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	// True if this operational intent's subscription should trigger notifications when constraints change.
+	ForConstraints bool `protobuf:"varint,3,opt,name=for_constraints,json=forConstraints,proto3" json:"for_constraints,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -770,16 +791,23 @@ func (x *OperationalIntentParams_ImplicitSubscription) GetForConstraints() bool 
 }
 
 type UpsertOperationalIntentRepoCall_OperationalIntent struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Manager        string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
-	Version        int32                  `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
-	State          OperationalIntentState `protobuf:"varint,4,opt,name=state,proto3,enum=scd.OperationalIntentState" json:"state,omitempty"`
-	NewOvn         *OVN                   `protobuf:"bytes,5,opt,name=new_ovn,json=newOvn,proto3,oneof" json:"new_ovn,omitempty"`
-	PastOvns       []*OVN                 `protobuf:"bytes,6,rep,name=past_ovns,json=pastOvns,proto3" json:"past_ovns,omitempty"`
-	UssBaseUrl     string                 `protobuf:"bytes,7,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
-	SubscriptionId []byte                 `protobuf:"bytes,8,opt,name=subscription_id,json=subscriptionId,proto3,oneof" json:"subscription_id,omitempty"`
-	Volume         *pb.CellsVolume4D      `protobuf:"bytes,9,opt,name=volume,proto3" json:"volume,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Created by the DSS based on creating client's ID (via access token).
+	// Used internal to the DSS for restricting mutation and deletion operations to manager.
+	Manager string `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
+	// Numeric version of this entity which increments upon each change in the entity,
+	// regardless of whether any field of the entity changes.
+	Version  int32                  `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	State    OperationalIntentState `protobuf:"varint,4,opt,name=state,proto3,enum=scd.OperationalIntentState" json:"state,omitempty"`
+	NewOvn   *OVN                   `protobuf:"bytes,5,opt,name=new_ovn,json=newOvn,proto3,oneof" json:"new_ovn,omitempty"`
+	PastOvns []*OVN                 `protobuf:"bytes,6,rep,name=past_ovns,json=pastOvns,proto3" json:"past_ovns,omitempty"`
+	// The base URL of a USS implementation that implements the parts of the USS-USS API necessary for providing the details
+	// of this operational intent, and telemetry during non-conformance or contingency, if applicable.
+	UssBaseUrl string `protobuf:"bytes,7,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
+	// The ID of the subscription that is ensuring the operational intent manager receives relevant airspace updates.
+	SubscriptionId []byte            `protobuf:"bytes,8,opt,name=subscription_id,json=subscriptionId,proto3,oneof" json:"subscription_id,omitempty"`
+	Volume         *pb.CellsVolume4D `protobuf:"bytes,9,opt,name=volume,proto3" json:"volume,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }

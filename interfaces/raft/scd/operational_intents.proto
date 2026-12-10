@@ -15,10 +15,14 @@ enum OperationalIntentState {
     OPERATIONAL_INTENT_STATE_CONTINGENT = 4;
 }
 
+// OperationalIntentParams holds the validated parameters of a create or update request.
 message OperationalIntentParams {
     message ImplicitSubscription {
         bytes id = 1;
+        // The base URL of a USS implementation of the parts of the USS-USS API necessary for receiving the notifications
+        // that the operational intent must be aware of.
         string base_url = 2;
+        // True if this operational intent's subscription should trigger notifications when constraints change.
         bool for_constraints = 3;
     }
 
@@ -26,36 +30,47 @@ message OperationalIntentParams {
     optional OVN new_ovn = 2;
     OperationalIntentState state = 3;
     models.CellsVolume4D volume = 4;
+    // The ID of an existing subscription that the USS will use to keep the operator informed about updates
+    // to relevant airspace information. Unset when implicit_subscription is set.
     optional bytes subscription_id = 5;
+    // The base URL of a USS implementation that implements the parts of the USS-USS API necessary for providing the details
+    // of this operational intent, and telemetry during non-conformance or contingency, if applicable.
     string uss_base_url = 6;
     optional ImplicitSubscription implicit_subscription = 7;
+    // Proof that the USS creating or mutating this operational intent was aware of the current state of the airspace.
+    // Only set if the state requires a key.
     repeated OVN key = 8;
 }
 
 // Operations
 
+// GetOperationalIntentReferenceOperation returns the operational intent by its ID.
 message GetOperationalIntentReferenceOperation {
     bytes id = 1;
     string manager = 2;
 }
 
+// CreateOperationalIntentReferenceOperation creates the operational intent.
 message CreateOperationalIntentReferenceOperation {
     string manager = 1;
     OperationalIntentParams params = 2;
 }
 
+// UpdateOperationalIntentReferenceOperation updates the operational intent if the requester manages it.
 message UpdateOperationalIntentReferenceOperation {
     string manager = 1;
     OVN ovn = 2;
     OperationalIntentParams params = 3;
 }
 
+// DeleteOperationalIntentReferenceOperation deletes the operational intent if the requester manages it.
 message DeleteOperationalIntentReferenceOperation {
     bytes id = 1;
     string manager = 2;
     OVN ovn = 3;
 }
 
+// QueryOperationalIntentReferencesOperation returns the operational intents intersecting the area.
 message QueryOperationalIntentReferencesOperation {
     models.CellsVolume4D area_of_interest = 1;
     string manager = 2;
@@ -63,23 +78,33 @@ message QueryOperationalIntentReferencesOperation {
 
 // Repository requests
 
+// GetOperationalIntentRepoCall returns the operational intent by its ID.
 message GetOperationalIntentRepoCall {
     bytes id = 1;
 }
 
+// DeleteOperationalIntentRepoCall deletes the operational intent.
 message DeleteOperationalIntentRepoCall {
     bytes id = 1;
 }
 
+// UpsertOperationalIntentRepoCall creates or replaces the operational intent.
 message UpsertOperationalIntentRepoCall {
     message OperationalIntent {
         bytes id = 1;
+        // Created by the DSS based on creating client's ID (via access token).
+        // Used internal to the DSS for restricting mutation and deletion operations to manager.
         string manager = 2;
+        // Numeric version of this entity which increments upon each change in the entity,
+        // regardless of whether any field of the entity changes.
         int32 version = 3;
         OperationalIntentState state = 4;
         optional OVN new_ovn = 5;
         repeated OVN past_ovns = 6;
+        // The base URL of a USS implementation that implements the parts of the USS-USS API necessary for providing the details
+        // of this operational intent, and telemetry during non-conformance or contingency, if applicable.
         string uss_base_url = 7;
+        // The ID of the subscription that is ensuring the operational intent manager receives relevant airspace updates.
         optional bytes subscription_id = 8;
         models.CellsVolume4D volume = 9;
     }
@@ -87,12 +112,15 @@ message UpsertOperationalIntentRepoCall {
     OperationalIntent operational_intent = 1;
 }
 
+// SearchOperationalIntentsRepoCall returns the operational intents intersecting the volume.
 message SearchOperationalIntentsRepoCall {
     models.CellsVolume4D volume = 1;
 }
 
+// GetDependentOperationalIntentsRepoCall returns the IDs of the operational intents attached to the subscription.
 message GetDependentOperationalIntentsRepoCall {
     bytes subscription_id = 1;
 }
 
+// CountOperationalIntentsRepoCall returns the number of stored operational intents.
 message CountOperationalIntentsRepoCall {}

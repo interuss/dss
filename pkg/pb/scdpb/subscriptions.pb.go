@@ -23,16 +23,22 @@ const (
 )
 
 type Subscription struct {
-	state                       protoimpl.MessageState `protogen:"open.v1"`
-	Id                          []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Manager                     string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
-	UssBaseUrl                  string                 `protobuf:"bytes,3,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
-	NotifyForOperationalIntents bool                   `protobuf:"varint,4,opt,name=notify_for_operational_intents,json=notifyForOperationalIntents,proto3" json:"notify_for_operational_intents,omitempty"`
-	NotifyForConstraints        bool                   `protobuf:"varint,5,opt,name=notify_for_constraints,json=notifyForConstraints,proto3" json:"notify_for_constraints,omitempty"`
-	ImplicitSubscription        bool                   `protobuf:"varint,6,opt,name=implicit_subscription,json=implicitSubscription,proto3" json:"implicit_subscription,omitempty"`
-	Volume                      *pb.CellsVolume4D      `protobuf:"bytes,7,opt,name=volume,proto3" json:"volume,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Client ID of the USS managing the subscription.
+	Manager string `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
+	// The base URL of a USS implementation of the parts of the USS-USS API necessary for receiving the notifications requested by this subscription.
+	UssBaseUrl string `protobuf:"bytes,3,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
+	// If true, trigger notifications when operational intents are created, updated, or deleted.
+	NotifyForOperationalIntents bool `protobuf:"varint,4,opt,name=notify_for_operational_intents,json=notifyForOperationalIntents,proto3" json:"notify_for_operational_intents,omitempty"`
+	// If true, trigger notifications when constraints are created, updated, or deleted.
+	NotifyForConstraints bool `protobuf:"varint,5,opt,name=notify_for_constraints,json=notifyForConstraints,proto3" json:"notify_for_constraints,omitempty"`
+	// True if this subscription was implicitly created by the DSS via the creation of an operational intent,
+	// and should therefore be deleted by the DSS when that operational intent is deleted.
+	ImplicitSubscription bool              `protobuf:"varint,6,opt,name=implicit_subscription,json=implicitSubscription,proto3" json:"implicit_subscription,omitempty"`
+	Volume               *pb.CellsVolume4D `protobuf:"bytes,7,opt,name=volume,proto3" json:"volume,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Subscription) Reset() {
@@ -114,6 +120,7 @@ func (x *Subscription) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// GetSubscriptionOperation returns the subscription if the requester manages it.
 type GetSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -166,6 +173,7 @@ func (x *GetSubscriptionOperation) GetManager() string {
 	return ""
 }
 
+// CreateSubscriptionOperation creates the subscription.
 type CreateSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Subscription  *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
@@ -210,6 +218,7 @@ func (x *CreateSubscriptionOperation) GetSubscription() *Subscription {
 	return nil
 }
 
+// UpdateSubscriptionOperation updates the subscription if the requester manages it.
 type UpdateSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Subscription  *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
@@ -262,6 +271,7 @@ func (x *UpdateSubscriptionOperation) GetVersion() string {
 	return ""
 }
 
+// DeleteSubscriptionOperation deletes the subscription if the requester manages it.
 type DeleteSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -322,6 +332,7 @@ func (x *DeleteSubscriptionOperation) GetVersion() string {
 	return ""
 }
 
+// QuerySubscriptionsOperation returns the subscriptions of the requester intersecting the area that have not ended yet.
 type QuerySubscriptionsOperation struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	AreaOfInterest *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=area_of_interest,json=areaOfInterest,proto3" json:"area_of_interest,omitempty"`
@@ -374,6 +385,7 @@ func (x *QuerySubscriptionsOperation) GetManager() string {
 	return ""
 }
 
+// SearchSubscriptionsRepoCall returns the subscriptions intersecting the volume.
 type SearchSubscriptionsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
@@ -426,6 +438,7 @@ func (x *SearchSubscriptionsRepoCall) GetManager() string {
 	return ""
 }
 
+// GetSubscriptionRepoCall returns the subscription by its ID.
 type GetSubscriptionRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -470,10 +483,12 @@ func (x *GetSubscriptionRepoCall) GetId() []byte {
 	return nil
 }
 
+// UpsertSubscriptionRepoCall creates or replaces the subscription.
 type UpsertSubscriptionRepoCall struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Subscription      *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
-	NotificationIndex int32                  `protobuf:"varint,2,opt,name=notification_index,json=notificationIndex,proto3" json:"notification_index,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Subscription *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	// Tracks the notifications sent for a subscription so the subscriber can detect missed notifications more easily.
+	NotificationIndex int32 `protobuf:"varint,2,opt,name=notification_index,json=notificationIndex,proto3" json:"notification_index,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -522,6 +537,7 @@ func (x *UpsertSubscriptionRepoCall) GetNotificationIndex() int32 {
 	return 0
 }
 
+// DeleteSubscriptionRepoCall deletes the subscription and the operational intents attached to it.
 type DeleteSubscriptionRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -566,6 +582,8 @@ func (x *DeleteSubscriptionRepoCall) GetId() []byte {
 	return nil
 }
 
+// IncrementNotificationIndicesForOperationalIntentsRepoCall increments the notification index
+// of the subscriptions to operational intents intersecting the volume and returns them.
 type IncrementNotificationIndicesForOperationalIntentsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
@@ -610,6 +628,8 @@ func (x *IncrementNotificationIndicesForOperationalIntentsRepoCall) GetVolume() 
 	return nil
 }
 
+// IncrementNotificationIndicesForConstraintsRepoCall increments the notification index
+// of the subscriptions to constraints intersecting the volume and returns them.
 type IncrementNotificationIndicesForConstraintsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
@@ -654,6 +674,7 @@ func (x *IncrementNotificationIndicesForConstraintsRepoCall) GetVolume() *pb.Cel
 	return nil
 }
 
+// CountSubscriptionsRepoCall returns the number of stored subscriptions.
 type CountSubscriptionsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

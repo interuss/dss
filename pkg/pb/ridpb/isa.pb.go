@@ -24,12 +24,15 @@ const (
 )
 
 type IdentificationServiceArea struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	Owner         string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
-	Writer        string                 `protobuf:"bytes,4,opt,name=writer,proto3" json:"writer,omitempty"`
-	Volume        *pb.CellsVolume4D      `protobuf:"bytes,5,opt,name=volume,proto3" json:"volume,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Base URL for the USS's implementation of the USS API, including the GET flights and GET flights/{id}/details endpoints
+	// where flight information can be obtained.
+	Url   string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Owner string `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Locality of the DSS instance that wrote the ISA.
+	Writer        string            `protobuf:"bytes,4,opt,name=writer,proto3" json:"writer,omitempty"`
+	Volume        *pb.CellsVolume4D `protobuf:"bytes,5,opt,name=volume,proto3" json:"volume,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -99,6 +102,7 @@ func (x *IdentificationServiceArea) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// CreateIdentificationServiceAreaOperation creates the ISA and increments the notification index of the subscriptions it intersects.
 type CreateIdentificationServiceAreaOperation struct {
 	state         protoimpl.MessageState     `protogen:"open.v1"`
 	Isa           *IdentificationServiceArea `protobuf:"bytes,1,opt,name=isa,proto3" json:"isa,omitempty"`
@@ -143,6 +147,8 @@ func (x *CreateIdentificationServiceAreaOperation) GetIsa() *IdentificationServi
 	return nil
 }
 
+// UpdateIdentificationServiceAreaOperation updates the ISA if it is owned by the requester and increments the notification index
+// of the subscriptions intersecting its previous or new volume.
 type UpdateIdentificationServiceAreaOperation struct {
 	state         protoimpl.MessageState     `protogen:"open.v1"`
 	Isa           *IdentificationServiceArea `protobuf:"bytes,1,opt,name=isa,proto3" json:"isa,omitempty"`
@@ -195,6 +201,8 @@ func (x *UpdateIdentificationServiceAreaOperation) GetVersion() string {
 	return ""
 }
 
+// DeleteIdentificationServiceAreaOperation deletes the ISA if it is owned by the requester and increments the notification index
+// of the subscriptions it intersected.
 type DeleteIdentificationServiceAreaOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -255,6 +263,7 @@ func (x *DeleteIdentificationServiceAreaOperation) GetVersion() string {
 	return ""
 }
 
+// GetISARepoCall returns the ISA by its ID.
 type GetISARepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -299,6 +308,7 @@ func (x *GetISARepoCall) GetId() []byte {
 	return nil
 }
 
+// InsertISARepoCall creates a new ISA.
 type InsertISARepoCall struct {
 	state         protoimpl.MessageState     `protogen:"open.v1"`
 	Isa           *IdentificationServiceArea `protobuf:"bytes,1,opt,name=isa,proto3" json:"isa,omitempty"`
@@ -343,6 +353,7 @@ func (x *InsertISARepoCall) GetIsa() *IdentificationServiceArea {
 	return nil
 }
 
+// UpdateISARepoCall updates the ISA if it exists at the given version.
 type UpdateISARepoCall struct {
 	state         protoimpl.MessageState     `protogen:"open.v1"`
 	Isa           *IdentificationServiceArea `protobuf:"bytes,1,opt,name=isa,proto3" json:"isa,omitempty"`
@@ -395,6 +406,7 @@ func (x *UpdateISARepoCall) GetVersion() string {
 	return ""
 }
 
+// DeleteISARepoCall deletes the ISA if it exists at the given version.
 type DeleteISARepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -447,6 +459,7 @@ func (x *DeleteISARepoCall) GetVersion() string {
 	return ""
 }
 
+// SearchISAsRepoCall returns the ISAs intersecting the cells that end after earliest and, if latest is set, start before latest.
 type SearchISAsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cells         []uint64               `protobuf:"varint,1,rep,packed,name=cells,proto3" json:"cells,omitempty"`
@@ -507,6 +520,7 @@ func (x *SearchISAsRepoCall) GetLatest() *timestamppb.Timestamp {
 	return nil
 }
 
+// CountISAsRepoCall returns the number of stored ISAs.
 type CountISAsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
