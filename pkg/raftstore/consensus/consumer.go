@@ -21,6 +21,13 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+// dedupWindow covers 5 min of clock drift between nodes plus 1 min of commit delay.
+// Larger values tolerates more drift but require more memory, smaller values may refuse legitimate proposals sooner.
+const dedupWindow = 6 * time.Minute
+
+// dedupPruneInterval is how much newestProposal must advance between two prunings of the applied proposals.
+const dedupPruneInterval = time.Second
+
 // errSelfRemoved is returned by consumer.applyConfigChangeV2 when this node applies its own removal from the group.
 var errSelfRemoved = stacktrace.NewError("this node was removed from the Raft group")
 
@@ -51,6 +58,7 @@ type consumer struct {
 	tracker        *proposal.WriteTracker
 	readTracker    *proposal.ReadTracker
 	leader         *leaderRoutines
+	leaderTracker  *leaderTracker
 	metrics        *metrics
 	getAppSnapshot func() (*proposalpb.Snapshot, error)
 	commitC        chan<- proposal.EntryCommit
@@ -59,6 +67,11 @@ type consumer struct {
 	readyC    chan struct{} // closed once this node is a member of the group and knows its leader
 	stopC     chan struct{} // when closed, signals shutdown to the raft updates consumer goroutine
 	doneC     chan struct{} // closed when the raft updates consumer exits
+
+	// appliedProposals maps the ID of the proposals applied within dedupWindow of newestProposal to their timestamp.
+	appliedProposals map[string]time.Time
+	newestProposal   time.Time
+	lastPrune        time.Time
 
 	confState     *raftpb.ConfState
 	leaderID      uint64
@@ -79,6 +92,7 @@ func newConsumer(
 	tracker *proposal.WriteTracker,
 	readTracker *proposal.ReadTracker,
 	leader *leaderRoutines,
+	leaderTracker *leaderTracker,
 	metrics *metrics,
 	getAppSnapshot func() (*proposalpb.Snapshot, error),
 	commitC chan<- proposal.EntryCommit,
@@ -96,12 +110,14 @@ func newConsumer(
 		tracker:          tracker,
 		readTracker:      readTracker,
 		leader:           leader,
+		leaderTracker:    leaderTracker,
 		metrics:          metrics,
 		getAppSnapshot:   getAppSnapshot,
 		commitC:          commitC,
 		readyC:           make(chan struct{}),
 		stopC:            make(chan struct{}),
 		doneC:            make(chan struct{}),
+		appliedProposals: map[string]time.Time{},
 	}
 
 	snap, err := storage.Snapshot()
@@ -118,6 +134,7 @@ func newConsumer(
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "failed to restore membership")
 		}
+		c.appliedProposals, c.newestProposal, c.lastPrune = initSnapshot.AppliedProposals, initSnapshot.NewestProposal, initSnapshot.NewestProposal
 		commitC <- proposal.EntryCommit{Snapshot: initSnapshot.AppSnapshot}
 	}
 
@@ -177,6 +194,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				if softState := raftUpdate.SoftState; softState != nil {
 					c.leaderID = softState.Lead
 					c.leader.set(softState.RaftState == raft.StateLeader)
+					c.leaderTracker.set(softState.Lead)
 				}
 
 				err := c.storage.HandleReceivedState(raftUpdate.Snapshot, raftUpdate.HardState, raftUpdate.Entries)
@@ -203,6 +221,7 @@ func (c *consumer) startRaftUpdatesConsumer() {
 						c.logger.Error("failed to restore membership", zap.Error(err))
 						return
 					}
+					c.appliedProposals, c.newestProposal, c.lastPrune = env.AppliedProposals, env.NewestProposal, env.NewestProposal
 					c.commitC <- proposal.EntryCommit{Snapshot: env.AppSnapshot}
 
 					c.confState = raftUpdate.Snapshot.GetMetadata().GetConfState()
@@ -298,7 +317,7 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 
 	start := time.Now()
 	members, removed := c.membership.Clone()
-	data, err := encodeSnapshot(members, removed, c.getAppSnapshot)
+	data, err := encodeSnapshot(members, removed, c.appliedProposals, c.getAppSnapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to encode snapshot")
 	}
@@ -321,6 +340,27 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 	prop, err := proposal.Decode(data)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to decode committed proposal")
+	}
+
+	if _, ok := c.appliedProposals[prop.ID]; ok {
+		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", prop.ID))
+		return nil
+	}
+	if prop.Timestamp.Before(c.newestProposal.Add(-dedupWindow)) {
+		c.tracker.Untrack(prop.ID, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", prop.ID)})
+		return nil
+	}
+	c.appliedProposals[prop.ID] = prop.Timestamp
+	if prop.Timestamp.After(c.newestProposal) {
+		c.newestProposal = prop.Timestamp
+	}
+	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
+		c.lastPrune = c.newestProposal
+		for id, ts := range c.appliedProposals {
+			if ts.Before(c.newestProposal.Add(-dedupWindow)) {
+				delete(c.appliedProposals, id)
+			}
+		}
 	}
 
 	applyDoneC := make(chan proposal.Result, 1)
