@@ -82,6 +82,9 @@ func memberRole(m *restapi.RaftGroup, node restapi.RaftNode) string {
 
 func nodeRole(node *restapi.RaftNode) string {
 	if node.Learner != nil && *node.Learner {
+		if node.AutoPromote != nil && *node.AutoPromote {
+			return "learner (auto-promote)"
+		}
 		return "learner"
 	}
 	return "voter"

@@ -227,13 +227,14 @@ the pool):
 
 ```shell
 dssctl raft bootstrap
-dssctl raft add --url https://<ENDPOINT> --voter
+dssctl raft add --url https://<ENDPOINT> --auto-promote
 ```
 
 `bootstrap` is run on the first node: it bootstraps the three Raft groups
 with itself as their only member.  `add` is then run once for each other node
-of the pool, from any member of the pool.  `--voter` adds each node as a
-voter, as the automatic bootstrap does. Otherwise, the node is added as a learner.
+of the pool, from any member of the pool.  `--auto-promote` adds each node as a
+learner which promotes itself to voter once it has caught up, as the automatic
+bootstrap does. Otherwise, the node stays a learner until promoted.
 
 ### If you are joining an existing pool
 

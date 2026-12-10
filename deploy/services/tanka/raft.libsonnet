@@ -87,7 +87,7 @@ local args = import 'core-service-args.libsonnet';
           (
             for endpoint in ${reachable}; do
               if ! dssctl raft list --groups "${group}" | grep -qF "https://${endpoint} "; then
-                dssctl raft add --groups "${group}" --url "https://${endpoint}" --voter
+                dssctl raft add --groups "${group}" --url "https://${endpoint}" --auto-promote
               fi
             done
           ) &
