@@ -11,6 +11,7 @@ import (
 	"github.com/interuss/dss/pkg/pb/auxpb"
 	auxsnapshotpb "github.com/interuss/dss/pkg/pb/auxpb/snapshotpb"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/node"
 	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	"github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/dss/pkg/raftstore/transport"
@@ -160,6 +161,25 @@ func (n *testNode) addNode(t *testing.T, peer *testNode) {
 	_, err := n.consensus.AddNode(t.Context(), peer.url, false, false)
 	require.NoError(t, err)
 	peer.waitReady(t)
+}
+
+// requireRole waits until every node of nodes has applied that nodeID is a learner or a voter, both in the membership
+// and in raft.
+func requireRole(t *testing.T, nodes []*testNode, nodeID uint64, learner bool) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		for _, n := range nodes {
+			members, err := n.consensus.Members()
+			if err != nil || members.Nodes[nodeID].State != node.Member || members.Nodes[nodeID].Learner != learner {
+				return false
+			}
+			_, isRaftLearner := n.consensus.node.RaftNode().Status().Config.Learners[nodeID]
+			if isRaftLearner != learner {
+				return false
+			}
+		}
+		return true
+	}, testReadyTimeout, testPollInterval)
 }
 
 func (n *testNode) shutdown(ctx context.Context) error {

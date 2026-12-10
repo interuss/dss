@@ -158,6 +158,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	default:
 		consensus.logger.Info("waiting to be added to a Raft group or to bootstrap one", zap.String("address", nodeUrl.String()))
 	}
+	consensus.startAutoPromote(ctx, consensus.logger.With(zap.String("component", "autopromote")))
 
 	return consensus, nil
 }
