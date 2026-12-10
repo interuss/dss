@@ -47,7 +47,7 @@ for node in ${NODES}; do
     dssctl raft bootstrap --admin_socket "${first_socket}" --groups "${groups}"
   else
     echo "Adding ${url} to the ${groups} Raft groups..."
-    dssctl raft add --admin_socket "${first_socket}" --url "${url}" --groups "${groups}"
+    dssctl raft add --admin_socket "${first_socket}" --url "${url}" --groups "${groups}" --voter
   fi
 done
 echo "Raft groups formed."

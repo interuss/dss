@@ -129,8 +129,8 @@ func (g *RaftGroup) Members(ctx context.Context) (*restapi.RaftGroup, error) {
 	}
 }
 
-func (g *RaftGroup) AddNode(ctx context.Context, peerURL string) (*restapi.RaftNode, error) {
-	resp, err := g.client.CreateRaftGroupMember(ctx, g.name, &restapi.CreateRaftGroupMemberParameters{Url: peerURL})
+func (g *RaftGroup) AddNode(ctx context.Context, peerURL string, learner bool) (*restapi.RaftNode, error) {
+	resp, err := g.client.CreateRaftGroupMember(ctx, g.name, &restapi.CreateRaftGroupMemberParameters{Url: peerURL, Learner: &learner})
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
 	}
