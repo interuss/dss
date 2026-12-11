@@ -27,7 +27,7 @@ func (s *Server) GetThisRaftNode(ctx context.Context, req *restapi.GetThisRaftNo
 		return restapi.GetThisRaftNodeResponseSet{Response500: &api.InternalServerErrorBody{
 			ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Could not describe this node in the %s raft group", req.GroupName))}}
 	}
-	return restapi.GetThisRaftNodeResponseSet{Response200: toRaftNode(node)}
+	return restapi.GetThisRaftNodeResponseSet{Response200: toRaftNode(node.Info)}
 }
 
 func (s *Server) CreateRaftGroup(ctx context.Context, req *restapi.CreateRaftGroupRequest) restapi.CreateRaftGroupResponseSet {
@@ -90,7 +90,7 @@ func (s *Server) CreateRaftGroupMember(ctx context.Context, req *restapi.CreateR
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
 	}
 
-	added, err := group.AddNode(ctx, req.Body.Url, req.Body.Learner != nil && *req.Body.Learner, false)
+	added, err := group.AddNode(ctx, req.Body.Url, req.Body.Learner == nil || *req.Body.Learner, req.Body.AutoPromote != nil && *req.Body.AutoPromote)
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not add node %s to the %s raft group", req.Body.Url, req.GroupName)
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
@@ -209,6 +209,9 @@ func toRaftNode(info node.Info) *restapi.RaftNode {
 	result := &restapi.RaftNode{Id: strconv.FormatUint(info.ID, 10), Url: info.URL, State: string(info.State)}
 	if info.State == node.Member {
 		result.Learner = &info.Learner
+		if info.Learner {
+			result.AutoPromote = &info.AutoPromote
+		}
 	}
 	return result
 }

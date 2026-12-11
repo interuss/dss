@@ -70,6 +70,7 @@ func (UssAvailabilityState) EnumDescriptor() ([]byte, []int) {
 	return file_scd_availability_proto_rawDescGZIP(), []int{0}
 }
 
+// GetUssAvailabilityOperation returns the availability of the USS, Unknown if it was never set.
 type GetUssAvailabilityOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Uss           string                 `protobuf:"bytes,1,opt,name=uss,proto3" json:"uss,omitempty"`
@@ -114,6 +115,7 @@ func (x *GetUssAvailabilityOperation) GetUss() string {
 	return ""
 }
 
+// SetUssAvailabilityOperation sets the availability of the USS if old_version is the current one.
 type SetUssAvailabilityOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Uss           string                 `protobuf:"bytes,1,opt,name=uss,proto3" json:"uss,omitempty"`
@@ -174,6 +176,7 @@ func (x *SetUssAvailabilityOperation) GetOldVersion() *OVN {
 	return nil
 }
 
+// GetUssAvailabilityRepoCall returns the availability of the USS.
 type GetUssAvailabilityRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Uss           string                 `protobuf:"bytes,1,opt,name=uss,proto3" json:"uss,omitempty"`
@@ -218,6 +221,7 @@ func (x *GetUssAvailabilityRepoCall) GetUss() string {
 	return ""
 }
 
+// UpsertUssAvailabilityRepoCall creates or replaces the availability of the USS.
 type UpsertUssAvailabilityRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Uss           string                 `protobuf:"bytes,1,opt,name=uss,proto3" json:"uss,omitempty"`

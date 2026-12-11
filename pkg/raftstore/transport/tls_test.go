@@ -266,8 +266,8 @@ func TestMTLSListenerHandshakeAndPeerEndpoint(t *testing.T) {
 
 	addr := l.Addr()
 	peerURL := "https://" + addr
-	wantInfo := node.Info{ID: 7, URL: peerURL, State: node.Waiting}
-	serverEndpoint, err := newPeerEndpoint(logger, types.ID(42), serverTLS, func() (node.Info, error) {
+	wantInfo := node.Self{ID: 7, URL: peerURL, State: node.Waiting}
+	serverEndpoint, err := newPeerEndpoint(logger, types.ID(42), serverTLS, func() (node.Self, error) {
 		return wantInfo, nil
 	})
 	require.NoError(t, err)
@@ -280,8 +280,8 @@ func TestMTLSListenerHandshakeAndPeerEndpoint(t *testing.T) {
 		TLSKeyFile:  clientKey,
 		TLSCAFile:   caFile,
 	}, zap.NewNop())
-	clientEndpoint, err := newPeerEndpoint(zap.NewNop(), types.ID(42), clientTLS, func() (node.Info, error) {
-		return node.Info{}, nil
+	clientEndpoint, err := newPeerEndpoint(zap.NewNop(), types.ID(42), clientTLS, func() (node.Self, error) {
+		return node.Self{}, nil
 	})
 	require.NoError(t, err)
 	t.Cleanup(clientEndpoint.close)

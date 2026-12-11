@@ -27,6 +27,13 @@ type Info struct {
 	AutoPromote bool
 }
 
+// Self is how a DSS node describes itself in a Raft group, on the Raft listener.
+type Self struct {
+	Info
+	// AppliedIndex is the index of the last entry applied by the node.
+	AppliedIndex uint64
+}
+
 // NodeState holds the raft node along with the state of this node in the group. It is safe for concurrent use.
 type NodeState struct {
 	mu    sync.RWMutex

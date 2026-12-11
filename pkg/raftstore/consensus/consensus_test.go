@@ -321,24 +321,6 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 	bootstrapCluster(t, nodes[0], nodes[1:]...)
 	n1, n2 := nodes[0], nodes[1]
 
-	// requireRole waits until every node has applied that nodeID is a learner or a voter, both in the membership and in raft.
-	requireRole := func(nodeID uint64, learner bool) {
-		t.Helper()
-		require.Eventually(t, func() bool {
-			for _, n := range nodes {
-				members, err := n.consensus.Members()
-				if err != nil || members.Nodes[nodeID].State != node.Member || members.Nodes[nodeID].Learner != learner {
-					return false
-				}
-				_, isRaftLearner := n.consensus.node.RaftNode().Status().Config.Learners[nodeID]
-				if isRaftLearner != learner {
-					return false
-				}
-			}
-			return true
-		}, testReadyTimeout, testPollInterval)
-	}
-
 	n1Info, err := n1.consensus.Node()
 	require.NoError(t, err)
 	n2Info, err := n2.consensus.Node()
@@ -351,7 +333,7 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 	assert.True(t, added.Learner)
 	n4.waitReady(t)
 	nodes = append(nodes, n4)
-	requireRole(added.ID, true)
+	requireRole(t, nodes, added.ID, true)
 
 	n1.put(t, "from-voter", "ok")
 	n4.put(t, "from-learner", "ok")
@@ -361,12 +343,12 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 
 	// Promoting it from a follower makes it a voter, and promoting a voter again does nothing.
 	require.NoError(t, n2.consensus.Promote(t.Context(), added.ID))
-	requireRole(added.ID, false)
+	requireRole(t, nodes, added.ID, false)
 	require.NoError(t, n2.consensus.Promote(t.Context(), added.ID))
 
 	// Demoting the leader makes it a learner and another voter takes over.
 	require.NoError(t, n1.consensus.Demote(t.Context(), n1Info.ID))
-	requireRole(n1Info.ID, true)
+	requireRole(t, nodes, n1Info.ID, true)
 	require.Eventually(t, func() bool {
 		members, err := n2.consensus.Members()
 		return err == nil && members.LeaderID != raft.None && members.LeaderID != n1Info.ID
@@ -377,7 +359,7 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 	// Demoting a voter is rejected when it would leave fewer than 3 voters, and demoting a learner again does nothing.
 	err = n2.consensus.Demote(t.Context(), n2Info.ID)
 	assert.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
-	requireRole(n2Info.ID, false)
+	requireRole(t, nodes, n2Info.ID, false)
 	require.NoError(t, n2.consensus.Demote(t.Context(), n1Info.ID))
 
 	// Only a member can promote or demote.
@@ -478,4 +460,38 @@ func TestConsensusRetry(t *testing.T) {
 			require.Equal(t, time.Hour, time.Since(start))
 		})
 	})
+func TestConsensusLearnerAutoPromotion(t *testing.T) {
+	nodes := []*testNode{
+		startTestNode(t, t.TempDir(), defaultTestSnapshotInterval),
+		startTestNode(t, t.TempDir(), defaultTestSnapshotInterval),
+		startTestNode(t, t.TempDir(), defaultTestSnapshotInterval),
+	}
+	bootstrapCluster(t, nodes[0], nodes[1:]...)
+	n1 := nodes[0]
+
+	addLearner := func(autoPromote bool) node.Info {
+		t.Helper()
+		n := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+		added, err := n1.consensus.AddNode(t.Context(), n.url, true, autoPromote)
+		require.NoError(t, err)
+		n.waitReady(t)
+		nodes = append(nodes, n)
+		return added
+	}
+
+	// A learner added with auto-promote promotes itself once caught up, which clears its auto-promote flag.
+	manual := addLearner(false)
+	auto := addLearner(true)
+	requireRole(t, nodes, auto.ID, false)
+	members, err := n1.consensus.Members()
+	require.NoError(t, err)
+	assert.False(t, members.Nodes[auto.ID].AutoPromote)
+	requireRole(t, nodes, manual.ID, true)
+
+	// A node demoted after its auto-promotion does not promote itself again, while another one is auto-promoted.
+	require.NoError(t, n1.consensus.Demote(t.Context(), auto.ID))
+	requireRole(t, nodes, auto.ID, true)
+	next := addLearner(true)
+	requireRole(t, nodes, next.ID, false)
+	requireRole(t, nodes, auto.ID, true)
 }

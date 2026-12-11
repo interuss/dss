@@ -50,12 +50,12 @@ cockroachdb:
 waitForHttp:
   image:
     repository: alpine
-    tag: 3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    tag: 3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 yugabyteProxy:
   image:
     repository: haproxy
-    tag: 3.4.9@sha256:39bdd1c7c84c0ecdf74a3c72163195d2debbb6aeb0518059cb9bd88763fa38ac
+    tag: 3.5.0@sha256:963e56e93ee970ee2d1c88fe32664d274259e3b21ade20c3a87f98a30f410290
 
 yugabyte:
   enabled: false

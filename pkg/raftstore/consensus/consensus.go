@@ -111,6 +111,11 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	consensus.metrics, err = newMetrics(
 		connectParams.Group,
 		nodeID,
+		consensus.publicURL,
+		func(id uint64) string {
+			mem, _ := consensus.membership.Member(id)
+			return mem.URL
+		},
 		consensus.node,
 		consensus.storage,
 		&snapshotIndex,
@@ -159,6 +164,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	default:
 		consensus.logger.Info("waiting to be added to a Raft group or to bootstrap one", zap.String("address", nodeUrl.String()))
 	}
+	consensus.startAutoPromote(ctx, consensus.logger.With(zap.String("component", "autopromote")))
 
 	return consensus, nil
 }
@@ -416,14 +422,19 @@ func (c *Consensus) Members() (Membership, error) {
 	}, nil
 }
 
-func (c *Consensus) Node() (node.Info, error) {
-	self, _ := c.membership.Member(c.nodeID)
-	return node.Info{
+func (c *Consensus) Node() (node.Self, error) {
+	raftNode, state := c.node.Get()
+	mem, _ := c.membership.Member(c.nodeID)
+	self := node.Self{
 		ID:      c.nodeID,
 		URL:     c.publicURL,
-		State:   c.node.Current(),
-		Learner: self.Learner,
-	}, nil
+		State:   state,
+		Learner: mem.Learner,
+	}
+	if raftNode != nil {
+		self.AppliedIndex = raftNode.Status().Applied
+	}
+	return self, nil
 }
 
 // Bootstrap starts a new Raft group with this node as its only member, and blocks until this node is its leader (bootstrap is completed)

@@ -23,4 +23,6 @@ message NodeInfo {
     uint64 id = 1;
     string url = 2;
     NodeState state = 3;
+    // applied_index is the index of the last entry applied by the node.
+    uint64 applied_index = 4;
 }

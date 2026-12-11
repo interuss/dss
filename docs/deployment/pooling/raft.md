@@ -227,12 +227,14 @@ the pool):
 
 ```shell
 dssctl raft bootstrap
-dssctl raft add --url https://<ENDPOINT>
+dssctl raft add --url https://<ENDPOINT> --auto-promote
 ```
 
 `bootstrap` is run on the first node: it bootstraps the three Raft groups
 with itself as their only member.  `add` is then run once for each other node
-of the pool, from any member of the pool.
+of the pool, from any member of the pool.  `--auto-promote` adds each node as a
+learner which promotes itself to voter once it has caught up, as the automatic
+bootstrap does. Otherwise, the node stays a learner until promoted.
 
 ### If you are joining an existing pool
 
@@ -354,12 +356,21 @@ dssctl raft add --url https://<ENDPOINT>
 
 The member reads the ID of the node to add from the node itself, on its Raft
 listener; the node then learns the configuration and the data of the group
-from the leader.  The added node joins directly as a voter: as soon as the
-command returns, it counts in the quorum of the group.  The command returns
-once the change is adopted by the group.
+from the leader.  The command returns once the change is adopted by the group.
+
+The added node joins as a learner so it does not count in the quorum of the group.
+To add it directly as a voter which counts in the quorum as soon as the
+command returns, use the `--voter` flag.
 
 Verify the addition with `dssctl raft list` on the node used and on at least
-one other participant's node: the new node should be `member` in every group.
+one other participant's node: the new node should be listed in every group,
+as `learner`, or as `voter` if it was added with `--voter`.
+
+A learner becomes a voter once promoted, from any member of the pool:
+
+```shell
+dssctl raft promote --url https://<ENDPOINT>
+```
 
 ### Removing a node
 
