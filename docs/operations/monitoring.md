@@ -171,8 +171,9 @@ the other DSS dashboards. If you use your own Grafana instance, it can be found
 [there](https://github.com/interuss/dss/blob/master/deploy/services/tanka/grafana_dashboards/raft.json).
 It gives, per Raft group:
 
-* the current state of the group: state, leader, term, and the history of the
-  leadership changes,
+* the current state of the group: a Nodes table with, per node, its state,
+  its role (voter or learner), its leader, its term, its commit index and its
+  applied index, and the history of the leadership changes,
 * the replication progress: commit index vs applied index, the apply lag, the
   lag of each follower,
 * the health of the links to the peers: latency (current, average, min, max,
@@ -192,6 +193,7 @@ The metrics below are the ones worth alerting on:
 | `raft_peer_tls_handshake_failures_total{reason}` | Connections from Raft peers rejected during the TLS handshake, per node. | Sustained growth: a participant's CA is not (or no longer) trusted by the pool; the possible reasons are listed below. |
 | `raft_trusted_ca_not_after_seconds{subject, serial}` | Expiry (seconds since the Unix epoch) of each CA of the trusted bundle, per node. | A CA is close to its expiry: rotate it before it expires (see [certificates](../deployment/pooling/raft.md#certificates)). |
 | `raft_is_leader{group, url}` / `raft_state{group, url, state}` | Leadership and state of each group, per node. | A group with no leader on any node, or frequent state transitions (elections). |
+| `raft_is_learner{group, url}` | Whether the node is a learner (1) or a voter (0) of each group. | A node added with `--auto-promote` that stays a learner: it is not catching up with the pool (see [adding a node](../deployment/pooling/raft.md#adding-a-node)). |
 | `raft_follower_lag_entries{group, url, peer_url}` | Number of committed entries a follower has not received yet (commit index minus its match index), reported by the leader. | A follower that is not catching up. |
 | `raft_proposals_pending{group, url, type}` | Number of pending write (or read) proposals of the node. | A persistent backlog: the node is not keeping up with the traffic of the pool. |
 | `raft_proposal_duration_seconds{group, url, type}` | Duration of the proposals of the node. | Sustained increase of the read or write latency of the pool. |

@@ -14,8 +14,12 @@ recorded by the other nodes: it is done with
 [dssctl raft remove](../deployment/pooling/raft.md#removing-a-node), from
 any member of the pool.  As with any membership change, it is done one node
 at a time, and a voter cannot be removed if a Raft group would be left with
-fewer than three voters.  If the pool is that small, the departing participant
-cannot leave it: the pool must grow first.
+fewer than three voters.  Only voters count toward this minimum: the learners
+of the departing participant can always be removed.  If removing its voters
+would leave fewer than three, the other participants must first promote one
+of their learners or add a node
+([promoting and demoting a node](../deployment/pooling/raft.md#promoting-and-demoting-a-node)),
+otherwise the departing participant cannot leave the pool.
 
 ## Removing the nodes of the instance
 

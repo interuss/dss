@@ -105,10 +105,18 @@ re-added node receives the data of the pool (it replays its log, or receives
 a snapshot from a peer) and rejoins, so no data is lost as long as a majority
 of the voters was available.
 
+A member of a Raft group is either a voter or a learner.  A learner receives
+the log, applies it, serves reads and forwards writes like a voter, but it
+does not vote. Therefore, it does not count in the quorum.
+A new node is added as a learner, so that it
+cannot slow down or block the group while it receives the data, and becomes a
+voter once promoted.  More voters tolerate more failures, but increase the quorum.
+In a large pool, some nodes can stay learners to keep the set of voters small.
+
 The table below summarizes survivable failures with 3 DSS instances of 2
 nodes each.  Each system state is summarized by three groups (one group per
-USS) of two nodes per USS.  Each Raft group then has 6 voters, and its
-quorum is 4 of them.  When the quorum is lost, the pool stops serving but no
+USS) of two nodes per USS, all voters.  Each Raft group then has 6 voters, and
+its quorum is 4 of them.  When the quorum is lost, the pool stops serving but no
 data is lost: it resumes when a majority of the voters is back.
 
 * 🟩 : Functional node has no recent changes in functionality
