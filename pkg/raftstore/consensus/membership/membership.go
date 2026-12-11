@@ -123,6 +123,22 @@ func (m *Membership) AddNode(nodeID uint64, mem Member) {
 	}
 }
 
+// UpdateNode replaces the URL of member nodeID and updates it in the peers of the transport.
+// It does nothing if nodeID is not a member.
+func (m *Membership) UpdateNode(nodeID uint64, nodeURL string) {
+	m.mu.Lock()
+	mem, ok := m.members[nodeID]
+	if ok {
+		mem.URL = nodeURL
+		m.members[nodeID] = mem
+	}
+	m.mu.Unlock()
+
+	if ok && nodeID != m.nodeID {
+		m.transport.UpdatePeer(nodeID, nodeURL)
+	}
+}
+
 // SetLearner sets whether member nodeID is a learner or a voter, and clears its AutoPromote.
 // It does nothing if nodeID is not a member.
 func (m *Membership) SetLearner(nodeID uint64, learner bool) {
@@ -184,7 +200,7 @@ func (m *Membership) Restore(members Members, removed Members) error {
 }
 
 // ValidateConfChange checks that applying change keeps the membership valid.
-// nodeURL is the URL of the node added by change, and is empty for a change to an existing node (a promotion, a demotion or a removal).
+// nodeURL is the URL of the node added or updated by change, and is empty for a promotion, a demotion or a removal.
 // autoPromote is only allowed when adding a new learner.
 // NB: This method must remain deterministic as it is called by every node when the change is applied.
 // It uses members and not the ConfState, which can be more recent than the members after restoring
@@ -244,6 +260,15 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL
 			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "removing node %d would leave %d voters, below the minimum of %d", change.GetNodeId(), voters-1, minVoters)
 		}
 
+	case raftpb.ConfChangeUpdateNode:
+		if !isMember {
+			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is not a member of the group", change.GetNodeId())
+		}
+		if nodeURL == existing.URL {
+			return nil
+		}
+		return validateAddition(m.members, change.GetNodeId(), nodeURL)
+
 	default:
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "unsupported config change type %s", change.GetType())
 	}
@@ -251,13 +276,16 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL
 	return nil
 }
 
-// validateAddition checks a change adding the new node nodeID at nodeURL to members.
+// validateAddition checks a change adding the new node nodeID at nodeURL to members, or moving member nodeID to nodeURL.
 func validateAddition(members Members, nodeID uint64, nodeURL string) error {
 	urls, err := types.NewURLs([]string{nodeURL})
 	if err != nil {
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "invalid URL %q for node %d: %v", nodeURL, nodeID, err)
 	}
 	for id, other := range members {
+		if id == nodeID {
+			continue
+		}
 		if other.URL == nodeURL {
 			return stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the URL %q of node %d is already used by member %d", nodeURL, nodeID, id)
 		}
