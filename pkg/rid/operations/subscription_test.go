@@ -28,6 +28,17 @@ func newTestContext() context.Context {
 	return timestamp.NewContext(context.Background(), fakeClock.Now())
 }
 
+func newSubscriptionForCell(owner dssmodels.Owner, cell s2.CellID, start, end time.Time) *ridmodels.Subscription {
+	return &ridmodels.Subscription{
+		ID:        dssmodels.ID(uuid.NewString()),
+		Owner:     owner,
+		URL:       "https://example.com/subscription",
+		Cells:     s2.CellUnion{cell},
+		StartTime: &start,
+		EndTime:   &end,
+	}
+}
+
 func insertSubscription(ctx context.Context, repo repos.Repository, s *ridmodels.Subscription) (*ridmodels.Subscription, error) {
 	req, err := NewInsertSubscriptionPayload(s.ID, s.Owner, s.URL, "test-locality", dssmodels.CellsVolume4D{
 		Cells:      s.Cells,
@@ -158,6 +169,7 @@ func (r *fakeSubscriptionRepo) UpdateNotificationIdxsInCells(ctx context.Context
 }
 
 func (r *fakeSubscriptionRepo) MaxSubscriptionCountInCellsByOwner(ctx context.Context, cells s2.CellUnion, owner dssmodels.Owner) (int, error) {
+	now := timestamp.MustFromContext(ctx)
 	maxValue := 0
 	subs, err := r.SearchSubscriptionsByOwner(ctx, cells, owner)
 	if err != nil {
@@ -166,6 +178,9 @@ func (r *fakeSubscriptionRepo) MaxSubscriptionCountInCellsByOwner(ctx context.Co
 
 	cellMap := make(map[s2.CellID]int)
 	for _, s := range subs {
+		if s.EndTime == nil || s.EndTime.Before(now) {
+			continue
+		}
 		for _, cid := range s.Cells {
 			cellMap[cid]++
 			if cellMap[cid] > maxValue {
@@ -485,6 +500,197 @@ func TestUpdateSubscriptionsWithTimes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUpdateSubscriptionAtAreaLimit(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("update-at-limit")
+	cell := s2.CellID(12494535901059219456)
+
+	var candidate *ridmodels.Subscription
+	for i := range maxSubscriptionsPerArea {
+		sub, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, cell, startTime, endTime))
+		require.NoError(t, err)
+		if i == 0 {
+			candidate = sub
+		}
+	}
+	require.NotNil(t, candidate)
+
+	updated := *candidate
+	updated.URL = "https://example.com/updated"
+	result, err := updateSubscription(ctx, repo, &updated)
+	require.NoError(t, err, "updating an existing subscription must not consume another slot")
+	require.Equal(t, updated.URL, result.URL)
+
+	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, s2.CellUnion{cell}, owner)
+	require.NoError(t, err)
+	require.Equal(t, maxSubscriptionsPerArea, count)
+}
+
+func TestUpdateSubscriptionIntoFullCell(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("move-into-full-cell")
+	fullCell := s2.CellID(12494535901059219456)
+	sourceCell := s2.CellID(12494535832339742720)
+
+	for range maxSubscriptionsPerArea {
+		_, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, fullCell, startTime, endTime))
+		require.NoError(t, err)
+	}
+	source, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, sourceCell, startTime, endTime))
+	require.NoError(t, err)
+
+	updated := *source
+	updated.Cells = s2.CellUnion{fullCell}
+	_, err = updateSubscription(ctx, repo, &updated)
+	require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
+
+	stored, err := repo.GetSubscription(ctx, source.ID)
+	require.NoError(t, err)
+	require.Equal(t, s2.CellUnion{sourceCell}, stored.Cells)
+}
+
+func TestUpdateSubscriptionExpandingIntoFullCell(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("expand-into-full-cell")
+	cellA := s2.CellID(12494535832339742720)
+	cellB := s2.CellID(12494535901059219456)
+
+	var candidate *ridmodels.Subscription
+	for i := range maxSubscriptionsPerArea {
+		sub, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, cellA, startTime, endTime))
+		require.NoError(t, err)
+		if i == 0 {
+			candidate = sub
+		}
+		_, err = insertSubscription(ctx, repo, newSubscriptionForCell(owner, cellB, startTime, endTime))
+		require.NoError(t, err)
+	}
+	require.NotNil(t, candidate)
+
+	updated := *candidate
+	updated.Cells = s2.CellUnion{cellA, cellB}
+	_, err := updateSubscription(ctx, repo, &updated)
+	require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
+
+	stored, err := repo.GetSubscription(ctx, candidate.ID)
+	require.NoError(t, err)
+	require.Equal(t, s2.CellUnion{cellA}, stored.Cells)
+}
+
+func TestUpdateExpiredSubscriptionStillExpiredAtAreaLimit(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("expired-update-at-limit")
+	cell := s2.CellID(12494535901059219456)
+	now := fakeClock.Now()
+	oldStart := now.Add(-4 * time.Minute)
+	oldEnd := now.Add(-3 * time.Minute)
+
+	expired, err := repo.InsertSubscription(ctx, newSubscriptionForCell(owner, cell, oldStart, oldEnd))
+	require.NoError(t, err)
+	for range maxSubscriptionsPerArea {
+		_, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, cell, startTime, endTime))
+		require.NoError(t, err)
+	}
+
+	newStart := now.Add(-2 * time.Minute)
+	newEnd := now.Add(-time.Minute)
+	updated := *expired
+	updated.URL = "https://example.com/still-expired"
+	updated.StartTime = &newStart
+	updated.EndTime = &newEnd
+	result, err := updateSubscription(ctx, repo, &updated)
+	require.NoError(t, err, "an update that remains expired must not consume a live subscription slot")
+	require.Equal(t, updated.URL, result.URL)
+
+	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, s2.CellUnion{cell}, owner)
+	require.NoError(t, err)
+	require.Equal(t, maxSubscriptionsPerArea, count)
+}
+
+func TestUpdateExpiredSubscriptionRenewalIntoFullCell(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("expired-renewal-at-limit")
+	cell := s2.CellID(12494535901059219456)
+	now := fakeClock.Now()
+	oldStart := now.Add(-4 * time.Minute)
+	oldEnd := now.Add(-3 * time.Minute)
+
+	expired, err := repo.InsertSubscription(ctx, newSubscriptionForCell(owner, cell, oldStart, oldEnd))
+	require.NoError(t, err)
+	for range maxSubscriptionsPerArea {
+		_, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, cell, startTime, endTime))
+		require.NoError(t, err)
+	}
+
+	newStart := now
+	newEnd := now.Add(time.Hour)
+	updated := *expired
+	updated.URL = "https://example.com/renewed"
+	updated.StartTime = &newStart
+	updated.EndTime = &newEnd
+	_, err = updateSubscription(ctx, repo, &updated)
+	require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
+
+	stored, err := repo.GetSubscription(ctx, expired.ID)
+	require.NoError(t, err)
+	require.Equal(t, expired.URL, stored.URL)
+}
+
+func TestUpdateSubscriptionAtAreaLimitAtEndTimeBoundary(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("end-time-boundary")
+	cell := s2.CellID(12494535901059219456)
+	now := fakeClock.Now()
+	start := now.Add(-time.Minute)
+	end := now
+
+	var candidate *ridmodels.Subscription
+	for i := range maxSubscriptionsPerArea {
+		sub, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, cell, start, end))
+		require.NoError(t, err)
+		if i == 0 {
+			candidate = sub
+		}
+	}
+	require.NotNil(t, candidate)
+
+	updated := *candidate
+	updated.URL = "https://example.com/updated-at-boundary"
+	_, err := updateSubscription(ctx, repo, &updated)
+	require.NoError(t, err, "an end time equal to now is still counted by the existing inclusive boundary")
+}
+
+func TestUpdateExpiredSubscriptionRenewalToEndTimeBoundary(t *testing.T) {
+	ctx := newTestContext()
+	repo := newFakeSubscriptionRepo()
+	owner := dssmodels.Owner("renewal-end-time-boundary")
+	cell := s2.CellID(12494535901059219456)
+	now := fakeClock.Now()
+	oldStart := now.Add(-4 * time.Minute)
+	oldEnd := now.Add(-3 * time.Minute)
+
+	expired, err := repo.InsertSubscription(ctx, newSubscriptionForCell(owner, cell, oldStart, oldEnd))
+	require.NoError(t, err)
+	for range maxSubscriptionsPerArea {
+		_, err := insertSubscription(ctx, repo, newSubscriptionForCell(owner, cell, startTime, endTime))
+		require.NoError(t, err)
+	}
+
+	newStart := now.Add(-time.Minute)
+	newEnd := now
+	updated := *expired
+	updated.StartTime = &newStart
+	updated.EndTime = &newEnd
+	_, err = updateSubscription(ctx, repo, &updated)
+	require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
 }
 
 func TestInsertTooManySubscription(t *testing.T) {

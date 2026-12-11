@@ -2,14 +2,19 @@ package sqlstore
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/golang/geo/s2"
 	"github.com/google/uuid"
+	dsserr "github.com/interuss/dss/pkg/errors"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
+	"github.com/interuss/dss/pkg/rid/operations"
 	"github.com/interuss/dss/pkg/rid/repos"
+	"github.com/interuss/dss/pkg/timestamp"
+	"github.com/interuss/stacktrace"
 	"github.com/jonboulle/clockwork"
 	"github.com/stretchr/testify/require"
 )
@@ -300,6 +305,261 @@ func TestMaxSubscriptionCountInCellsByOwner(t *testing.T) {
 	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, s2.CellUnion{12494535935418957824}, "myself")
 	require.NoError(t, err)
 	require.Equal(t, 2, count)
+}
+
+func assertStoreUpdateAtLimit(t *testing.T, endAtNow, shiftTimeRange bool) {
+	t.Helper()
+	ctx := context.Background()
+	store, tearDownStore := setUpStore(ctx, t)
+	defer tearDownStore()
+
+	now := fakeClock.Now()
+	if endAtNow {
+		alignedNow := now.Truncate(time.Microsecond).Add(time.Microsecond)
+		fakeClock.Advance(alignedNow.Sub(now))
+		now = alignedNow
+	}
+	ctx = timestamp.NewContext(ctx, now)
+	start := now.Add(-time.Minute)
+	end := now.Add(time.Hour)
+	if endAtNow {
+		end = now
+	}
+	owner := dssmodels.Owner("sql-update-at-limit")
+	cells := s2.CellUnion{s2.CellID(12494535901059219456)}
+
+	insert := func(url string) *ridmodels.Subscription {
+		request, err := operations.NewInsertSubscriptionPayload(
+			dssmodels.ID(uuid.NewString()), owner, url, "test-locality",
+			dssmodels.CellsVolume4D{Cells: cells, StartTime: &start, EndTime: &end}, true,
+		)
+		require.NoError(t, err)
+		result, err := store.Transact(ctx, request)
+		require.NoError(t, err)
+		return result.(*operations.SubscriptionResult).Subscription
+	}
+
+	var first *ridmodels.Subscription
+	for i := range 10 {
+		sub := insert("https://example.com/old")
+		if i == 0 {
+			first = sub
+		}
+	}
+	require.NotNil(t, first)
+
+	updatedStart := start
+	updatedEnd := end
+	if shiftTimeRange {
+		updatedStart = now.Add(5 * time.Minute)
+		updatedEnd = now.Add(2 * time.Hour)
+	}
+	request, err := operations.NewUpdateSubscriptionPayload(
+		first.ID, owner, "https://example.com/new", "test-locality", first.Version,
+		dssmodels.CellsVolume4D{Cells: cells, StartTime: &updatedStart, EndTime: &updatedEnd}, true,
+	)
+	require.NoError(t, err)
+	_, err = store.Transact(ctx, request)
+	require.NoError(t, err, "updating an existing subscription must not consume another slot")
+
+	repo, err := store.Interact(ctx)
+	require.NoError(t, err)
+	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, cells, owner)
+	require.NoError(t, err)
+	require.Equal(t, 10, count)
+}
+
+func TestStoreUpdateSubscriptionAtAreaLimit(t *testing.T) {
+	assertStoreUpdateAtLimit(t, false, false)
+}
+
+func TestStoreUpdateSubscriptionTimeRangeAtAreaLimit(t *testing.T) {
+	assertStoreUpdateAtLimit(t, false, true)
+}
+
+func TestStoreUpdateSubscriptionAtAreaLimitAtEndTimeBoundary(t *testing.T) {
+	assertStoreUpdateAtLimit(t, true, false)
+}
+
+func TestStoreUpdateExpiredSubscriptionStillExpiredAtAreaLimit(t *testing.T) {
+	ctx := context.Background()
+	store, tearDownStore := setUpStore(ctx, t)
+	defer tearDownStore()
+
+	now := fakeClock.Now()
+	ctx = timestamp.NewContext(ctx, now)
+	owner := dssmodels.Owner("sql-expired-update-at-limit")
+	cells := s2.CellUnion{s2.CellID(12494535901059219456)}
+	repo, err := store.Interact(ctx)
+	require.NoError(t, err)
+
+	oldStart := now.Add(-4 * time.Minute)
+	oldEnd := now.Add(-3 * time.Minute)
+	expired, err := repo.InsertSubscription(ctx, &ridmodels.Subscription{
+		ID: dssmodels.ID(uuid.NewString()), Owner: owner, URL: "https://example.com/expired",
+		Writer: "test-locality", Cells: cells, StartTime: &oldStart, EndTime: &oldEnd,
+	})
+	require.NoError(t, err)
+
+	liveStart := now.Add(-time.Minute)
+	liveEnd := now.Add(time.Hour)
+	for range 10 {
+		request, err := operations.NewInsertSubscriptionPayload(
+			dssmodels.ID(uuid.NewString()), owner, "https://example.com/live", "test-locality",
+			dssmodels.CellsVolume4D{Cells: cells, StartTime: &liveStart, EndTime: &liveEnd}, true,
+		)
+		require.NoError(t, err)
+		_, err = store.Transact(ctx, request)
+		require.NoError(t, err)
+	}
+
+	newStart := now.Add(-2 * time.Minute)
+	newEnd := now.Add(-time.Minute)
+	request, err := operations.NewUpdateSubscriptionPayload(
+		expired.ID, owner, "https://example.com/still-expired", "test-locality", expired.Version,
+		dssmodels.CellsVolume4D{Cells: cells, StartTime: &newStart, EndTime: &newEnd}, true,
+	)
+	require.NoError(t, err)
+	_, err = store.Transact(ctx, request)
+	require.NoError(t, err, "an update that remains expired must not consume a live subscription slot")
+
+	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, cells, owner)
+	require.NoError(t, err)
+	require.Equal(t, 10, count)
+}
+
+func TestStoreUpdateExpiredSubscriptionRenewalIntoFullCell(t *testing.T) {
+	ctx := context.Background()
+	store, tearDownStore := setUpStore(ctx, t)
+	defer tearDownStore()
+
+	now := fakeClock.Now()
+	ctx = timestamp.NewContext(ctx, now)
+	owner := dssmodels.Owner("sql-expired-renewal-at-limit")
+	cells := s2.CellUnion{s2.CellID(12494535901059219456)}
+	repo, err := store.Interact(ctx)
+	require.NoError(t, err)
+
+	oldStart := now.Add(-4 * time.Minute)
+	oldEnd := now.Add(-3 * time.Minute)
+	expired, err := repo.InsertSubscription(ctx, &ridmodels.Subscription{
+		ID: dssmodels.ID(uuid.NewString()), Owner: owner, URL: "https://example.com/expired",
+		Writer: "test-locality", Cells: cells, StartTime: &oldStart, EndTime: &oldEnd,
+	})
+	require.NoError(t, err)
+
+	liveStart := now.Add(-time.Minute)
+	liveEnd := now.Add(time.Hour)
+	for range 10 {
+		request, err := operations.NewInsertSubscriptionPayload(
+			dssmodels.ID(uuid.NewString()), owner, "https://example.com/live", "test-locality",
+			dssmodels.CellsVolume4D{Cells: cells, StartTime: &liveStart, EndTime: &liveEnd}, true,
+		)
+		require.NoError(t, err)
+		_, err = store.Transact(ctx, request)
+		require.NoError(t, err)
+	}
+
+	newStart := now
+	newEnd := now.Add(time.Hour)
+	request, err := operations.NewUpdateSubscriptionPayload(
+		expired.ID, owner, "https://example.com/renewed", "test-locality", expired.Version,
+		dssmodels.CellsVolume4D{Cells: cells, StartTime: &newStart, EndTime: &newEnd}, true,
+	)
+	require.NoError(t, err)
+	_, err = store.Transact(ctx, request)
+	require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
+
+	stored, err := repo.GetSubscription(ctx, expired.ID)
+	require.NoError(t, err)
+	require.Equal(t, expired.URL, stored.URL)
+	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, cells, owner)
+	require.NoError(t, err)
+	require.Equal(t, 10, count)
+}
+
+func TestStoreConcurrentSubscriptionUpdatesDoNotExceedAreaLimit(t *testing.T) {
+	ctx := context.Background()
+	store, tearDownStore := setUpStore(ctx, t)
+	defer tearDownStore()
+
+	now := fakeClock.Now()
+	ctx = timestamp.NewContext(ctx, now)
+	start := now.Add(-time.Minute)
+	end := now.Add(time.Hour)
+	owner := dssmodels.Owner("concurrent-update-at-limit")
+	targetCell := s2.CellID(12494535901059219456)
+	sourceCells := []s2.CellID{
+		s2.CellID(12494535832339742720),
+		s2.CellID(12494535866699481088),
+	}
+	targetCells := s2.CellUnion{targetCell}
+
+	insert := func(cell s2.CellID) *ridmodels.Subscription {
+		request, err := operations.NewInsertSubscriptionPayload(
+			dssmodels.ID(uuid.NewString()), owner, "https://example.com/old", "test-locality",
+			dssmodels.CellsVolume4D{Cells: s2.CellUnion{cell}, StartTime: &start, EndTime: &end}, true,
+		)
+		require.NoError(t, err)
+		result, err := store.Transact(ctx, request)
+		require.NoError(t, err)
+		return result.(*operations.SubscriptionResult).Subscription
+	}
+
+	for range 9 {
+		insert(targetCell)
+	}
+	sourceA := insert(sourceCells[0])
+	sourceB := insert(sourceCells[1])
+
+	update := func(sub *ridmodels.Subscription, url string) error {
+		request, err := operations.NewUpdateSubscriptionPayload(
+			sub.ID, owner, url, "test-locality", sub.Version,
+			dssmodels.CellsVolume4D{Cells: targetCells, StartTime: &start, EndTime: &end}, true,
+		)
+		if err != nil {
+			return err
+		}
+		_, err = store.Transact(ctx, request)
+		return err
+	}
+
+	startUpdates := make(chan struct{})
+	results := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, sub := range []*ridmodels.Subscription{sourceA, sourceB} {
+		wg.Add(1)
+		go func(sub *ridmodels.Subscription) {
+			defer wg.Done()
+			<-startUpdates
+			results <- update(sub, "https://example.com/updated")
+		}(sub)
+	}
+	close(startUpdates)
+	wg.Wait()
+	close(results)
+
+	succeeded := 0
+	rejected := 0
+	for err := range results {
+		if err == nil {
+			succeeded++
+			continue
+		}
+		if stacktrace.GetCode(err) == dsserr.Exhausted {
+			rejected++
+			continue
+		}
+		t.Fatalf("unexpected concurrent update error: %v", err)
+	}
+	require.Equal(t, 1, succeeded)
+	require.Equal(t, 1, rejected)
+
+	repo, err := store.Interact(ctx)
+	require.NoError(t, err)
+	count, err := repo.MaxSubscriptionCountInCellsByOwner(ctx, targetCells, owner)
+	require.NoError(t, err)
+	require.Equal(t, 10, count)
 }
 
 func TestListExpiredSubscriptions(t *testing.T) {
