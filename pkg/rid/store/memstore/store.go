@@ -195,6 +195,13 @@ func (rec *subscriptionRecord) clone() *subscriptionRecord {
 	return &cp
 }
 
+// clone returns a copy of s with independent tables, whose records are shared.
+func (s state) clone() state {
+	s.ISAs = s.ISAs.Clone()
+	s.Subscriptions = s.Subscriptions.Clone()
+	return s
+}
+
 // Checkpoint ask the repo to store a quick, internal checkpoint with its current state.
 // There is at most one check point, any existing checkpoint is overwritten
 func (r *repo) Checkpoint() {
