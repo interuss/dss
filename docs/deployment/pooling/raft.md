@@ -415,7 +415,9 @@ fault tolerance of the group until it catches up.
 Properties of a promotion or a demotion:
 
 * Promoting a learner added with `--auto-promote` promotes it instantly.
-* Promoting or demoting a node clears its auto-promote flag.
+* A demoted voter becomes a learner without auto-promote.
+* Demoting a learner or promoting a voter does nothing. A learner added with
+  `--auto-promote` keeps auto-promoting.
 * A voter cannot be demoted if the group would be left with fewer than three voters.
 * Demoting the current leader makes it step down, which triggers an election.
 
