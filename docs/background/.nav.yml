@@ -3,6 +3,7 @@ nav:
   - "Architecture": architecture.md
   - "Authentication": authentication.md
   - "Sizing": sizing.md
+  - "Latency": latency.md
   - "Pooling": pooling.md
   - "Pooling: YugabyteDB specifics": pooling-yugabyte.md
   - "Pooling: CRDB specifics": pooling-crdb.md
