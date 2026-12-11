@@ -12,11 +12,15 @@ Before a pull request can be merged into the master branch, it must pass all aut
 
 ### Go lint (`make go-lint`)
 
+## Infrastructure hygiene tests
+
 ### Terraform lint (`make terraform-lint`)
 
-## DSS tests (`make check-dss`)
+### Evaluate tanka (`make evaluate-tanka`)
 
-### Deployment infrastructure tests (`make evaluate-tanka`)
+### Evaluate Helm (`make evaluate-helm`)
+
+## DSS tests (`make check-dss`)
 
 ### Go unit tests (`make test-go-units`)
 
