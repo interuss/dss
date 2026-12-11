@@ -32,6 +32,9 @@ An existing member adds a new node with `dssctl raft add --url <its --raft_peer_
 Once the change is adopted, every member of the group knows the URL of the new node,
 and the new node learns the members and the data of the group from its leader. 
 
+A member restarted with its data directory and a new `--raft_peer_url` updates
+its URL in the group by itself.
+
 ### "Each Raft node accepts the certificates of every other node"
 
 Raft nodes use mutual TLS to secure their connections, and TLS includes a
