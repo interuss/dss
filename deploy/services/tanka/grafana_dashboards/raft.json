@@ -180,6 +180,27 @@
                     "refId": "F",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "max by (url) (raft_url_mismatch{group=\"$group\",url=~\"$url\"})",
+                        "format": "table",
+                        "instant": true,
+                        "range": false
+                      }
+                    },
+                    "refId": "G",
+                    "hidden": false
+                  }
                 }
               ],
               "transformations": [
@@ -204,15 +225,17 @@
                         "url": 0,
                         "state": 1,
                         "Value #F": 2,
-                        "leader_url": 3,
-                        "Value #C": 4,
-                        "Value #D": 5,
-                        "Value #E": 6
+                        "Value #G": 3,
+                        "leader_url": 4,
+                        "Value #C": 5,
+                        "Value #D": 6,
+                        "Value #E": 7
                       },
                       "renameByName": {
                         "url": "Node",
                         "state": "State",
                         "Value #F": "Role",
+                        "Value #G": "URL",
                         "leader_url": "Leader",
                         "Value #C": "Term",
                         "Value #D": "Commit index",
@@ -314,6 +337,40 @@
                               "1": {
                                 "text": "Learner",
                                 "color": "orange",
+                                "index": 1
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "URL"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-text"
+                        }
+                      },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "type": "value",
+                            "options": {
+                              "0": {
+                                "text": "OK",
+                                "color": "green",
+                                "index": 0
+                              },
+                              "1": {
+                                "text": "Mismatch",
+                                "color": "red",
                                 "index": 1
                               }
                             }
