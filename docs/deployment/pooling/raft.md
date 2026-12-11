@@ -383,6 +383,12 @@ data.  The role it ends up with depends on the flag:
 * `--voter`: the node is added as a voter and counts in the quorum as soon as
   the command returns, before it has received the data of the group.
 
+!!! warning
+    We recommend not adding a node with `--voter` to a running cluster.
+    A new voter counts in the quorum but cannot acknowledge new entries until it is up to date.
+    Therefore, the group tolerates fewer failures and can stall, blocking writes and other membership changes
+    until the node catches up. Prefer `--auto-promote`.
+
 Verify the addition with `dssctl raft list` on the node used and on at least
 one other participant's node: the new node should be listed in every group,
 as `learner (auto-promote)` then `voter`, as `learner`, or as `voter`,
