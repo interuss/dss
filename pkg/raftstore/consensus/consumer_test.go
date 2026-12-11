@@ -47,7 +47,7 @@ func TestConsumerStopsOnPurgeError(t *testing.T) {
 		close(commitC)
 	})
 
-	_, err = c.Bootstrap(t.Context())
+	_, err = c.Bootstrap(t.Context(), nil)
 	require.NoError(t, err)
 	require.True(t, c.Ready())
 
