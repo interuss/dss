@@ -56,6 +56,10 @@ const (
 	MaxResultLimit = 10000
 )
 
+// ErrTooManyResults is returned by a search matching more than MaxResultLimit
+// entries. It carries no error code: the caller chooses how to report it.
+var ErrTooManyResults = stacktrace.NewError("More than %d results match", MaxResultLimit)
+
 // PgUUID converts an ID to a pgtype.UUID.
 // If the ID this is called on is nil, nil will be returned
 func (id *ID) PgUUID() (*pgtype.UUID, error) {

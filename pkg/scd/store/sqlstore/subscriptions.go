@@ -59,7 +59,11 @@ func init() {
 	)
 }
 
-func (c *repo) fetchSubscriptions(ctx context.Context, q dsssql.Queryable, query string, args ...any) ([]*scdmodels.Subscription, error) {
+func (c *repo) fetchSubscriptions(ctx context.Context, q dsssql.Queryable, limitRows bool, query string, args ...any) ([]*scdmodels.Subscription, error) {
+	if limitRows {
+		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
+	}
+
 	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error in query: %s", query)
@@ -106,11 +110,15 @@ func (c *repo) fetchSubscriptions(ctx context.Context, q dsssql.Queryable, query
 		return nil, stacktrace.Propagate(err, "Error in rows query result")
 	}
 
+	if limitRows && len(payload) > dssmodels.MaxResultLimit {
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many subscriptions match")
+	}
+
 	return payload, nil
 }
 
 func (c *repo) fetchSubscription(ctx context.Context, q dsssql.Queryable, query string, args ...any) (*scdmodels.Subscription, error) {
-	subs, err := c.fetchSubscriptions(ctx, q, query, args...)
+	subs, err := c.fetchSubscriptions(ctx, q, false, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -272,8 +280,7 @@ func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.Ce
 				AND
 					COALESCE(ends_at >= $2, true)
 				AND
-					owner = $4
-				LIMIT $5`, subscriptionFieldsWithPrefix)
+					owner = $4`, subscriptionFieldsWithPrefix)
 	)
 
 	if len(cellsVolume.Cells) == 0 {
@@ -281,7 +288,7 @@ func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.Ce
 	}
 
 	subscriptions, err := c.fetchSubscriptions(
-		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, manager, dssmodels.MaxResultLimit)
+		ctx, c.q, true, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, manager)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Unable to fetch Subscriptions")
 	}
@@ -334,7 +341,7 @@ func (c *repo) IncrementNotificationIndicesForOperationalIntents(ctx context.Con
 	if len(cellsVolume.Cells) == 0 {
 		return nil, nil
 	}
-	return c.fetchSubscriptions(ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime)
+	return c.fetchSubscriptions(ctx, c.q, false, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime)
 
 }
 
@@ -385,7 +392,7 @@ func (c *repo) IncrementNotificationIndicesForConstraints(ctx context.Context, c
 	}
 
 	return c.fetchSubscriptions(
-		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime)
+		ctx, c.q, false, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime)
 }
 
 // lockStripes is the number of rows of the scd_locks table used by the hash lock option, cells

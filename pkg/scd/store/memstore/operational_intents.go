@@ -153,7 +153,7 @@ func (r *repo) SearchOperationalIntents(ctx context.Context, cellsVolume dssmode
 		matched = append(matched, rec)
 	}
 	if len(matched) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d operational intents match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many operational intents match")
 	}
 	slices.SortFunc(matched, func(a, b *operationalIntentRecord) int { return cmp.Compare(a.ID, b.ID) })
 	return r.buildOperationalIntents(ctx, matched)

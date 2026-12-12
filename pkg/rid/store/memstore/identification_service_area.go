@@ -121,7 +121,7 @@ func (r *repo) SearchISAs(_ context.Context, cells s2.CellUnion, earliest *time.
 		out = append(out, rec.toModel())
 
 		if len(out) > dssmodels.MaxResultLimit {
-			return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d ISAs match", dssmodels.MaxResultLimit)
+			return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many ISAs match")
 		}
 	}
 	return out, nil

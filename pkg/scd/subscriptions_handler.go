@@ -61,6 +61,9 @@ func (a *Server) CreateSubscription(ctx context.Context, req *restapi.CreateSubs
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not put subscription")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
+		if errors.Is(err, dssmodels.ErrTooManyResults) {
+			return restapi.CreateSubscriptionResponseSet{Response400: errResp}
+		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.CreateSubscriptionResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
@@ -101,6 +104,9 @@ func (a *Server) UpdateSubscription(ctx context.Context, req *restapi.UpdateSubs
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not put subscription")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
+		if errors.Is(err, dssmodels.ErrTooManyResults) {
+			return restapi.UpdateSubscriptionResponseSet{Response400: errResp}
+		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.UpdateSubscriptionResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
@@ -195,6 +201,9 @@ func (a *Server) QuerySubscriptions(ctx context.Context, req *restapi.QuerySubsc
 	if err != nil {
 
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
+		if errors.Is(err, dssmodels.ErrTooManyResults) {
+			return restapi.QuerySubscriptionsResponseSet{Response400: errResp}
+		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.BadRequest:
 			return restapi.QuerySubscriptionsResponseSet{Response400: errResp}

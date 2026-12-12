@@ -62,6 +62,7 @@ The release notes should contain at least the following sections:
 * SCD: Constraints results are now filtered by altitudes
 * SCD: Creating or updating a Subscription now requires an outline (polygon or circle) in its extents and returns `400` otherwise (per the OpenAPI specification).
 * RID and SCD: requests whose area is too large now return `413` instead of `400` when creating or updating ISAs, Operational Intents and Constraints, and when querying Operational Intents, Constraints and SCD Subscriptions (per the OpenAPI specification).
+* Searching identification service areas, RID subscriptions, operational intents, constraints or SCD subscriptions now fails with a 400 error (a 500 error for constraint queries) when more than 10000 entries match, instead of silently returning a truncated list (see issue [#1120](https://github.com/interuss/dss/issues/1120)). Operations that run one of these searches fail the same way. Clients that hit this must reduce the size of the requested area or time range.
 
 ## Minimal database schema version
 

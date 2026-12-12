@@ -8,12 +8,10 @@ import (
 	"time"
 
 	"github.com/golang/geo/s2"
-	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/memstore"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/timestamp"
-	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/require"
 )
 
@@ -235,11 +233,11 @@ func TestSearchMoreThanMaxResultLimit(t *testing.T) {
 	volume := cellsVolume4D(cells, nil, nil, nil, nil)
 
 	_, err := r.SearchOperationalIntents(ctx, volume)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 
 	_, err = r.SearchConstraints(ctx, volume)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 
 	_, err = r.SearchSubscriptions(ctx, volume, manager)
-	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.ErrorIs(t, err, dssmodels.ErrTooManyResults)
 }

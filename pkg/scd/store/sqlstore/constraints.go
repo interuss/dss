@@ -52,7 +52,11 @@ func init() {
 	)
 }
 
-func (c *repo) fetchConstraints(ctx context.Context, q dsssql.Queryable, query string, args ...any) ([]*scdmodels.Constraint, error) {
+func (c *repo) fetchConstraints(ctx context.Context, q dsssql.Queryable, limitRows bool, query string, args ...any) ([]*scdmodels.Constraint, error) {
+	if limitRows {
+		query = fmt.Sprintf("%s LIMIT %d", query, dssmodels.MaxResultLimit+1)
+	}
+
 	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error in query: %s", query)
@@ -90,11 +94,16 @@ func (c *repo) fetchConstraints(ctx context.Context, q dsssql.Queryable, query s
 	if err := rows.Err(); err != nil {
 		return nil, stacktrace.Propagate(err, "Error in rows query result")
 	}
+
+	if limitRows && len(payload) > dssmodels.MaxResultLimit {
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many constraints match")
+	}
+
 	return payload, nil
 }
 
 func (c *repo) fetchConstraint(ctx context.Context, q dsssql.Queryable, query string, args ...any) (*scdmodels.Constraint, error) {
-	constraints, err := c.fetchConstraints(ctx, q, query, args...)
+	constraints, err := c.fetchConstraints(ctx, q, false, query, args...)
 	if err != nil {
 		return nil, err // No need to Propagate this error as this stack layer does not add useful information
 	}
@@ -222,7 +231,6 @@ func (c *repo) SearchConstraints(ctx context.Context, cellsVolume dssmodels.Cell
 				COALESCE(altitude_upper >= $4, true)
 			AND
 				COALESCE(altitude_lower <= $5, true)
-			LIMIT $6
 			`, constraintFieldsWithoutPrefix)
 	)
 
@@ -231,7 +239,7 @@ func (c *repo) SearchConstraints(ctx context.Context, cellsVolume dssmodels.Cell
 	}
 
 	constraints, err := c.fetchConstraints(
-		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, cellsVolume.AltitudeLo, cellsVolume.AltitudeHi, dssmodels.MaxResultLimit)
+		ctx, c.q, true, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, cellsVolume.AltitudeLo, cellsVolume.AltitudeHi)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error fetching Constraints")
 	}

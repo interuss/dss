@@ -601,3 +601,39 @@ func TestDefaultRegionCovererProducesResults(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cu)
 }
+
+func TestTooManyResultsIsBadRequest(t *testing.T) {
+	tooMany := stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many ISAs match")
+
+	t.Run("search_isas", func(t *testing.T) {
+		mr := &mockRepo{}
+		ms := &mockStore{}
+		ms.On("Interact", mock.Anything).Return(mr, nil)
+		mr.On("SearchISAs", mock.Anything, mock.Anything, mock.Anything, (*time.Time)(nil)).Return(
+			[]*ridmodels.IdentificationServiceArea(nil), tooMany)
+		s := &Server{Store: ms}
+
+		respSet := s.SearchIdentificationServiceAreas(newTestContext(), &restapi.SearchIdentificationServiceAreasRequest{
+			Area: (*restapi.GeoPolygonString)(&testdata.Loop),
+			Auth: api.AuthorizationResult{ClientID: &testdata.Owner},
+		})
+		require.NotNil(t, respSet.Response400)
+	})
+
+	// Creating a subscription searches the ISAs it covers.
+	t.Run("create_subscription", func(t *testing.T) {
+		ms := &mockStore{}
+		ms.On("Transact", mock.Anything, mock.Anything).Return(nil, tooMany)
+		s := &Server{Store: ms}
+
+		respSet := s.CreateSubscription(newTestContext(), &restapi.CreateSubscriptionRequest{
+			Id: restapi.SubscriptionUUID("4348c8e5-0b1c-43cf-9114-2e67a4532765"),
+			Body: &restapi.CreateSubscriptionParameters{
+				Callbacks: restapi.SubscriptionCallbacks{IdentificationServiceAreaUrl: &testdata.CallbackURL},
+				Extents:   testdata.LoopVolume4D,
+			},
+			Auth: api.AuthorizationResult{ClientID: &testdata.Owner},
+		})
+		require.NotNil(t, respSet.Response400)
+	})
+}
