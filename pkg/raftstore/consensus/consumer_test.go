@@ -5,12 +5,14 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/pb/auxpb"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/raftstore/consensus/membership"
 	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	"github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/dss/pkg/raftstore/transport"
@@ -18,6 +20,7 @@ import (
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/require"
 	etcdtransport "go.etcd.io/etcd/client/pkg/v3/transport"
+	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
 )
 
@@ -119,4 +122,34 @@ func TestConsumerDeduplicatesProposals(t *testing.T) {
 
 	// A pruned proposal committed again is refused, not applied twice.
 	requireRefused(p1, data1)
+}
+
+func TestConsumerSnapshotReleasesAppliedProposals(t *testing.T) {
+	commitC := make(chan proposal.EntryCommit, 1)
+	c := &consumer{
+		logger:           zap.NewNop(),
+		tracker:          proposal.NewWriteTracker(),
+		membership:       membership.New(1, nil),
+		appliedProposals: map[string]time.Time{},
+		snapshotIndex:    &atomic.Uint64{},
+		commitC:          commitC,
+	}
+
+	const inSnapshot = "00000000-0000-4000-8000-000000000001"
+	const notInSnapshot = "00000000-0000-4000-8000-000000000002"
+	appliedInSnapshot := c.tracker.Track(inSnapshot)
+	c.tracker.Track(notInSnapshot)
+
+	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	data, err := encodeSnapshot(membership.Members{1: {URL: "https://node1:9011"}}, membership.Members{}, map[string]time.Time{inSnapshot: ts}, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
+	require.NoError(t, err)
+
+	require.NoError(t, c.applySnapshot(&raftpb.Snapshot{Data: data, Metadata: &raftpb.SnapshotMetadata{Index: new(uint64(10)), Term: new(uint64(1))}}))
+	<-commitC
+
+	res := <-appliedInSnapshot
+	require.Equal(t, dsserr.Unavailable, stacktrace.GetCode(res.Error))
+	require.Equal(t, 1, c.tracker.PendingCount())
+	require.Contains(t, c.appliedProposals, inSnapshot)
+	require.Equal(t, uint64(10), c.appliedIndex)
 }
