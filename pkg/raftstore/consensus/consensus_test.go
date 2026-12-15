@@ -3,6 +3,7 @@ package consensus
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,8 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
@@ -20,6 +23,7 @@ import (
 	"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp"
 	"go.etcd.io/raft/v3"
 	"go.etcd.io/raft/v3/raftpb"
+	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -466,5 +470,99 @@ func TestConsensusProcessWhenStoppedOrRemoved(t *testing.T) {
 		})
 		assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
 		assert.Contains(t, rec.Body.String(), "this node was removed from the Raft group")
+	})
+}
+
+func TestConsensusRetry(t *testing.T) {
+	const (
+		retryDelay   = time.Second
+		tickInterval = 10 * time.Millisecond
+	)
+	newTestConsensus := func() *Consensus {
+		return &Consensus{logger: zap.NewNop(), leaderTracker: newLeaderTracker(), retryDelay: retryDelay, tickInterval: tickInterval}
+	}
+
+	t.Run("resends with doubling delay until served", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c := newTestConsensus()
+			start := time.Now()
+			done := make(chan int, 1)
+			var sends []time.Duration
+			res, err := c.retry[int](t.Context(), "id", func() error {
+				sends = append(sends, time.Since(start))
+				if len(sends) == 3 {
+					done <- 42
+				}
+				return nil
+			}, done)
+			require.NoError(t, err)
+			require.Equal(t, 42, res)
+			require.Equal(t, []time.Duration{0, retryDelay, 3 * retryDelay}, sends)
+		})
+	})
+
+	t.Run("resends after a tick when dropped", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c := newTestConsensus()
+			start := time.Now()
+			done := make(chan int, 1)
+			var sends []time.Duration
+			_, err := c.retry[int](t.Context(), "id", func() error {
+				sends = append(sends, time.Since(start))
+				switch len(sends) {
+				case 1, 2:
+					return raft.ErrProposalDropped
+				case 4:
+					done <- 42
+				}
+				return nil
+			}, done)
+			require.NoError(t, err)
+			require.Equal(t, []time.Duration{0, tickInterval, 2 * tickInterval, 2*tickInterval + retryDelay}, sends)
+		})
+	})
+
+	t.Run("resends when the leader changes", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c := newTestConsensus()
+			start := time.Now()
+			done := make(chan int, 1)
+			var sends []time.Duration
+			_, err := c.retry[int](t.Context(), "id", func() error {
+				sends = append(sends, time.Since(start))
+				if len(sends) == 1 {
+					c.leaderTracker.set(2)
+				} else {
+					done <- 42
+				}
+				return nil
+			}, done)
+			require.NoError(t, err)
+			require.Equal(t, []time.Duration{0, 0}, sends)
+		})
+	})
+
+	t.Run("returns send errors", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c := newTestConsensus()
+			sendErr := errors.New("send failed")
+			sends := 0
+			_, err := c.retry[int](t.Context(), "id", func() error {
+				sends++
+				return sendErr
+			}, make(chan int))
+			require.ErrorIs(t, err, sendErr)
+			require.Equal(t, 1, sends)
+		})
+	})
+
+	t.Run("stops after an hour", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c := newTestConsensus()
+			start := time.Now()
+			_, err := c.retry[int](t.Context(), "id", func() error { return nil }, make(chan int))
+			require.Equal(t, dsserr.Unavailable, stacktrace.GetCode(err))
+			require.Equal(t, time.Hour, time.Since(start))
+		})
 	})
 }

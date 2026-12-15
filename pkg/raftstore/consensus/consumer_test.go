@@ -4,13 +4,18 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/pb/auxpb"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	"github.com/interuss/dss/pkg/raftstore/params"
 	"github.com/interuss/dss/pkg/raftstore/transport"
+	"github.com/interuss/dss/pkg/timestamp"
+	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/require"
 	etcdtransport "go.etcd.io/etcd/client/pkg/v3/transport"
 	"go.uber.org/zap"
@@ -57,4 +62,61 @@ func TestConsumerStopsOnPurgeError(t *testing.T) {
 	require.NoError(t, os.WriteFile(snapDir, nil, 0o600))
 
 	require.Eventually(t, func() bool { return !c.Ready() }, time.Second, purgeInterval)
+}
+
+func TestConsumerDeduplicatesProposals(t *testing.T) {
+	commitC := make(chan proposal.EntryCommit, 1)
+	c := &consumer{
+		logger:           zap.NewNop(),
+		tracker:          proposal.NewWriteTracker(),
+		appliedProposals: map[string]time.Time{},
+		commitC:          commitC,
+	}
+	var wg sync.WaitGroup
+
+	payload := &proposalpb.Payload{Payload: &proposalpb.Payload_AuxPayload{AuxPayload: &auxpb.Payload{
+		Payload: &auxpb.Payload_GetDssMetadata{GetDssMetadata: &auxpb.GetDSSMetadata{}},
+	}}}
+	newProposal := func(ts time.Time) (proposal.Proposal, []byte) {
+		p := proposal.New(timestamp.NewContext(t.Context(), ts), 1, payload)
+		data, err := p.Encode()
+		require.NoError(t, err)
+		return p, data
+	}
+	requireApplied := func(p proposal.Proposal, data []byte) {
+		require.NoError(t, c.submitNormalEntryToStorage(data, &wg))
+		commit := <-commitC
+		require.Equal(t, p.ID, commit.Prop.ID)
+		commit.Done <- proposal.Result{}
+		wg.Wait()
+	}
+	requireRefused := func(p proposal.Proposal, data []byte) {
+		applied := c.tracker.Track(p.ID)
+		require.NoError(t, c.submitNormalEntryToStorage(data, &wg))
+		require.Empty(t, commitC)
+		res := <-applied
+		require.Equal(t, dsserr.Unavailable, stacktrace.GetCode(res.Error))
+	}
+
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	p1, data1 := newProposal(start)
+	requireApplied(p1, data1)
+
+	// A proposal committed twice is applied once.
+	require.NoError(t, c.submitNormalEntryToStorage(data1, &wg))
+	require.Empty(t, commitC)
+
+	// A proposal older than the window is refused.
+	old, oldData := newProposal(start.Add(-dedupWindow - time.Nanosecond))
+	requireRefused(old, oldData)
+
+	// A newer proposal prunes the ones out of the window and is applied.
+	p2, data2 := newProposal(start.Add(dedupWindow + dedupPruneInterval))
+	requireApplied(p2, data2)
+	require.NotContains(t, c.appliedProposals, p1.ID)
+	require.Contains(t, c.appliedProposals, p2.ID)
+	require.Equal(t, p2.Timestamp, c.newestProposal)
+
+	// A pruned proposal committed again is refused, not applied twice.
+	requireRefused(p1, data1)
 }
