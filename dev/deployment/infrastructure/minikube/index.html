@@ -586,6 +586,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#deployment-of-the-dss-infrastructure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployment of the DSS infrastructure
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2060,6 +2071,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#deployment-of-the-dss-infrastructure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployment of the DSS infrastructure
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2176,18 +2198,28 @@
 
 
 <h1 id="deploy-a-dss-instance-locally-on-minikube">Deploy a DSS instance locally on Minikube<a class="headerlink" href="#deploy-a-dss-instance-locally-on-minikube" title="Permanent link">¶</a></h1>
-<p>This section provide instructions to prepare a local minikube cluster.</p>
-<p>Minikube is going to take care of most of the work by spawning a local kubernetes cluster.</p>
+<p>This section provides instructions to prepare a local minikube cluster and to
+deploy the DSS infrastructure onto it.</p>
+<p>Minikube is going to take care of most of the work by spawning a local kubernetes cluster.
+The deployment is self-contained: nothing is exposed outside the cluster
+(no public IP, no public DNS, no external load balancer).  The datastore nodes
+and the DSS services address each other through in-cluster service names, and
+you reach the DSS gateway from your workstation with a kubectl port-forward
+(see <a href="../../services/">services deployment</a>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Only the raft store is supported for the moment</p>
+</div>
 <h2 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">¶</a></h2>
 <h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">¶</a></h3>
 <p>In addition to the <a href="../#prerequisites">general infrastructure prerequisites</a>, download &amp; install the following tools to your workstation:</p>
 <ol>
 <li>Install <a href="https://minikube.sigs.k8s.io/docs/start/">minikube</a> (First step only).</li>
+<li>Install <a href="https://developer.hashicorp.com/terraform/downloads">terraform</a>.</li>
 </ol>
 <h3 id="create-a-new-minikube-cluster">Create a new minikube cluster<a class="headerlink" href="#create-a-new-minikube-cluster" title="Permanent link">¶</a></h3>
 <ol>
 <li>Run <code>minikube start -p dss-local-cluster</code> to create a new cluster.</li>
-<li>Run <code>minikube tunnel -p dss-local-cluster</code> and keep it running to expose LoadBalancer services.</li>
 </ol>
 <p>If needed, you can change the name of the cluster (<code>dss-local-cluster</code> in this documentation) as needed. You may also deploy multiple cluster at the same time, using different names.</p>
 <h3 id="access-to-the-cluster">Access to the cluster<a class="headerlink" href="#access-to-the-cluster" title="Permanent link">¶</a></h3>
@@ -2198,6 +2230,27 @@
 <p>You can also use any other tool as needed. You can switch to the cluster's context by using the following command:</p>
 <ol>
 <li><code>kubectl config use-context dss-local-cluster</code></li>
+</ol>
+<h3 id="deployment-of-the-dss-infrastructure">Deployment of the DSS infrastructure<a class="headerlink" href="#deployment-of-the-dss-infrastructure" title="Permanent link">¶</a></h3>
+<ol>
+<li>Create a new folder in <code>/deploy/infrastructure/personal/</code> for the deployment named for example: <code>terraform-minikube-dss</code>.</li>
+<li>From <code>/deploy/infrastructure/modules/terraform-minikube-dss</code>, copy <code>main.tf</code>, <code>output.tf</code>, <code>variables.gen.tf</code> and <code>terraform.dev.example.tfvars</code> to the infrastructure personal folder.</li>
+<li>
+<p>In the infrastructure personal folder (e.g. <code>/deploy/infrastructure/personal/terraform-minikube-dss</code>):</p>
+<ol>
+<li>Rename <code>terraform.dev.example.tfvars</code> to <code>terraform.tfvars</code> and adapt it to your configuration (minikube profile name, number of nodes...).</li>
+<li>Check that the directory contains the following files:<ol>
+<li>main.tf</li>
+<li>output.tf</li>
+<li>terraform.tfvars</li>
+<li>variables.gen.tf</li>
+</ol>
+</li>
+</ol>
+<p>See <a href="https://github.com/interuss/dss/blob/master/deploy/infrastructure/modules/terraform-minikube-dss/TFVARS.gen.md">TFVARS.gen.md</a> for the full description of the module variables.
+4. In the folder, initialize terraform with <code>terraform init</code>, check the configuration with <code>terraform plan</code>, then deploy with <code>terraform apply</code>.</p>
+<p>The deployment generates a workspace in <code>/build/workspace/dss-local-cluster</code> (see <code>terraform output workspace_location</code>) holding the scripts to operate the cluster, and a Tanka environment in <code>/deploy/services/tanka/workspace/dss-local-cluster</code>.</p>
+</li>
 </ol>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">¶</a></h2>
 <p>Proceed to <a href="../../pooling/">pooling configuration</a>.</p>
@@ -2221,7 +2274,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 2, 2026 07:47:26 UTC">November 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 15, 2026 15:11:34 UTC">December 15, 2026</span>
   </span>
 
     
