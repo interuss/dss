@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"time"
 
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
@@ -117,7 +118,7 @@ func NewSetUssAvailabilityPayload(ussID string, params *restapi.SetUssAvailabili
 	}, nil
 }
 
-func executeGetUssAvailability(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeGetUssAvailability(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*getUssAvailabilityPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.GetUssAvailabilityOperationID)
@@ -145,7 +146,7 @@ func executeGetUssAvailability(ctx context.Context, repo repos.Repository, reque
 	}, nil
 }
 
-func executeSetUssAvailability(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeSetUssAvailability(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*setUssAvailabilityPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.SetUssAvailabilityOperationID)

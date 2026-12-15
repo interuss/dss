@@ -27,5 +27,6 @@ module "terraform-aws-dss" {
   node_count                   = 3
   should_init                  = true
   enable_scd                   = true
+  idle_timeout                 = var.idle_timeout
 }
 

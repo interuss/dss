@@ -22,10 +22,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// SaveOwnMetadata records the metadata of a DSS instance, replacing the previous one of the same locality.
 type SaveOwnMetadata struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Locality       string                 `protobuf:"bytes,1,opt,name=locality,proto3" json:"locality,omitempty"`
-	PublicEndpoint string                 `protobuf:"bytes,2,opt,name=public_endpoint,json=publicEndpoint,proto3" json:"public_endpoint,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identity of this DSS instance participating in the pool (locality).
+	Locality string `protobuf:"bytes,1,opt,name=locality,proto3" json:"locality,omitempty"`
+	// Public endpoint of this DSS instance.
+	PublicEndpoint string `protobuf:"bytes,2,opt,name=public_endpoint,json=publicEndpoint,proto3" json:"public_endpoint,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -74,6 +77,7 @@ func (x *SaveOwnMetadata) GetPublicEndpoint() string {
 	return ""
 }
 
+// GetDSSMetadata queries the current information for DSS instances participating in the pool.
 type GetDSSMetadata struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -110,15 +114,21 @@ func (*GetDSSMetadata) Descriptor() ([]byte, []int) {
 	return file_aux__aux__proto_rawDescGZIP(), []int{1}
 }
 
+// RecordHeartbeat records a new heartbeat from the DSS instance, replacing the previous one of the same locality and source.
 type RecordHeartbeat struct {
-	state                       protoimpl.MessageState `protogen:"open.v1"`
-	Locality                    string                 `protobuf:"bytes,1,opt,name=locality,proto3" json:"locality,omitempty"`
-	Source                      string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	Timestamp                   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identity of this DSS instance participating in the pool (locality).
+	Locality string `protobuf:"bytes,1,opt,name=locality,proto3" json:"locality,omitempty"`
+	// Source/trigger of this heartbeat.
+	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// Time at which heartbeat was registered.
+	Timestamp *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	// The time by which a new heartbeat should be registered for this DSS instance if the DSS instance operator's system is behaving correctly.
 	NextHeartbeatExpectedBefore *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=next_heartbeat_expected_before,json=nextHeartbeatExpectedBefore,proto3,oneof" json:"next_heartbeat_expected_before,omitempty"`
-	Reporter                    string                 `protobuf:"bytes,5,opt,name=reporter,proto3" json:"reporter,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	// Identity (via access token `sub` claim) of client reporting the heartbeat.
+	Reporter      string `protobuf:"bytes,5,opt,name=reporter,proto3" json:"reporter,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecordHeartbeat) Reset() {

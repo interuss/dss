@@ -24,50 +24,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type Member struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PeerUrl       string                 `protobuf:"bytes,1,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Member) Reset() {
-	*x = Member{}
-	mi := &file_snapshot_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Member) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Member) ProtoMessage() {}
-
-func (x *Member) ProtoReflect() protoreflect.Message {
-	mi := &file_snapshot_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Member.ProtoReflect.Descriptor instead.
-func (*Member) Descriptor() ([]byte, []int) {
-	return file_snapshot_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *Member) GetPeerUrl() string {
-	if x != nil {
-		return x.PeerUrl
-	}
-	return ""
-}
-
 // Snapshot wraps the application snapshot with the membership state.
 type Snapshot struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -78,14 +34,16 @@ type Snapshot struct {
 	//	*Snapshot_AuxSnapshot
 	//	*Snapshot_RidSnapshot
 	//	*Snapshot_ScdSnapshot
-	AppSnapshot   isSnapshot_AppSnapshot `protobuf_oneof:"app_snapshot"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AppSnapshot isSnapshot_AppSnapshot `protobuf_oneof:"app_snapshot"`
+	// Proposals applied within the deduplication window.
+	AppliedProposals []*AppliedProposal `protobuf:"bytes,6,rep,name=applied_proposals,json=appliedProposals,proto3" json:"applied_proposals,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Snapshot) Reset() {
 	*x = Snapshot{}
-	mi := &file_snapshot_proto_msgTypes[1]
+	mi := &file_snapshot_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -97,7 +55,7 @@ func (x *Snapshot) String() string {
 func (*Snapshot) ProtoMessage() {}
 
 func (x *Snapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_snapshot_proto_msgTypes[1]
+	mi := &file_snapshot_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -110,7 +68,7 @@ func (x *Snapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Snapshot.ProtoReflect.Descriptor instead.
 func (*Snapshot) Descriptor() ([]byte, []int) {
-	return file_snapshot_proto_rawDescGZIP(), []int{1}
+	return file_snapshot_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Snapshot) GetMembers() map[uint64]*Member {
@@ -161,6 +119,13 @@ func (x *Snapshot) GetScdSnapshot() *snapshotpb2.Snapshot {
 	return nil
 }
 
+func (x *Snapshot) GetAppliedProposals() []*AppliedProposal {
+	if x != nil {
+		return x.AppliedProposals
+	}
+	return nil
+}
+
 type isSnapshot_AppSnapshot interface {
 	isSnapshot_AppSnapshot()
 }
@@ -183,26 +148,81 @@ func (*Snapshot_RidSnapshot) isSnapshot_AppSnapshot() {}
 
 func (*Snapshot_ScdSnapshot) isSnapshot_AppSnapshot() {}
 
+type AppliedProposal struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Unix nanoseconds timestamp of the proposal.
+	Timestamp     int64 `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppliedProposal) Reset() {
+	*x = AppliedProposal{}
+	mi := &file_snapshot_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppliedProposal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppliedProposal) ProtoMessage() {}
+
+func (x *AppliedProposal) ProtoReflect() protoreflect.Message {
+	mi := &file_snapshot_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppliedProposal.ProtoReflect.Descriptor instead.
+func (*AppliedProposal) Descriptor() ([]byte, []int) {
+	return file_snapshot_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AppliedProposal) GetId() []byte {
+	if x != nil {
+		return x.Id
+	}
+	return nil
+}
+
+func (x *AppliedProposal) GetTimestamp() int64 {
+	if x != nil {
+		return x.Timestamp
+	}
+	return 0
+}
+
 var File_snapshot_proto protoreflect.FileDescriptor
 
 const file_snapshot_proto_rawDesc = "" +
 	"\n" +
-	"\x0esnapshot.proto\x12\x17dss.raftstore.consensus\x1a\x1caux_/snapshot/snapshot.proto\x1a\x1brid/snapshot/snapshot.proto\x1a\x1bscd/snapshot/snapshot.proto\"#\n" +
-	"\x06Member\x12\x19\n" +
-	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\"\x9f\x04\n" +
+	"\x0esnapshot.proto\x12\x17dss.raftstore.consensus\x1a\x1caux_/snapshot/snapshot.proto\x1a\vgroup.proto\x1a\x1brid/snapshot/snapshot.proto\x1a\x1bscd/snapshot/snapshot.proto\"\xf6\x04\n" +
 	"\bSnapshot\x12H\n" +
 	"\amembers\x18\x01 \x03(\v2..dss.raftstore.consensus.Snapshot.MembersEntryR\amembers\x12H\n" +
 	"\aremoved\x18\x02 \x03(\v2..dss.raftstore.consensus.Snapshot.RemovedEntryR\aremoved\x12;\n" +
 	"\faux_snapshot\x18\x03 \x01(\v2\x16.aux.snapshot.SnapshotH\x00R\vauxSnapshot\x12;\n" +
 	"\frid_snapshot\x18\x04 \x01(\v2\x16.rid.snapshot.SnapshotH\x00R\vridSnapshot\x12;\n" +
-	"\fscd_snapshot\x18\x05 \x01(\v2\x16.scd.snapshot.SnapshotH\x00R\vscdSnapshot\x1a[\n" +
+	"\fscd_snapshot\x18\x05 \x01(\v2\x16.scd.snapshot.SnapshotH\x00R\vscdSnapshot\x12U\n" +
+	"\x11applied_proposals\x18\x06 \x03(\v2(.dss.raftstore.consensus.AppliedProposalR\x10appliedProposals\x1a[\n" +
 	"\fMembersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x125\n" +
 	"\x05value\x18\x02 \x01(\v2\x1f.dss.raftstore.consensus.MemberR\x05value:\x028\x01\x1a[\n" +
 	"\fRemovedEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x125\n" +
 	"\x05value\x18\x02 \x01(\v2\x1f.dss.raftstore.consensus.MemberR\x05value:\x028\x01B\x0e\n" +
-	"\fapp_snapshotB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\fapp_snapshot\"?\n" +
+	"\x0fAppliedProposal\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\fR\x02id\x12\x1c\n" +
+	"\ttimestamp\x18\x02 \x01(\x03R\ttimestampB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_snapshot_proto_rawDescOnce sync.Once
@@ -218,13 +238,14 @@ func file_snapshot_proto_rawDescGZIP() []byte {
 
 var file_snapshot_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_snapshot_proto_goTypes = []any{
-	(*Member)(nil),               // 0: dss.raftstore.consensus.Member
-	(*Snapshot)(nil),             // 1: dss.raftstore.consensus.Snapshot
+	(*Snapshot)(nil),             // 0: dss.raftstore.consensus.Snapshot
+	(*AppliedProposal)(nil),      // 1: dss.raftstore.consensus.AppliedProposal
 	nil,                          // 2: dss.raftstore.consensus.Snapshot.MembersEntry
 	nil,                          // 3: dss.raftstore.consensus.Snapshot.RemovedEntry
 	(*snapshotpb.Snapshot)(nil),  // 4: aux.snapshot.Snapshot
 	(*snapshotpb1.Snapshot)(nil), // 5: rid.snapshot.Snapshot
 	(*snapshotpb2.Snapshot)(nil), // 6: scd.snapshot.Snapshot
+	(*Member)(nil),               // 7: dss.raftstore.consensus.Member
 }
 var file_snapshot_proto_depIdxs = []int32{
 	2, // 0: dss.raftstore.consensus.Snapshot.members:type_name -> dss.raftstore.consensus.Snapshot.MembersEntry
@@ -232,13 +253,14 @@ var file_snapshot_proto_depIdxs = []int32{
 	4, // 2: dss.raftstore.consensus.Snapshot.aux_snapshot:type_name -> aux.snapshot.Snapshot
 	5, // 3: dss.raftstore.consensus.Snapshot.rid_snapshot:type_name -> rid.snapshot.Snapshot
 	6, // 4: dss.raftstore.consensus.Snapshot.scd_snapshot:type_name -> scd.snapshot.Snapshot
-	0, // 5: dss.raftstore.consensus.Snapshot.MembersEntry.value:type_name -> dss.raftstore.consensus.Member
-	0, // 6: dss.raftstore.consensus.Snapshot.RemovedEntry.value:type_name -> dss.raftstore.consensus.Member
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1, // 5: dss.raftstore.consensus.Snapshot.applied_proposals:type_name -> dss.raftstore.consensus.AppliedProposal
+	7, // 6: dss.raftstore.consensus.Snapshot.MembersEntry.value:type_name -> dss.raftstore.consensus.Member
+	7, // 7: dss.raftstore.consensus.Snapshot.RemovedEntry.value:type_name -> dss.raftstore.consensus.Member
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_snapshot_proto_init() }
@@ -246,7 +268,8 @@ func file_snapshot_proto_init() {
 	if File_snapshot_proto != nil {
 		return
 	}
-	file_snapshot_proto_msgTypes[1].OneofWrappers = []any{
+	file_group_proto_init()
+	file_snapshot_proto_msgTypes[0].OneofWrappers = []any{
 		(*Snapshot_AuxSnapshot)(nil),
 		(*Snapshot_RidSnapshot)(nil),
 		(*Snapshot_ScdSnapshot)(nil),

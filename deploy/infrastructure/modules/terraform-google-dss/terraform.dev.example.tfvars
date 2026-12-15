@@ -13,25 +13,26 @@ db_hostname_suffix           = "db.interuss.example.com"
 
 # Kubernetes configuration
 cluster_name                    = "dss-dev-w6a"
-kubernetes_version              = 1.32
+kubernetes_version              = 1.36
 node_count                      = 3
 google_machine_type             = "e2-medium"
 google_kubernetes_storage_class = "standard"
 
 # DSS configuration
-image             = "docker.io/interuss/dss:latest"
+image             = "docker.io/interuss/dss:v0.25.0" # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
 image_pull_secret = ""
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
+idle_timeout = "620s" # Greater than the 600s backend keepalive timeout of the Google Cloud load balancer.
 
 # Datastore
 datastore_type = "cockroachdb"
 
 # CockroachDB
 crdb_image_tag      = "v24.1.3"
-crdb_cluster_name   = "interuss_example"
-locality            = "interuss_dss-dev-w6a"
+crdb_cluster_name   = "interuss-example"
+locality            = "zone=interuss_dss-dev-w6a"
 crdb_external_nodes = []
 should_init         = true
 

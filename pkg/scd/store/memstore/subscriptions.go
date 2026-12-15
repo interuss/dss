@@ -3,11 +3,11 @@ package memstore
 import (
 	"context"
 	"iter"
-	"maps"
 	"slices"
 	"time"
 
 	"github.com/golang/geo/s2"
+	dsserr "github.com/interuss/dss/pkg/errors"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/timestamp"
@@ -24,20 +24,18 @@ func (rec *subscriptionRecord) toModel() *scdmodels.Subscription {
 		NotifyForOperationalIntents: rec.NotifyForOperationalIntents,
 		NotifyForConstraints:        rec.NotifyForConstraints,
 		ImplicitSubscription:        rec.ImplicitSubscription,
-		CellsVolume4D: &dssmodels.CellsVolume4D{
-			StartTime: new(rec.StartTime),
-			EndTime:   new(rec.EndTime),
-			Cells:     slices.Clone(rec.Cells),
-		},
+		StartTime:                   new(rec.StartTime),
+		EndTime:                     new(rec.EndTime),
+		Cells:                       slices.Clone(rec.Cells),
 	}
 }
 
 // subscriptionsInCellsVolume yields the subscriptions intersecting cellsVolume.
-func (r *repo) subscriptionsInCellsVolume(cellsVolume *dssmodels.CellsVolume4D) iter.Seq[*subscriptionRecord] {
+func (r *repo) subscriptionsInCellsVolume(cellsVolume dssmodels.CellsVolume4D) iter.Seq[*subscriptionRecord] {
 	want := cellSet(cellsVolume.Cells)
 
 	return func(yield func(*subscriptionRecord) bool) {
-		for _, rec := range r.state.Subscriptions {
+		for _, rec := range r.state.Subscriptions.All() {
 			if !overlaps(rec.Cells, want) {
 				continue
 			}
@@ -51,22 +49,25 @@ func (r *repo) subscriptionsInCellsVolume(cellsVolume *dssmodels.CellsVolume4D) 
 	}
 }
 
-func (r *repo) SearchSubscriptions(_ context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (r *repo) SearchSubscriptions(_ context.Context, cellsVolume dssmodels.CellsVolume4D, manager dssmodels.Manager) ([]*scdmodels.Subscription, error) {
 	subscriptions := r.subscriptionsInCellsVolume(cellsVolume)
 
 	var out []*scdmodels.Subscription
 	for rec := range subscriptions {
+		if rec.Manager != manager {
+			continue
+		}
 		out = append(out, rec.toModel())
 
-		if len(out) >= dssmodels.MaxResultLimit { // mirror SQL "LIMIT MaxResultLimit"
-			break
+		if len(out) > dssmodels.MaxResultLimit {
+			return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d subscriptions match", dssmodels.MaxResultLimit)
 		}
 	}
 	return out, nil
 }
 
 func (r *repo) GetSubscription(_ context.Context, id dssmodels.ID) (*scdmodels.Subscription, error) {
-	rec, ok := r.state.Subscriptions[id]
+	rec, ok := r.state.Subscriptions.Get(id)
 	if !ok {
 		return nil, nil
 	}
@@ -93,15 +94,15 @@ func (r *repo) UpsertSubscription(ctx context.Context, s *scdmodels.Subscription
 		Cells:                       slices.Clone(s.Cells),
 		UpdatedAt:                   now,
 	}
-	r.state.Subscriptions[s.ID] = rec
+	r.state.Subscriptions.Set(s.ID, rec)
 	return rec.toModel(), nil
 }
 
 func (r *repo) DeleteSubscription(_ context.Context, id dssmodels.ID) error {
-	if _, ok := r.state.Subscriptions[id]; !ok {
+	if _, ok := r.state.Subscriptions.Get(id); !ok {
 		return stacktrace.NewError("Attempted to delete non-existent Subscription")
 	}
-	delete(r.state.Subscriptions, id)
+	r.state.Subscriptions.Delete(id)
 	// Delete any operational intents referencing the subscription.
 	// Mirrors the behavior of the sql store, which has a foreign key constraint with cascade delete.
 	r.deleteOperationalIntentsOfSubscriptions([]dssmodels.ID{id})
@@ -114,26 +115,27 @@ func (r *repo) deleteOperationalIntentsOfSubscriptions(ids []dssmodels.ID) {
 	for _, id := range ids {
 		deleted[id] = struct{}{}
 	}
-	maps.DeleteFunc(r.state.OperationalIntents, func(_ dssmodels.ID, rec *operationalIntentRecord) bool {
+	for id, rec := range r.state.OperationalIntents.All() {
 		if rec.SubscriptionID == nil {
-			return false
+			continue
 		}
-		_, ok := deleted[*rec.SubscriptionID]
-		return ok
-	})
+		if _, ok := deleted[*rec.SubscriptionID]; ok {
+			r.state.OperationalIntents.Delete(id)
+		}
+	}
 }
 
-func (r *repo) IncrementNotificationIndicesForOperationalIntents(_ context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (r *repo) IncrementNotificationIndicesForOperationalIntents(_ context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
 	return r.incrementNotificationIndices(cellsVolume, func(rec *subscriptionRecord) bool { return rec.NotifyForOperationalIntents })
 }
 
-func (r *repo) IncrementNotificationIndicesForConstraints(_ context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (r *repo) IncrementNotificationIndicesForConstraints(_ context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
 	return r.incrementNotificationIndices(cellsVolume, func(rec *subscriptionRecord) bool { return rec.NotifyForConstraints })
 }
 
 // incrementNotificationIndices increments the notification index of each subscription
 // intersecting cellsVolume and asking for the notifications selected by notified.
-func (r *repo) incrementNotificationIndices(cellsVolume *dssmodels.CellsVolume4D, notified func(*subscriptionRecord) bool) ([]*scdmodels.Subscription, error) {
+func (r *repo) incrementNotificationIndices(cellsVolume dssmodels.CellsVolume4D, notified func(*subscriptionRecord) bool) ([]*scdmodels.Subscription, error) {
 	subscriptions := r.subscriptionsInCellsVolume(cellsVolume)
 
 	var out []*scdmodels.Subscription
@@ -141,7 +143,9 @@ func (r *repo) incrementNotificationIndices(cellsVolume *dssmodels.CellsVolume4D
 		if !notified(rec) {
 			continue
 		}
+		rec = rec.clone()
 		rec.NotificationIndex++
+		r.state.Subscriptions.Set(rec.ID, rec)
 		out = append(out, rec.toModel())
 	}
 	return out, nil
@@ -165,5 +169,5 @@ func (r *repo) DeleteExpiredSubscriptions(_ context.Context, threshold time.Time
 }
 
 func (r *repo) CountSubscriptions(_ context.Context) (int64, error) {
-	return int64(len(r.state.Subscriptions)), nil
+	return int64(r.state.Subscriptions.Len()), nil
 }

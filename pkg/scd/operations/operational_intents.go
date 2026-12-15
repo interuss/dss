@@ -133,7 +133,7 @@ func decodeDeleteOIR(payload *raftpb.Payload) (dssstore.OperationRequest, error)
 
 // executeDeleteOperationalIntentReference deletes a single operational intent ref for a given ID
 // at the specified version.
-func executeDeleteOperationalIntentReference(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteOperationalIntentReference(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteOIRPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.DeleteOperationalIntentReferenceOperationID)
@@ -263,7 +263,7 @@ func decodeGetOIR(payload *raftpb.Payload) (dssstore.OperationRequest, error) {
 	return decoded, nil
 }
 
-func executeGetOperationalIntentReference(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeGetOperationalIntentReference(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*getOIRPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.GetOperationalIntentReferenceOperationID)
@@ -288,7 +288,7 @@ func executeGetOperationalIntentReference(ctx context.Context, repo repos.Reposi
 }
 
 type queryOIRsPayload struct {
-	AreaOfInterest *dssmodels.CellsVolume4D
+	AreaOfInterest dssmodels.CellsVolume4D
 	Manager        dssmodels.Manager
 }
 
@@ -297,7 +297,7 @@ func (p *queryOIRsPayload) OperationID() string {
 }
 
 // NewQueryOIRsPayload builds the payload for an Operational Intent References query.
-func NewQueryOIRsPayload(areaOfInterest *dssmodels.CellsVolume4D, manager dssmodels.Manager) dssstore.OperationRequest {
+func NewQueryOIRsPayload(areaOfInterest dssmodels.CellsVolume4D, manager dssmodels.Manager) dssstore.OperationRequest {
 	return &queryOIRsPayload{AreaOfInterest: areaOfInterest, Manager: manager}
 }
 
@@ -305,9 +305,6 @@ func encodeQueryOIRs(request dssstore.OperationRequest) (*raftpb.Payload, error)
 	payload, ok := request.(*queryOIRsPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QueryOperationalIntentReferencesOperationID)
-	}
-	if payload.AreaOfInterest == nil {
-		return nil, stacktrace.NewError("missing area of interest")
 	}
 	return ProposalPayload(&scdpb.Payload{Payload: &scdpb.Payload_QueryOperationalIntentReferencesOperation{
 		QueryOperationalIntentReferencesOperation: &scdpb.QueryOperationalIntentReferencesOperation{
@@ -325,12 +322,12 @@ func decodeQueryOIRs(payload *raftpb.Payload) (dssstore.OperationRequest, error)
 	if req.GetAreaOfInterest() == nil {
 		return nil, stacktrace.NewError("missing area of interest")
 	}
-	decoded := &queryOIRsPayload{AreaOfInterest: new(dssmodels.CellsVolume4D), Manager: dssmodels.Manager(req.GetManager())}
+	decoded := &queryOIRsPayload{Manager: dssmodels.Manager(req.GetManager())}
 	decoded.AreaOfInterest.FromProto(req.GetAreaOfInterest())
 	return decoded, nil
 }
 
-func executeQueryOperationalIntentReferences(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeQueryOperationalIntentReferences(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*queryOIRsPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QueryOperationalIntentReferencesOperationID)
@@ -405,7 +402,7 @@ type validOIRParams struct {
 	OVN                  scdmodels.OVN
 	NewOVN               scdmodels.OVN
 	State                scdmodels.OperationalIntentState
-	Volume               *dssmodels.CellsVolume4D
+	Volume               dssmodels.CellsVolume4D
 	SubscriptionID       dssmodels.ID
 	USSBaseURL           string
 	ImplicitSubscription struct {
@@ -423,9 +420,6 @@ func (vp *validOIRParams) toProto() (*scdpb.OperationalIntentParams, error) {
 	id, err := vp.ID.ToProto()
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "invalid OperationalIntent ID")
-	}
-	if vp.Volume == nil {
-		return nil, stacktrace.NewError("missing volume of OperationalIntent %s", vp.ID)
 	}
 	state, err := vp.State.ToProto()
 	if err != nil {
@@ -469,7 +463,6 @@ func (vp *validOIRParams) fromProto(pb *scdpb.OperationalIntentParams) error {
 	if pb.GetVolume() == nil {
 		return stacktrace.NewError("missing volume of OperationalIntent %s", decoded.ID)
 	}
-	decoded.Volume = new(dssmodels.CellsVolume4D)
 	decoded.Volume.FromProto(pb.GetVolume())
 	if err := decoded.NewOVN.FromProto(pb.GetNewOvn()); err != nil {
 		return err
@@ -614,9 +607,6 @@ func validateAndReturnOIRUpsertParams(
 		return nil, stacktrace.Propagate(err, "Invalid extents")
 	}
 
-	if ovn == "" && params.State != restapi.OperationalIntentState_Accepted {
-		return nil, stacktrace.NewError("Invalid state for initial version: `%s`", params.State)
-	}
 	valid.OVN = scdmodels.OVN(ovn)
 
 	if params.RequestedOvnSuffix != nil {
@@ -978,7 +968,7 @@ type PutOperationalIntentReferenceResult struct {
 
 // executePutOperationalIntentReference inserts or updates an Operational Intent.
 // If the ovn argument is empty (""), it will attempt to create a new Operational Intent.
-func executePutOperationalIntentReference(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executePutOperationalIntentReference(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(oirPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.CreateOperationalIntentReferenceOperationID)
@@ -1090,7 +1080,7 @@ func executePutOperationalIntentReference(ctx context.Context, repo repos.Reposi
 		}
 	}
 
-	var notifyCellsVol4D *dssmodels.CellsVolume4D
+	var notifyCellsVol4D dssmodels.CellsVolume4D
 	if old == nil {
 		notifyCellsVol4D = validParams.Volume
 	} else {

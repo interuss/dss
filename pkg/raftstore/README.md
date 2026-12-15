@@ -5,10 +5,10 @@
 ## Key assumptions
 
 - **Single Raft group:** Each service (aux, rid, scd) is backed by exactly one Raft group (one [`Consensus`](consensus/consensus.go) instance). There is no sharding or partitioning of data across multiple groups for now.
-- **Single listener:** The Raft groups of a DSS node share one `rafthttp` listener ([consensus/listener.go](consensus/listener.go)), on the port of the node's `--raft_peer_url`. Each group has its own cluster ID, derived from `--raft_cluster_id` and the group name, which is used to route the requests to the right group. The listener is started by the process before any group is created and lives as long as the process, whether or not groups are registered on it.
-- **Persistent log:** The Raft log and snapshots are durable: each node writes its entries to a [write-ahead log (WAL)](https://pkg.go.dev/go.etcd.io/etcd/server/v3/storage/wal) and periodically persists snapshots to disk ([consensus/storage.go](consensus/storage.go)), so a node can restart and rejoin the cluster by replaying its own WAL. The log consists of a series of Raft proposals (see the data model section below), and snapshots are serialized representations of the in-memory store.
+- **Single listener:** The Raft groups of a DSS node share one `rafthttp` listener ([transport/listener.go](transport/listener.go)), on the port of the node's `--raft_peer_url`. Each group has its own cluster ID, derived from `--raft_cluster_id` and the group name, which is used to route the requests to the right group. The listener is started by the process before any group is created and lives as long as the process, whether or not groups are registered on it.
+- **Persistent log:** The Raft log and snapshots are durable: each node writes its entries to a [write-ahead log (WAL)](https://pkg.go.dev/go.etcd.io/etcd/server/v3/storage/wal) and periodically persists snapshots to disk ([consensus/storage/storage.go](consensus/storage/storage.go)), so a node can restart and rejoin the cluster by replaying its own WAL. The log consists of a series of Raft proposals (see the data model section below), and snapshots are serialized representations of the in-memory store.
 - **In-memory data projection:** The application state machine derived from the committed log (i.e. ISAs, subscriptions, operational intents, etc.) lives in-memory. It is not persisted but rather reconstructed by replaying the log / snapshot on startup.
-- **Data model:** Each service (`rid`, `scd`, `aux_`) defines its own request/response structs. During replication, they are wrapped in a [`Proposal`](consensus/proposal.go), which carries metadata (an ID, the originating node, and a timestamp for determinism) with a protobuf `Payload` (see [`interfaces/raft`](../../interfaces/raft)). [`pkg/raftstore/store.go`](store.go) replicates the `Proposal` through Raft and, once committed, the service specific raftstore implementation interprets its `Payload` and applies the resulting change to its own in-memory store.
+- **Data model:** Each service (`rid`, `scd`, `aux_`) defines its own request/response structs. During replication, they are wrapped in a [`Proposal`](consensus/proposal/proposal.go), which carries metadata (an ID, the originating node, and a timestamp for determinism) with a protobuf `Payload` (see [`interfaces/raft`](../../interfaces/raft)). [`pkg/raftstore/store.go`](store.go) replicates the `Proposal` through Raft and, once committed, the service specific raftstore implementation interprets its `Payload` and applies the resulting change to its own in-memory store.
 
 ## Node authentication
 
@@ -31,11 +31,9 @@ Raft nodes authenticate each other with mutual TLS, configured by these three fl
 ### Logs and metrics
 
 With `--log_level debug`, a node logs its certificate and every CA of the bundle when it starts, with their expiry. A warning is logged if any of the CAs in the bundle has already expired. Each connection rejected during the TLS handshake is logged as the warning `raft: tls handshake failure`, with the reason, the peer address, the error and, when the peer presented a certificate, its subject, issuer and expiry. A peer retries many times per second, so each reason is logged at most once every 5 seconds, with `duplicates_removed` set to the number of failures not logged since for this specific reason. The metric below counts every rejection.
-
 | Reason              | Meaning                                                  |
 | ------------------- | -------------------------------------------------------- |
 | `not_tls`           | The peer does not use TLS                                |
-| `closed`            | The peer closed the connection during the handshake      |
 | `remote_rejected`   | The peer does not trust the certificate of this node     |
 | `unknown_authority` | The peer certificate is not signed by a CA of the bundle |
 | `invalid_date`      | The peer certificate has expired or is not valid yet     |
@@ -66,7 +64,7 @@ Most of the concepts defined below come from the Raft consensus algorithm itself
 - **Term:** A monotonically increasing number that identifies a "leadership epoch". It is incremented on every election.
 - **Log:** The ordered, append-only sequence of entries maintained by Raft. It is the source of truth from which the application state machine is derived. The Raft algorithm makes sure every node's log ends up identical.
 - **Entry:** An item of the log with a given index and term. An entry can be a normal entry carrying a Proposal or a configuration change entry, which alters cluster membership instead of application state.
-- **Proposal:** The data being replicated through a normal entry (see [`consensus/proposal.go`](consensus/proposal.go)).
+- **Proposal:** The data being replicated through a normal entry (see [`consensus/proposal/proposal.go`](consensus/proposal/proposal.go)).
 - **Proposing:** The act of a node asking Raft to append a Proposal to the log (`node.Propose`). Proposing does not mean it's been accepted yet. It still has to be committed.
 - **Committed entry:** An entry becomes committed once a quorum (majority) of nodes has durably persisted it. `node.Ready()` surfaces newly committed entries so the node can act on them.
 - **Applied entry:** An entry transitions from being committed to applied once the node has executed its effects on its state (application or configuration state).
@@ -88,8 +86,7 @@ A Raft group is formed through the [admin API](../../interfaces/admin/admin.yaml
 
 - **Identity:** A DSS node is identified by its `--raft_peer_url`, which must be unique within the cluster. On its first start, the node generates a random ID per group and records it in the metadata of the group's WAL. The node keeps this ID across restarts. IDs are random 64-bit numbers, so a collision within a group is unlikely. If it happens, adding a node whose ID is already used by a member or by a removed node is rejected (see Validation), and the node keeps waiting. Restarting it with an empty `--raft_datadir`, which holds no Raft state while it waits, generates a new ID.
 - **Startup:** A node with Raft state restarts as a member. A node without Raft state waits (`GET /admin/v1/raft/groups/{group_name}/this_node` reports its state) to be added to a running group or to bootstrap a new one. A waiting or removed node rejects the requests to the group.
-- **Bootstrapping:** `POST /admin/v1/raft/groups` on a waiting node creates a new group with this node as its only member. The other nodes are then added to it. Bootstrapping should only be done on one 
-node. Attempting this action on multiple nodes will create independent Raft groups.
+- **Bootstrapping:** `POST /admin/v1/raft/groups` on a waiting node creates a new group with this node and the waiting nodes at the listed URLs as its initial voters. Other nodes can then be added to it. Bootstrapping should only be done on one node. Attempting this action on multiple nodes will create independent Raft groups.
 - **Joining:** A node is started, then added with `POST /admin/v1/raft/groups/{group_name}/members` sent to a member, with the URL of the node. The member reads the ID of the node from the node itself, on its Raft listener, and rejects a node that is unreachable, not waiting, or not running this group in this cluster. The node learns the configuration and the application state of the group from the leader.
 - **Replacing:** Replacing a node at the same URL is not supported yet. A node that lost its data directory starts with a new ID, and its old ID still uses its URL. With 4 voters or more, its old ID is removed, then the node is added. A group of 3 voters cannot go below the minimum: the node must be restarted with a different `--raft_peer_url` and added before its old ID is removed.
 - **Validation:** A configuration change is validated when it is proposed, to fail fast, and again by every node when it is applied. The following changes are rejected:
@@ -104,7 +101,3 @@ node. Attempting this action on multiple nodes will create independent Raft grou
 Expired entities are deleted by cleanup jobs run by the leader of each Raft group which regularly issues a `DeleteExpiredRepoCall` repository request with per-store parameters (TTL and limit). The parameters are passed by the proposer to ensure deterministic behavior.
 
 The eviction settings can be read, along with the last cleanup job, with `GET /admin/v1/raft/groups/{group_name}/eviction` and replaced with `PUT /admin/v1/raft/groups/{group_name}/eviction/config`, and a job can run on demand with `POST /admin/v1/raft/groups/{group_name}/eviction/runs`. The `dssctl raft evict` command can be used to interact with the API.
-
-## Future Work
-
-- **No background WAL cleanup:** Old, WAL segment files that are no longer needed are unlocked (`ReleaseLockTo`) but not actively deleted by a cleanup goroutine yet. See the `TODO` in [consensus/storage.go](consensus/storage.go).

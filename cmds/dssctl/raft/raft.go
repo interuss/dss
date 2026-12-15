@@ -23,5 +23,5 @@ in which case it can be retried for the failed groups only with --groups.`,
 
 func init() {
 	raftgroup.RegisterFlags(RaftCmd.PersistentFlags())
-	RaftCmd.AddCommand(bootstrapCmd, addCmd, removeCmd, listCmd, nodeCmd, evict.Cmd)
+	RaftCmd.AddCommand(bootstrapCmd, addCmd, removeCmd, promoteCmd, demoteCmd, listCmd, nodeCmd, evict.Cmd)
 }

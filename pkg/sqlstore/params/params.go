@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/interuss/stacktrace"
@@ -66,14 +65,6 @@ func init() {
 // GetConnectParameters returns a ConnectParameters instance that gets populated from well-known CLI flags.
 func GetConnectParameters() ConnectParameters {
 	return connectParameters
-}
-
-func parseIntOrDefault(port string, defaultPort int64) int64 {
-	p, err := strconv.ParseInt(port, 10, 16)
-	if err != nil {
-		p = defaultPort
-	}
-	return p
 }
 
 // formatDSN constructs a DSN string from a key value map.

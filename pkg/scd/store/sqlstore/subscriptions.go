@@ -70,7 +70,7 @@ func (c *repo) fetchSubscriptions(ctx context.Context, q dsssql.Queryable, query
 	var cids []int64
 	for rows.Next() {
 		var (
-			s         = &scdmodels.Subscription{CellsVolume4D: &dssmodels.CellsVolume4D{}}
+			s         = &scdmodels.Subscription{}
 			updatedAt time.Time
 			version   int
 		)
@@ -258,7 +258,7 @@ func (c *repo) DeleteSubscription(ctx context.Context, id dssmodels.ID) error {
 }
 
 // Implements SubscriptionStore.SearchSubscriptions
-func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume dssmodels.CellsVolume4D, manager dssmodels.Manager) ([]*scdmodels.Subscription, error) {
 	var (
 		query = fmt.Sprintf(`
 			SELECT
@@ -271,7 +271,9 @@ func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume *dssmodels.C
 					COALESCE(starts_at <= $3, true)
 				AND
 					COALESCE(ends_at >= $2, true)
-				LIMIT $4`, subscriptionFieldsWithPrefix)
+				AND
+					owner = $4
+				LIMIT $5`, subscriptionFieldsWithPrefix)
 	)
 
 	if len(cellsVolume.Cells) == 0 {
@@ -279,7 +281,7 @@ func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume *dssmodels.C
 	}
 
 	subscriptions, err := c.fetchSubscriptions(
-		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, dssmodels.MaxResultLimit)
+		ctx, c.q, query, dsssql.CellUnionToCellIds(cellsVolume.Cells), cellsVolume.StartTime, cellsVolume.EndTime, manager, dssmodels.MaxResultLimit)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Unable to fetch Subscriptions")
 	}
@@ -290,7 +292,7 @@ func (c *repo) SearchSubscriptions(ctx context.Context, cellsVolume *dssmodels.C
 // IncrementNotificationIndicesForOperationalIntents finds the Subscriptions in cellsVolume that
 // want operational intent notifications, increments their notification index and returns
 // them with the new index..
-func (c *repo) IncrementNotificationIndicesForOperationalIntents(ctx context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (c *repo) IncrementNotificationIndicesForOperationalIntents(ctx context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
 
 	var query string
 
@@ -339,7 +341,7 @@ func (c *repo) IncrementNotificationIndicesForOperationalIntents(ctx context.Con
 // IncrementNotificationIndicesForConstraints finds the Subscriptions in cellsVolume that want
 // constraint notifications, increments their notification index and returns them with the
 // new index.
-func (c *repo) IncrementNotificationIndicesForConstraints(ctx context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
+func (c *repo) IncrementNotificationIndicesForConstraints(ctx context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.Subscription, error) {
 
 	var query string
 

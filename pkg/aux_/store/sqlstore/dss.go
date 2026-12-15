@@ -10,32 +10,16 @@ import (
 )
 
 func (r *repo) SaveOwnMetadata(ctx context.Context, locality string, publicEndpoint string) error {
-	var exists bool
-
-	if err := r.QueryRow(ctx, "SELECT EXISTS (SELECT * FROM pool_participants WHERE locality = $1)", locality).Scan(&exists); err != nil {
-		return stacktrace.Propagate(err, "Error checking metadata existence")
-	}
-
-	if exists {
-		q, err := r.Query(ctx, "UPDATE pool_participants SET public_endpoint = $2, updated_at = transaction_timestamp() WHERE locality = $1", locality, publicEndpoint)
-		q.Close()
-
-		if err != nil {
-			return stacktrace.Propagate(err, "Error updating metadata")
-		}
-
-	} else {
-
-		q, err := r.Query(ctx, "INSERT INTO pool_participants (locality, public_endpoint, updated_at) VALUES ($1, $2, transaction_timestamp())", locality, publicEndpoint)
-		q.Close()
-
-		if err != nil {
-			return stacktrace.Propagate(err, "Error updating metadata")
-		}
+	_, err := r.Exec(ctx, `
+		INSERT INTO pool_participants (locality, public_endpoint, updated_at)
+		VALUES ($1, $2, transaction_timestamp())
+		ON CONFLICT (locality) DO UPDATE
+			SET public_endpoint = $2, updated_at = transaction_timestamp()`, locality, publicEndpoint)
+	if err != nil {
+		return stacktrace.Propagate(err, "Error updating metadata")
 	}
 
 	return nil
-
 }
 
 func (r *repo) GetDSSMetadata(ctx context.Context) ([]*auxmodels.DSSMetadata, error) {
@@ -89,32 +73,16 @@ func (r *repo) GetDSSMetadata(ctx context.Context) ([]*auxmodels.DSSMetadata, er
 }
 
 func (r *repo) RecordHeartbeat(ctx context.Context, heartbeat auxmodels.Heartbeat) error {
-	var exists bool
-
-	if err := r.QueryRow(ctx, "SELECT EXISTS (SELECT * FROM heartbeats WHERE locality = $1 AND source = $2)", heartbeat.Locality, heartbeat.Source).Scan(&exists); err != nil {
-		return stacktrace.Propagate(err, "Error checking heartbeat existence")
-	}
-
-	if exists {
-		q, err := r.Query(ctx, "UPDATE heartbeats SET timestamp = $3, next_expected_timestamp = $4, reporter = $5 WHERE locality = $1 AND source = $2", heartbeat.Locality, heartbeat.Source, heartbeat.Timestamp, heartbeat.NextHeartbeatExpectedBefore, heartbeat.Reporter)
-		q.Close()
-
-		if err != nil {
-			return stacktrace.Propagate(err, "Error updating heartbeats")
-		}
-
-	} else {
-		q, err := r.Query(ctx, "INSERT INTO heartbeats (locality, source, timestamp, next_expected_timestamp, reporter) VALUES ($1, $2, $3, $4, $5)", heartbeat.Locality, heartbeat.Source, heartbeat.Timestamp, heartbeat.NextHeartbeatExpectedBefore, heartbeat.Reporter)
-
-		q.Close()
-
-		if err != nil {
-			return stacktrace.Propagate(err, "Error updating heartbeats")
-		}
+	_, err := r.Exec(ctx, `
+		INSERT INTO heartbeats (locality, source, timestamp, next_expected_timestamp, reporter)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (locality, source) DO UPDATE
+			SET timestamp = $3, next_expected_timestamp = $4, reporter = $5`, heartbeat.Locality, heartbeat.Source, heartbeat.Timestamp, heartbeat.NextHeartbeatExpectedBefore, heartbeat.Reporter)
+	if err != nil {
+		return stacktrace.Propagate(err, "Error updating heartbeats")
 	}
 
 	return nil
-
 }
 
 // GetDSSAirspaceRepresentationID gets the ID of the common DSS Airspace Representation the sqlstore represents.

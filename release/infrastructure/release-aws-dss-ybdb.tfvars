@@ -20,13 +20,10 @@ image = "$IMAGE"
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
-should_init = true
+should_init  = true
+idle_timeout = "360s"
 
-# CockroachDB
-crdb_image_tag      = "v24.1.3"
-crdb_cluster_name   = "interuss-example"
-locality            = "interuss_dss-aws-ue2"
-crdb_external_nodes = []
+locality = "zone=interuss_dss-aws-ue2"
 
 datastore_type = "yugabyte"
 

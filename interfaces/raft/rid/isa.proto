@@ -9,23 +9,31 @@ option go_package = "github.com/interuss/dss/pkg/pb/ridpb";
 
 message IdentificationServiceArea {
     bytes id = 1;
+    // Base URL for the USS's implementation of the USS API, including the GET flights and GET flights/{id}/details endpoints
+    // where flight information can be obtained.
     string url = 2;
     string owner = 3;
+    // Locality of the DSS instance that wrote the ISA.
     string writer = 4;
     models.CellsVolume4D volume = 5;
 }
 
 // Operations
 
+// CreateIdentificationServiceAreaOperation creates the ISA and increments the notification index of the subscriptions it intersects.
 message CreateIdentificationServiceAreaOperation {
     IdentificationServiceArea isa = 1;
 }
 
+// UpdateIdentificationServiceAreaOperation updates the ISA if it is owned by the requester and increments the notification index
+// of the subscriptions intersecting its previous or new volume.
 message UpdateIdentificationServiceAreaOperation {
     IdentificationServiceArea isa = 1;
     string version = 2;
 }
 
+// DeleteIdentificationServiceAreaOperation deletes the ISA if it is owned by the requester and increments the notification index
+// of the subscriptions it intersected.
 message DeleteIdentificationServiceAreaOperation {
     bytes id = 1;
     string owner = 2;
@@ -34,28 +42,34 @@ message DeleteIdentificationServiceAreaOperation {
 
 // Repository requests
 
+// GetISARepoCall returns the ISA by its ID.
 message GetISARepoCall {
     bytes id = 1;
 }
 
+// InsertISARepoCall creates a new ISA.
 message InsertISARepoCall {
     IdentificationServiceArea isa = 1;
 }
 
+// UpdateISARepoCall updates the ISA if it exists at the given version.
 message UpdateISARepoCall {
     IdentificationServiceArea isa = 1;
     string version = 2;
 }
 
+// DeleteISARepoCall deletes the ISA if it exists at the given version.
 message DeleteISARepoCall {
     bytes id = 1;
     string version = 2;
 }
 
+// SearchISAsRepoCall returns the ISAs intersecting the cells that end after earliest and, if latest is set, start before latest.
 message SearchISAsRepoCall {
     repeated uint64 cells = 1;
     google.protobuf.Timestamp earliest = 2;
     google.protobuf.Timestamp latest = 3;
 }
 
+// CountISAsRepoCall returns the number of stored ISAs.
 message CountISAsRepoCall {}

@@ -11,6 +11,13 @@ extra:
     - icon: fontawesome/brands/github
       link: https://github.com/interuss
 docs_dir: docs
+# Fail `mkdocs build --strict` on broken internal links and anchors
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
 edit_uri: edit/master/docs/
 theme:
   name: material
@@ -64,6 +71,10 @@ plugins:
       fallback_to_build_date: true
   - glightbox
 
+hooks:
+  - mkdocs_hooks.py
+  - mkdocs_journeys.py
+
 markdown_extensions:
   # https://squidfunk.github.io/mkdocs-material/reference/admonitions/
   - admonition # enable use of call-outs
@@ -106,6 +117,7 @@ markdown_extensions:
       permalink: true # displays a permalink next to headings
 
   - attr_list  # Enable creation of custom anchors
+  - pymdownx.blocks.caption # enables image captions
 
 extra_javascript:
   - assets/checkbox.js
@@ -113,3 +125,4 @@ extra_javascript:
 
 extra_css:
   - assets/copy-inline-code.css
+  - assets/admonitions.css

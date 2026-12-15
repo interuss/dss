@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	ridv2 "github.com/interuss/dss/pkg/api/ridv2"
 	dsserr "github.com/interuss/dss/pkg/errors"
@@ -11,7 +12,6 @@ import (
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/rid/repos"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -38,7 +38,7 @@ type SubscriptionResult struct {
 
 // NewInsertSubscriptionPayload performs the request validation that can be done ahead of the
 // transaction for a Subscription creation request.
-func NewInsertSubscriptionPayload(id dssmodels.ID, owner dssmodels.Owner, url string, writer string, extents *dssmodels.CellsVolume4D, allowHTTPBaseUrls bool) (dssstore.OperationRequest, error) {
+func NewInsertSubscriptionPayload(id dssmodels.ID, owner dssmodels.Owner, url string, writer string, extents dssmodels.CellsVolume4D, allowHTTPBaseUrls bool) (dssstore.OperationRequest, error) {
 	sub, err := newSubscription(id, owner, url, writer, nil, extents, allowHTTPBaseUrls)
 	if err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ func NewInsertSubscriptionPayload(id dssmodels.ID, owner dssmodels.Owner, url st
 
 // NewUpdateSubscriptionPayload performs the request validation that can be done ahead of the
 // transaction for a Subscription update request.
-func NewUpdateSubscriptionPayload(id dssmodels.ID, owner dssmodels.Owner, url string, writer string, version *dssmodels.Version, extents *dssmodels.CellsVolume4D, allowHTTPBaseUrls bool) (dssstore.OperationRequest, error) {
+func NewUpdateSubscriptionPayload(id dssmodels.ID, owner dssmodels.Owner, url string, writer string, version *dssmodels.Version, extents dssmodels.CellsVolume4D, allowHTTPBaseUrls bool) (dssstore.OperationRequest, error) {
 	sub, err := newSubscription(id, owner, url, writer, version, extents, allowHTTPBaseUrls)
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func NewUpdateSubscriptionPayload(id dssmodels.ID, owner dssmodels.Owner, url st
 }
 
 // newSubscription performs the request validation that can be done ahead of the transaction.
-func newSubscription(id dssmodels.ID, owner dssmodels.Owner, url string, writer string, version *dssmodels.Version, extents *dssmodels.CellsVolume4D, allowHTTPBaseUrls bool) (*ridmodels.Subscription, error) {
+func newSubscription(id dssmodels.ID, owner dssmodels.Owner, url string, writer string, version *dssmodels.Version, extents dssmodels.CellsVolume4D, allowHTTPBaseUrls bool) (*ridmodels.Subscription, error) {
 	if !allowHTTPBaseUrls {
 		if err := ridmodels.ValidateURL(url); err != nil {
 			return nil, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Failed to validate Subscription URL")
@@ -198,7 +198,7 @@ func decodeUpdateSubscription(payload *raftpb.Payload) (dssstore.OperationReques
 	return &updateSubscriptionPayload{Subscription: sub}, nil
 }
 
-func executeDeleteSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteSubscription(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.DeleteSubscriptionOperationID)
@@ -227,7 +227,7 @@ func executeDeleteSubscription(ctx context.Context, repo repos.Repository, reque
 	return ret, nil
 }
 
-func executeCreateSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeCreateSubscription(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*insertSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.CreateSubscriptionOperationID)
@@ -235,7 +235,7 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 	sub := payload.Subscription
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := sub.AdjustTimeRange(timestamp.MustFromContext(ctx), nil); err != nil {
+	if err := sub.AdjustTimeRange(now, nil); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -256,7 +256,6 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error inserting Subscription into repo")
 	}
 
-	now := timestamp.MustFromContext(ctx)
 	isas, err := repo.SearchISAs(ctx, ret.Cells, &now, nil)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching ISAs")
@@ -265,7 +264,7 @@ func executeCreateSubscription(ctx context.Context, repo repos.Repository, reque
 	return &SubscriptionResult{Subscription: ret, ISAs: isas}, nil
 }
 
-func executeUpdateSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeUpdateSubscription(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*updateSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, ridv2.UpdateSubscriptionOperationID)
@@ -278,7 +277,7 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := sub.AdjustTimeRange(timestamp.MustFromContext(ctx), old); err != nil {
+	if err := sub.AdjustTimeRange(now, old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range")
 	}
 
@@ -304,7 +303,6 @@ func executeUpdateSubscription(ctx context.Context, repo repos.Repository, reque
 		return nil, stacktrace.Propagate(err, "Error updating Subscription in repo")
 	}
 
-	now := timestamp.MustFromContext(ctx)
 	isas, err := repo.SearchISAs(ctx, ret.Cells, &now, nil)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching ISAs")

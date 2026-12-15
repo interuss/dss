@@ -1,6 +1,6 @@
 # Deploy a DSS instance to Google Cloud Platform with terraform
 
-This guide will help you deploy a DSS instance to Google Cloud Platform with terraform and tanka.
+This guide will help you deploy a DSS instance to Google Cloud Platform with terraform, then Tanka or Helm.
 
 ## Getting started
 
@@ -9,26 +9,26 @@ This guide will help you deploy a DSS instance to Google Cloud Platform with ter
 #### Terraform
 
 1. Install [terraform](https://developer.hashicorp.com/terraform/downloads) to your workstation.
-    1. Verify installation with `terraform version`
+    1. Verify installation with `terraform version`.
 
 #### Kubernetes tools
 
-1. Install kubectl from [Prerequisites](index.md#prerequisites)
-    1. Verify kubectl installation with `kubectl version`
+1. Install kubectl from [Prerequisites](index.md#prerequisites).
+    1. Verify kubectl installation with `kubectl version`.
 
 #### Google Cloud Platform
 
 1. Install and initialize [Google Cloud CLI](https://cloud.google.com/sdk/docs/install-sdk).
     1. Confirm successful initialization with `gcloud info`; check "Account".
-2. Ensure a GCP project is available (create one in web UI if needed)
-    1. Consider `$GOOGLE_PROJECT_NAME` to refer to this project
-3. Check that the GCP DSS project is correctly selected: `gcloud config list project`
-    1. Set another one if needed using: `gcloud config set project $GOOGLE_PROJECT_NAME`
+2. Ensure a GCP project is available (create one in web UI if needed).
+    1. Consider `$GOOGLE_PROJECT_NAME` to refer to this project.
+3. Check that the GCP DSS project is correctly selected: `gcloud config list project`.
+    1. Set another one if needed using: `gcloud config set project $GOOGLE_PROJECT_NAME`.
 4. Enable the following API using [Google Cloud CLI](https://cloud.google.com/endpoints/docs/openapi/enable-api#gcloud):
-    1. `gcloud services enable compute.googleapis.com`
-    2. `gcloud services enable container.googleapis.com`
-    3. If you want to manage DNS entries with terraform: `gcloud services enable dns.googleapis.com`
-5. Install the auth plugin to connect to kubernetes: `gcloud components install gke-gcloud-auth-plugin`
+    1. `gcloud services enable compute.googleapis.com`.
+    2. `gcloud services enable container.googleapis.com`.
+    3. If you want to manage DNS entries with terraform: `gcloud services enable dns.googleapis.com`.
+5. Install the auth plugin to connect to kubernetes: `gcloud components install gke-gcloud-auth-plugin`.
 6. Run `gcloud auth application-default login` to generate credentials to call Google Cloud Platform APIs.
     1. If the result of performing the authorization indicates 404 in the browser, check whether a local dummy-oauth instance is running (using port 8085).  Stop the dummy-oauth instance if it is running.
 
@@ -46,26 +46,31 @@ This guide will help you deploy a DSS instance to Google Cloud Platform with ter
         2. output.tf
         3. terraform.tfvars
         4. variables.gen.tf
-    3. Set the variables in `terraform.tfvars` according to your environment.
+    3. Decide how the DNS entries resolving to the public ip addresses will be managed, either with terraform or manually:
+
+        === "Terraform managed DNS entries"
+            If your DNS zone is managed on the same account, it is possible to instruct terraform to create and manage
+            it with the rest of the infrastructure.
+
+            - **For Google Cloud Platform**, configure the zone in your google account and set the `google_dns_managed_zone_name` variable the zone name in the next step. Zones can be listed by running `gcloud dns managed-zones list`. Entries will be automatically created by terraform.
+
+        === "Manual DNS entries setup"
+            Set the `google_dns_managed_zone_name` variable to `""` in the next step. The entries will be created manually once the cluster is deployed.
+
+    4. Set the variables in `terraform.tfvars` according to your environment.
         1. See [TFVARS.gen.md](https://github.com/interuss/dss/blob/master/deploy/infrastructure/modules/terraform-google-dss/TFVARS.gen.md) for variables descriptions.
         2. See [authentication documentation](../../background/authentication.md) for additional information.
-    4. Initialize terraform: `terraform init`.
-    5. Run `terraform plan` to check that the configuration is valid. It will display the resources which will be provisioned.
-    6. Run `terraform apply` to deploy the cluster. (This operation may take up to 15 min.)
-4. Configure the DNS resolution to the public ip addresses. DNS entries can be either managed with terraform or managed manually:
+        3. Set `idle_timeout` to `620s`, greater than the 600 seconds backend keepalive timeout of the Google Cloud load balancer, to avoid sporadic 502 errors.
+    5. Initialize terraform: `terraform init`.
+    6. Run `terraform plan` to check that the configuration is valid. It will display the resources which will be provisioned.
+    7. Run `terraform apply` to deploy the cluster. (This operation may take up to 15 min.)
 
-=== "Terraform managed DNS entries"
-    If your DNS zone is managed on the same account, it is possible to instruct terraform to create and manage
-    it with the rest of the infrastructure.
+4. If DNS entries are managed manually, set them up using the following steps:
+    1. Retrieve IP addresses and expected hostnames: `terraform output`.
 
-    - **For Google Cloud Platform**, configure the zone in your google account and set the `google_dns_managed_zone_name` variable the zone name. Zones can be listed by running `gcloud dns managed-zones list`. Entries will be automatically created by terraform.
+        Example of expected output:
 
-=== "Manual DNS entries setup"
-    If DNS entries are managed manually, set them up manually using the following steps:
-
-    1. Retrieve IP addresses and expected hostnames: `terraform output`
-    Example of expected output:
-    ```
+        ```
         crdb_addresses = [
             {
                 "address" = "34.65.15.23"
@@ -84,10 +89,11 @@ This guide will help you deploy a DSS instance to Google Cloud Platform with ter
             "address" = "35.186.236.146"
             "expected_dns" = "dss.interuss.example.com"
         }
-    ```
+        ```
+
     2. Create the related DNS A entries to point to the static ips indicated in the output:
-      - `crdb_addresses[*].expected_dns`
-      - `gateway_address.expected_dns`
+        - `crdb_addresses[*].expected_dns`
+        - `gateway_address.expected_dns`
 
 ## Next steps
 

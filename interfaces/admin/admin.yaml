@@ -12,6 +12,14 @@ components:
       description: Name of the Raft group.
       schema:
         $ref: '#/components/schemas/RaftGroupName'
+    NodeID:
+      name: node_id
+      in: path
+      required: true
+      description: ID of the node in the Raft group.
+      schema:
+        type: string
+        example: "5740029381146209443"
 
   schemas:
     ErrorResponse:
@@ -60,6 +68,25 @@ components:
             - member
             - removed
           example: member
+        learner:
+          description: >-
+            Whether the member is a learner, receiving the log without voting: it serves requests but does not count
+            in the quorum of the group. Otherwise, it is a voter. Specified only when 'state' is 'member'.
+          type: boolean
+        auto_promote:
+          description: >-
+            Whether the learner promotes itself to voter once it has caught up with the leader. Absent for a node that
+            is not a learner.
+          type: boolean
+
+    RaftNodeLearner:
+      description: Whether a member of a Raft group is a learner (`true`) or a voter (`false`).
+      type: object
+      required:
+        - learner
+      properties:
+        learner:
+          type: boolean
 
     CreateRaftGroupMemberParameters:
       description: >-
@@ -73,17 +100,35 @@ components:
           description: URL at which the members of the Raft group send Raft messages to the node to add.
           type: string
           example: https://0.db.interuss.example.com:9500
+        learner:
+          description: Whether the node is added as a learner. Otherwise, it is added as a voter.
+          type: boolean
+          default: true
+        auto_promote:
+          description: >-
+            Whether the node, added as a learner, promotes itself to voter once it has caught up with the leader.
+            Requires `learner`.
+          type: boolean
+          default: false
 
     CreateRaftGroupParameters:
       description: >-
-        Request to create a Raft group with this DSS node as its only member.
-        Used for bootstrapping a new Raft group, which is then joined by the other nodes one at a time.
+        Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members.
+        Used for bootstrapping a new Raft group.
       type: object
       required:
         - group_name
       properties:
         group_name:
           $ref: '#/components/schemas/RaftGroupName'
+        peers:
+          description: >-
+            URLs at which the members of the Raft group send Raft messages to the other initial members. Each of these
+            nodes must be waiting.
+          type: array
+          items:
+            type: string
+          example: [ https://1.db.interuss.example.com:9500, https://2.db.interuss.example.com:9500 ]
 
     RaftGroup:
       description: A Raft group, as known by this DSS node.
@@ -239,10 +284,11 @@ paths:
 
   /admin/v1/raft/groups:
     post:
-      summary: Create a new Raft group with this DSS node as its only member
+      summary: Create a new Raft group with this DSS node and the listed nodes as its initial members
       description: >-
-        This DSS node must be waiting, i.e. not a member of a group with this name yet. The other nodes are then added
-        to the group one at a time. The request returns once this DSS node is the leader of the new group.
+        This DSS node and the listed nodes must be waiting, i.e. not members of a group with this name yet. Other nodes
+        can then be added to the group one at a time. The request returns once the new group has a leader, which requires
+        a quorum of the initial members to be reachable.
       operationId: createRaftGroup
       tags: [ group ]
       requestBody:
@@ -253,7 +299,7 @@ paths:
               $ref: '#/components/schemas/CreateRaftGroupParameters'
       responses:
         '200':
-          description: The Raft group was created. It is returned with this DSS node as its only member.
+          description: The Raft group was created. It is returned with its initial members.
           content:
             application/json:
               schema:
@@ -271,7 +317,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: This DSS node is not waiting, it is or was a member of a Raft group with this name.
+          description: This DSS node or a listed node cannot be an initial member of a new Raft group with this name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: A listed node cannot be reached at its URL.
           content:
             application/json:
               schema:
@@ -304,7 +356,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/GroupName'
     post:
-      summary: Add a node to a Raft group, as a voter
+      summary: Add a node to a Raft group, as a voter or a learner
       description: >-
         The request must be sent to a member of the group, and the node to add is another DSS node, which must be
         running and waiting: this member reads the ID of the node from the node itself, then adds it.
@@ -325,7 +377,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/RaftNode'
         '400':
-          description: The request was not properly formed, or adding the node would lead to an invalid membership.
+          description: >-
+            The request was not properly formed, `auto_promote` is set without `learner`, or adding the node would lead
+            to an invalid membership.
           content:
             application/json:
               schema:
@@ -344,8 +398,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          description: 'The DSS node serving this request is not a member of the Raft group.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: The node cannot be reached at this URL, or this DSS node is not a member of the Raft group.
+          description: The node cannot be reached at this URL.
           content:
             application/json:
               schema:
@@ -354,13 +414,7 @@ paths:
   /admin/v1/raft/groups/{group_name}/members/{node_id}:
     parameters:
       - $ref: '#/components/parameters/GroupName'
-      - name: node_id
-        in: path
-        required: true
-        description: ID of the node to remove.
-        schema:
-          type: string
-          example: "5740029381146209443"
+      - $ref: '#/components/parameters/NodeID'
     delete:
       summary: Remove a node from a Raft group
       description: >-
@@ -380,6 +434,53 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          description: 'The DSS node serving this request is not a member of the Raft group.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/v1/raft/groups/{group_name}/members/{node_id}/learner:
+    parameters:
+      - $ref: '#/components/parameters/GroupName'
+      - $ref: '#/components/parameters/NodeID'
+    put:
+      summary: Promote a learner to voter, or demote a voter to learner
+      description: >-
+        A voter cannot be demoted if the group would be left with fewer than 3 voters.
+        The request returns once the change is adopted by the group, or right away if the node already has the requested role.
+      operationId: putRaftGroupMemberLearner
+      tags: [ group ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RaftNodeLearner'
+      responses:
+        '204':
+          description: The node has the requested role, whether it was promoted, demoted or already had it.
+        '400':
+          description: >-
+            The request was not properly formed, the node ID is invalid, or the change would lead to an invalid
+            membership, e.g. the node is not a member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          description: 'The DSS node serving this request is not a member of the Raft group.'
           content:
             application/json:
               schema:

@@ -7,7 +7,9 @@ import (
 	"github.com/interuss/dss/pkg/logging"
 	"github.com/interuss/dss/pkg/memstore"
 	"github.com/interuss/dss/pkg/raftstore/consensus"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	raftparams "github.com/interuss/dss/pkg/raftstore/params"
+	"github.com/interuss/dss/pkg/raftstore/transport"
 	"github.com/interuss/dss/pkg/store"
 	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
@@ -20,7 +22,7 @@ type RaftRepo[R any] interface {
 	// Apply is called on every committed entry. The proposal must be applied atomically.
 	// The any return mirrors store.OperationHandler.Execute: different requests yield different
 	// concrete result types. Callers recover the type via store.TransactWithResult.
-	Apply(ctx context.Context, proposal consensus.Proposal) (any, error)
+	Apply(ctx context.Context, proposal proposal.Proposal) (any, error)
 }
 
 type Store[R any] struct {
@@ -45,7 +47,7 @@ func Init[R any](ctx context.Context, logger *zap.Logger, params raftparams.Conn
 		registry: registry,
 		done:     make(chan struct{}),
 	}
-	commitC := make(chan consensus.EntryCommit)
+	commitC := make(chan proposal.EntryCommit)
 	go func() {
 		defer close(store.done)
 		store.processCommits(ctx, commitC)
@@ -77,7 +79,7 @@ func StartListener(ctx context.Context, logger *zap.Logger, onError func(error))
 		return stacktrace.Propagate(err, "failed to get the URL of the node")
 	}
 
-	err = consensus.StartListener(ctx, logger.With(zap.String("component", "listener")), fmt.Sprintf(":%s", nodeURL.Port()), consensus.NewTLSInfo(params, logger), onError)
+	err = transport.StartDefaultListener(ctx, logger.With(zap.String("component", "listener")), fmt.Sprintf(":%s", nodeURL.Port()), transport.NewTLSInfo(params, logger), onError)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to start the raft listener")
 	}
@@ -93,7 +95,7 @@ func StopListener(ctx context.Context) error {
 
 	ctx, cancel := context.WithTimeout(ctx, 2*params.ElectionInterval())
 	defer cancel()
-	err = consensus.StopListener(ctx)
+	err = transport.StopDefaultListener(ctx)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to stop the raft listener")
 	}
@@ -134,7 +136,7 @@ func (s *Store[R]) Shutdown(ctx context.Context) error {
 }
 
 // processCommits reads committed entries from the consensus layer and applies them via Apply.
-func (s *Store[R]) processCommits(ctx context.Context, commitCh <-chan consensus.EntryCommit) {
+func (s *Store[R]) processCommits(ctx context.Context, commitCh <-chan proposal.EntryCommit) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -165,7 +167,7 @@ func (s *Store[R]) processCommits(ctx context.Context, commitCh <-chan consensus
 					s.raftRepo.Restore()
 				}
 			}
-			commit.Done <- consensus.ProposalResult{Result: result, Error: err}
+			commit.Done <- proposal.Result{Result: result, Error: err}
 		}
 	}
 }

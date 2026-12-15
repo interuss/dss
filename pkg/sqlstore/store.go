@@ -84,9 +84,6 @@ func Dial[R any](ctx context.Context, connParams params.ConnectParameters) (*Sto
 		return nil, stacktrace.Propagate(err, "Failed to parse connection config for pgx")
 	}
 
-	if connParams.SSL.Mode == "enable" {
-		config.ConnConfig.TLSConfig.ServerName = connParams.Host
-	}
 	config.MaxConns = int32(connParams.MaxOpenConns)
 	config.MaxConnIdleTime = (time.Duration(connParams.MaxConnIdleSeconds) * time.Second)
 	config.HealthCheckPeriod = (1 * time.Second)
@@ -99,6 +96,7 @@ func Dial[R any](ctx context.Context, connParams params.ConnectParameters) (*Sto
 		return nil, err
 	}
 	if err := otelpgx.RecordStats(dbPool); err != nil {
+		dbPool.Close()
 		return nil, err
 	}
 
@@ -108,12 +106,14 @@ func Dial[R any](ctx context.Context, connParams params.ConnectParameters) (*Sto
 	var fullVersion string
 	err = dbPool.QueryRow(ctx, versionDbQuery).Scan(&fullVersion)
 	if err != nil {
+		dbPool.Close()
 		return nil, stacktrace.Propagate(err, "Error querying store version")
 	}
 
 	version, err := NewVersion(fullVersion)
 
 	if err != nil {
+		dbPool.Close()
 		return nil, stacktrace.Propagate(err, "Error querying store version")
 	}
 
@@ -121,6 +121,7 @@ func Dial[R any](ctx context.Context, connParams params.ConnectParameters) (*Sto
 		return &Store[R]{Version: version, Pool: dbPool}, nil
 	}
 
+	dbPool.Close()
 	return nil, stacktrace.NewError("%s is not implemented yet", version.Type)
 }
 
@@ -228,7 +229,7 @@ func (s *Store[R]) execute(ctx context.Context, repo R, request store.OperationR
 	if !ok {
 		return nil, stacktrace.NewError("no handler registered for operation %q", request.OperationID())
 	}
-	return handler.Execute(ctx, repo, request)
+	return handler.Execute(ctx, repo, s.Clock.Now(), request)
 }
 
 func isYugabyteRetryable(err error) bool {

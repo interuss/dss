@@ -41,13 +41,27 @@ The release notes should contain at least the following sections:
 
 ---
 
-# Release Notes for v0.25.0
+# Release Notes for v0.26.0
 
 ## Mandatory migration tasks
 
+* `--accepted_jwt_audiences` is now mandatory.
+* SCD: Circle radius/dimension units are now enforced in meters (per the OpenAPI specification).
+
 ## Optional migration tasks
 
+* The idle timeout of the core-service HTTP server is now configurable (`idle_timeout` in terraform, `dss.conf.idleTimeout` in helm, `backend.idleTimeout` in tanka) and defaults to 90s (previously 30s). It should be greater than the idle timeout of the load balancer in front of the core-service.
+  * On Google Cloud, set it to `620s` (backend keepalive timeout of the load balancer: 600s).
+  * On AWS, set it to `360s` (idle timeout of the Network Load Balancer TLS listener: 350s).
+
 ## Important information
+
+* Volumes defined with circles now have the same area limits as volumes defined with polygons (2500 km²).
+* Grafana version deployed by Tanka and Helm has been upgraded to version 13.3. Please ensure your custom configuration is compatible.
+* SCD: Operational Intents can now be created with any state.
+* SCD: Constraints results are now filtered by altitudes
+* SCD: Creating or updating a Subscription now requires an outline (polygon or circle) in its extents and returns `400` otherwise (per the OpenAPI specification).
+* RID and SCD: requests whose area is too large now return `413` instead of `400` when creating or updating ISAs, Operational Intents and Constraints, and when querying Operational Intents, Constraints and SCD Subscriptions (per the OpenAPI specification).
 
 ## Minimal database schema version
 

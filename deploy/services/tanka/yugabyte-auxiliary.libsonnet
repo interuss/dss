@@ -19,6 +19,9 @@ local awsYugabyteLB(metadata, name, ip) = base.AWSLoadBalancer(metadata, name, [
 local minikubeYugabyteLB(metadata, name, ip) = base.Service(metadata, name) {
   port:: metadata.yugabyte.grpc_port,
   app:: 'yugabyte',
+  spec+: {
+    type: if ip == '' then 'ClusterIP' else 'LoadBalancer',
+  },
 };
 
 local yugabyteLB(metadata, name, ip) =
@@ -359,7 +362,7 @@ local yugabyteLB(metadata, name, ip) =
                   }
                 ],
                 soloContainer:: base.Container('yugabyte-proxy') {
-                  image: "haproxy:3.3",
+                  image: "haproxy:3.4.7@sha256:f6d2ee87b47192d9cc8c22e88fef405122ff339859644883edc2a7d1827f87b3",
                   imagePullPolicy: 'Always',
                   ports: [
                     {

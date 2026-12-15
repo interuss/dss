@@ -76,7 +76,7 @@ func (c *Client) GetThisRaftNode(ctx context.Context, groupName RaftGroupName) (
 	return response, err
 }
 
-// Create a new Raft group with this DSS node as its only member
+// Create a new Raft group with this DSS node and the listed nodes as its initial members
 func (c *Client) CreateRaftGroup(ctx context.Context, body *CreateRaftGroupParameters) (CreateRaftGroupResponseSet, error) {
 	var response CreateRaftGroupResponseSet
 
@@ -105,6 +105,9 @@ func (c *Client) CreateRaftGroup(ctx context.Context, body *CreateRaftGroupParam
 	case 409:
 		response.Response409 = new(ErrorResponse)
 		err = json.NewDecoder(resp.Body).Decode(response.Response409)
+	case 503:
+		response.Response503 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response503)
 	case 500:
 		response.Response500 = new(api.InternalServerErrorBody)
 		err = json.NewDecoder(resp.Body).Decode(response.Response500)
@@ -142,7 +145,7 @@ func (c *Client) GetRaftGroup(ctx context.Context, groupName RaftGroupName) (Get
 	return response, err
 }
 
-// Add a node to a Raft group, as a voter
+// Add a node to a Raft group, as a voter or a learner
 func (c *Client) CreateRaftGroupMember(ctx context.Context, groupName RaftGroupName, body *CreateRaftGroupMemberParameters) (CreateRaftGroupMemberResponseSet, error) {
 	var response CreateRaftGroupMemberResponseSet
 
@@ -171,6 +174,9 @@ func (c *Client) CreateRaftGroupMember(ctx context.Context, groupName RaftGroupN
 	case 409:
 		response.Response409 = new(ErrorResponse)
 		err = json.NewDecoder(resp.Body).Decode(response.Response409)
+	case 412:
+		response.Response412 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response412)
 	case 503:
 		response.Response503 = new(ErrorResponse)
 		err = json.NewDecoder(resp.Body).Decode(response.Response503)
@@ -204,6 +210,46 @@ func (c *Client) DeleteRaftGroupMember(ctx context.Context, groupName RaftGroupN
 	case 404:
 		response.Response404 = new(ErrorResponse)
 		err = json.NewDecoder(resp.Body).Decode(response.Response404)
+	case 412:
+		response.Response412 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response412)
+	case 500:
+		response.Response500 = new(api.InternalServerErrorBody)
+		err = json.NewDecoder(resp.Body).Decode(response.Response500)
+	default:
+		err = fmt.Errorf("unexpected response status %s", resp.Status)
+	}
+	return response, err
+}
+
+// Promote a learner to voter, or demote a voter to learner
+func (c *Client) PutRaftGroupMemberLearner(ctx context.Context, groupName RaftGroupName, nodeId string, body *RaftNodeLearner) (PutRaftGroupMemberLearnerResponseSet, error) {
+	var response PutRaftGroupMemberLearnerResponseSet
+
+	path := "/admin/v1/raft/groups/" + url.PathEscape(fmt.Sprint(groupName)) + "/members/" + url.PathEscape(nodeId) + "/learner"
+
+	var requestBody any
+	if body != nil {
+		requestBody = body
+	}
+	resp, err := c.do(ctx, http.MethodPut, path, requestBody)
+	if err != nil {
+		return response, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	switch resp.StatusCode {
+	case 204:
+		response.Response204 = &api.EmptyResponseBody{}
+	case 400:
+		response.Response400 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response400)
+	case 404:
+		response.Response404 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response404)
+	case 412:
+		response.Response412 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response412)
 	case 500:
 		response.Response500 = new(api.InternalServerErrorBody)
 		err = json.NewDecoder(resp.Body).Decode(response.Response500)

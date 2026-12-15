@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -82,6 +83,9 @@ func migrate(cmd *cobra.Command, _ []string) error {
 		targetVersion, err = semver.NewVersion(*dbVersion)
 		if err != nil {
 			return fmt.Errorf("failed to parse desired db_version: %w", err)
+		}
+		if !slices.ContainsFunc(steps, func(step MigrationStep) bool { return step.version.Equal(*targetVersion) }) {
+			return fmt.Errorf("no migration step for db_version %s in schemas_dir=%s", targetVersion, *path)
 		}
 	}
 
@@ -179,7 +183,7 @@ func migrate(cmd *cobra.Command, _ []string) error {
 		fullFilePath := filepath.Join(*path, sqlFile)
 		rawMigrationSQL, err := os.ReadFile(fullFilePath)
 		if err != nil {
-			return fmt.Errorf("failed to load SQL content from %s: %e", fullFilePath, err)
+			return fmt.Errorf("failed to load SQL content from %s: %w", fullFilePath, err)
 		}
 
 		migrationSQL := ""

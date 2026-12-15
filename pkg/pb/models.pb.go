@@ -22,8 +22,11 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// CellsVolume4D is a volume of S2 cells, bounded in time and altitude.
+// An unset bound means the volume is unbounded on that side.
 type CellsVolume4D struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// S2 cell IDs.
 	Cells         []uint64               `protobuf:"varint,1,rep,packed,name=cells,proto3" json:"cells,omitempty"`
 	StartTime     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
 	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3,oneof" json:"end_time,omitempty"`

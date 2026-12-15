@@ -2,17 +2,16 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
-	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/pb/scdpb"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
 	dssstore "github.com/interuss/dss/pkg/store"
-	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 )
 
@@ -163,10 +162,7 @@ func newSubscription(subscriptionid restapi.SubscriptionID, manager dssmodels.Ma
 	}
 
 	volume, err := scdmodels.CellsVolume4DFromSCDRest(&params.Extents)
-	switch err {
-	case nil, geo.ErrMissingSpatialVolume, geo.ErrMissingFootprint:
-		// We may be able to fill these values from a previous Subscription or via defaults.
-	default:
+	if err != nil {
 		return nil, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Invalid area")
 	}
 
@@ -194,7 +190,7 @@ func newSubscription(subscriptionid restapi.SubscriptionID, manager dssmodels.Ma
 	return sub, nil
 }
 
-func executePutSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executePutSubscription(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(subscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.CreateSubscriptionOperationID)
@@ -208,7 +204,7 @@ func executePutSubscription(ctx context.Context, repo repos.Repository, request 
 	}
 
 	// Validate and perhaps correct StartTime and EndTime.
-	if err := subreq.AdjustTimeRange(timestamp.MustFromContext(ctx), old); err != nil {
+	if err := subreq.AdjustTimeRange(now, old); err != nil {
 		return nil, stacktrace.Propagate(err, "Error adjusting time range of Subscription")
 	}
 
@@ -277,7 +273,7 @@ func executePutSubscription(ctx context.Context, repo repos.Repository, request 
 		// Find relevant Operations
 		var relevantOperations []*scdmodels.OperationalIntent
 		if len(sub.Cells) > 0 {
-			ops, err := repo.SearchOperationalIntents(ctx, &dssmodels.CellsVolume4D{
+			ops, err := repo.SearchOperationalIntents(ctx, dssmodels.CellsVolume4D{
 				Cells:      sub.Cells,
 				StartTime:  sub.StartTime,
 				EndTime:    sub.EndTime,
@@ -303,7 +299,7 @@ func executePutSubscription(ctx context.Context, repo repos.Repository, request 
 
 	if sub.NotifyForConstraints {
 		// Query relevant Constraints
-		constraints, err := repo.SearchConstraints(ctx, &dssmodels.CellsVolume4D{
+		constraints, err := repo.SearchConstraints(ctx, dssmodels.CellsVolume4D{
 			Cells:      sub.Cells,
 			StartTime:  sub.StartTime,
 			EndTime:    sub.EndTime,
@@ -389,7 +385,7 @@ func decodeDeleteSubscription(payload *raftpb.Payload) (dssstore.OperationReques
 	return decoded, nil
 }
 
-func executeDeleteSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeDeleteSubscription(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*deleteSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.DeleteSubscriptionOperationID)
@@ -477,7 +473,7 @@ func decodeGetSubscription(payload *raftpb.Payload) (dssstore.OperationRequest, 
 	return decoded, nil
 }
 
-func executeGetSubscription(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeGetSubscription(ctx context.Context, repo repos.Repository, _ time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*getSubscriptionPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.GetSubscriptionOperationID)
@@ -517,7 +513,7 @@ func executeGetSubscription(ctx context.Context, repo repos.Repository, request 
 }
 
 type querySubscriptionsPayload struct {
-	AreaOfInterest *dssmodels.CellsVolume4D
+	AreaOfInterest dssmodels.CellsVolume4D
 	Manager        dssmodels.Manager
 }
 
@@ -526,7 +522,7 @@ func (p *querySubscriptionsPayload) OperationID() string {
 }
 
 // NewQuerySubscriptionsPayload builds the payload for a Subscriptions query.
-func NewQuerySubscriptionsPayload(areaOfInterest *dssmodels.CellsVolume4D, manager dssmodels.Manager) dssstore.OperationRequest {
+func NewQuerySubscriptionsPayload(areaOfInterest dssmodels.CellsVolume4D, manager dssmodels.Manager) dssstore.OperationRequest {
 	return &querySubscriptionsPayload{AreaOfInterest: areaOfInterest, Manager: manager}
 }
 
@@ -534,9 +530,6 @@ func encodeQuerySubscriptions(request dssstore.OperationRequest) (*raftpb.Payloa
 	payload, ok := request.(*querySubscriptionsPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QuerySubscriptionsOperationID)
-	}
-	if payload.AreaOfInterest == nil {
-		return nil, stacktrace.NewError("missing area of interest")
 	}
 	return ProposalPayload(&scdpb.Payload{Payload: &scdpb.Payload_QuerySubscriptionsOperation{
 		QuerySubscriptionsOperation: &scdpb.QuerySubscriptionsOperation{
@@ -554,24 +547,22 @@ func decodeQuerySubscriptions(payload *raftpb.Payload) (dssstore.OperationReques
 	if req.GetAreaOfInterest() == nil {
 		return nil, stacktrace.NewError("missing area of interest")
 	}
-	decoded := &querySubscriptionsPayload{AreaOfInterest: new(dssmodels.CellsVolume4D), Manager: dssmodels.Manager(req.GetManager())}
+	decoded := &querySubscriptionsPayload{Manager: dssmodels.Manager(req.GetManager())}
 	decoded.AreaOfInterest.FromProto(req.GetAreaOfInterest())
 	return decoded, nil
 }
 
-func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, request dssstore.OperationRequest) (any, error) {
+func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, now time.Time, request dssstore.OperationRequest) (any, error) {
 	payload, ok := request.(*querySubscriptionsPayload)
 	if !ok {
 		return nil, stacktrace.NewError("unexpected request type %T for operation %q", request, restapi.QuerySubscriptionsOperationID)
 	}
 
 	// Perform search query on Store
-	subs, err := repo.SearchSubscriptions(ctx, payload.AreaOfInterest)
+	subs, err := repo.SearchSubscriptions(ctx, payload.AreaOfInterest, payload.Manager)
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "Error searching Subscriptions in repo")
 	}
-
-	nowMarker := timestamp.MustFromContext(ctx)
 
 	// Return response to client
 	response := &restapi.QuerySubscriptionsResponse{
@@ -580,8 +571,8 @@ func executeQuerySubscriptions(ctx context.Context, repo repos.Repository, reque
 	for _, sub := range subs {
 		// Do not return subscriptions which are expired.
 		// This implementation decision is described and motivated in https://github.com/interuss/tsc/pull/12.
-		isExpired := sub.EndTime.Before(nowMarker)
-		if !isExpired && sub.Manager == payload.Manager {
+		isExpired := sub.EndTime.Before(now)
+		if !isExpired {
 			// Get dependent Operations
 			dependentOps, err := repo.GetDependentOperationalIntents(ctx, sub.ID)
 			if err != nil {

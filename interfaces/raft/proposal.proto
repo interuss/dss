@@ -9,6 +9,7 @@ import "scd/payload.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb/raftpb";
 
+// Payload is the request of a proposal.
 message Payload {
     oneof payload {
         aux.Payload aux_payload = 1;
@@ -17,9 +18,13 @@ message Payload {
     }
 }
 
+// Proposal wraps a request with consensus-specific metadata.
 message Proposal {
+    // ID used by the proposer to track the result.
     bytes id = 1;
+    // ID of the node that proposed it.
     uint64 node_id = 2;
+    // Time of the request on the proposer, used when applying it for determinism.
     google.protobuf.Timestamp timestamp = 3;
     Payload payload = 4;
 }

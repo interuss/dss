@@ -3,14 +3,11 @@ syntax = "proto3";
 package dss.raftstore.consensus;
 
 import "aux_/snapshot/snapshot.proto";
+import "group.proto";
 import "rid/snapshot/snapshot.proto";
 import "scd/snapshot/snapshot.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb/raftpb";
-
-message Member {
-    string peer_url = 1;
-}
 
 // Snapshot wraps the application snapshot with the membership state.
 message Snapshot {
@@ -22,4 +19,13 @@ message Snapshot {
         rid.snapshot.Snapshot rid_snapshot = 4;
         scd.snapshot.Snapshot scd_snapshot = 5;
     }
+
+    // Proposals applied within the deduplication window.
+    repeated AppliedProposal applied_proposals = 6;
+}
+
+message AppliedProposal {
+    bytes id = 1;
+    // Unix nanoseconds timestamp of the proposal.
+    int64 timestamp = 2;
 }

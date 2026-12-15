@@ -43,6 +43,18 @@ updates:
       - "/interfaces/openapi-to-go-server/example/"
       - "/deploy/infrastructure/utils/"
       - "/deploy/operations/"
+      - "/deploy/operations/ci/aws-1/"
+      - "/deploy/services/helm-charts/dss/"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/build/dev/"
+      - "/build/dev/ci_infra/"
+      - "/release/compat/"
     cooldown:
       default-days: 7
     schedule:

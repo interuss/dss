@@ -207,7 +207,7 @@ data:
       validation:
         criteria:
           - $ref: ../dev/library/validation.yaml#/execution_error_none
-          - $ref: ../dev/library/validation.yaml#/failed_check_severity_max_low
+          - $ref: ../dev/library/validation.yaml#/failed_check_severity_max_low_except_acceptable
           - applicability:
               skipped_actions: {}
             pass_condition:
@@ -235,10 +235,10 @@ spec:
           emptyDir: {}
       initContainers:
         - name: wait-for-dss-public
-          image: alpine:3.24.4
+          image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           command: [ 'sh', '-c', "until wget -nv https://dss.ci.aws-interuss.uspace.dev/healthy; do echo waiting for dss to be available from the public internet; sleep 2; done" ]
       containers:
-        - image: interuss/monitoring:v0.33.0
+        - image: interuss/monitoring:v0.40.0@sha256:99cb1bdf04ed8b0d27c483c1ce68c247ef0aa4957f7e8d57b5605fbf334f958f
           name: uss-qualifier
           workingDir: /app/monitoring/uss_qualifier
           volumeMounts:
@@ -284,7 +284,7 @@ spec:
           secret:
             secretName: dummy-oauth-certs
       containers:
-        - image: interuss/dummy-oauth:latest
+        - image: interuss/dummy-oauth:latest@sha256:efba816455008f26b9349b23bb133453bc47bfffe0de5942a4b960daf8983e6e
           name: dummy-oauth
           volumeMounts:
             - mountPath: /build/test-certs/

@@ -49,6 +49,7 @@ module "terraform-commons-dss" {
   datastore_type                       = var.datastore_type
   datastore_max_open_conns             = var.datastore_max_open_conns
   dump_requests                        = var.dump_requests
+  idle_timeout                         = var.idle_timeout
   should_init                          = var.should_init
   desired_rid_db_version               = var.desired_rid_db_version
   desired_scd_db_version               = var.desired_scd_db_version
@@ -70,10 +71,12 @@ module "terraform-commons-dss" {
   raft_storage_size                    = var.raft_storage_size
   raft_automatic_bootstrap             = var.raft_automatic_bootstrap
   raft_automatic_bootstrap_nodes       = var.raft_automatic_bootstrap_nodes
+  certificates_organization            = var.certificates_organization
   crdb_internal_nodes                  = module.terraform-aws-kubernetes.crdb_addresses
   yugabyte_internal_masters_nodes      = module.terraform-aws-kubernetes.yugabyte_masters_addresses
   yugabyte_internal_tservers_nodes     = module.terraform-aws-kubernetes.yugabyte_tservers_addresses
   raft_internal_nodes                  = module.terraform-aws-kubernetes.raft_addresses
+  nodes_public_address_template        = module.terraform-aws-kubernetes.nodes_public_address_template
   ip_gateway                           = module.terraform-aws-kubernetes.ip_gateway
   kubernetes_api_endpoint              = module.terraform-aws-kubernetes.kubernetes_api_endpoint
   kubernetes_cloud_provider_name       = module.terraform-aws-kubernetes.kubernetes_cloud_provider_name

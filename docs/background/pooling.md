@@ -46,6 +46,7 @@ following requirements are met:
 These requirements are met differently depending on the data store used:
 - [YugabyteDB](./pooling-yugabyte.md)
 - [CockroachDB](./pooling-crdb.md)
+- [Raft store](./pooling-raft.md) (experimental)
 
 ## Creating a new pool
 All DSS instances are equal peers, and any set of DSS instance can be chosen to
@@ -72,4 +73,4 @@ The USSs owning the first DSS instances should follow
 
 ### Joining an existing pool with new instance
 A USS wishing to join an existing pool (of perhaps just one instance following
-the prior section) should follow [the deployment instructions](index.md).
+the prior section) should follow [the deployment instructions](../deployment/pooling/index.md).

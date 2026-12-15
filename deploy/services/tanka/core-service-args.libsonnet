@@ -20,6 +20,8 @@
     jwks_refresh_interval: metadata.backend.jwksRefreshInterval,
   } else {}) + (if metadata.backend.jwksKeyTtl != '' then {
     jwks_key_ttl: metadata.backend.jwksKeyTtl,
+  } else {}) + (if metadata.backend.idleTimeout != '' then {
+    idle_timeout: metadata.backend.idleTimeout,
   } else {}) + (if metadata.backend.publicEndpoint != '' then {
     public_endpoint: metadata.backend.publicEndpoint,
   } else {}) + (if metadata.enableDssMetrics then {

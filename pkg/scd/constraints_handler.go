@@ -2,10 +2,12 @@ package scd
 
 import (
 	"context"
+	"errors"
 
 	"github.com/interuss/dss/pkg/api"
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/operations"
@@ -107,6 +109,10 @@ func (a *Server) CreateConstraintReference(ctx context.Context, req *restapi.Cre
 
 	payload, err := operations.NewCreateConstraintPayload(req.Entityid, dssmodels.Manager(*req.Auth.ClientID), req.Body, a.AllowHTTPBaseUrls, timestamp.MustFromContext(ctx))
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.CreateConstraintReferenceResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.CreateConstraintReferenceResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Failed to validate Constraint upsert parameters"))}}
 	}
@@ -145,6 +151,10 @@ func (a *Server) UpdateConstraintReference(ctx context.Context, req *restapi.Upd
 
 	payload, err := operations.NewUpdateConstraintPayload(req.Entityid, req.Ovn, dssmodels.Manager(*req.Auth.ClientID), req.Body, a.AllowHTTPBaseUrls, timestamp.MustFromContext(ctx))
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.UpdateConstraintReferenceResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.UpdateConstraintReferenceResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Failed to validate Constraint upsert parameters"))}}
 	}
@@ -189,6 +199,10 @@ func (a *Server) QueryConstraintReferences(ctx context.Context, req *restapi.Que
 	// Parse area of interest to a cells-native volume
 	cellsVol4, err := scdmodels.CellsVolume4DFromSCDRest(aoi)
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.QueryConstraintReferencesResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.QueryConstraintReferencesResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Failed to convert to internal geometry model"))}}
 	}

@@ -23,12 +23,15 @@ const (
 )
 
 type Subscription struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	Owner         string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
-	Writer        string                 `protobuf:"bytes,4,opt,name=writer,proto3" json:"writer,omitempty"`
-	Volume        *pb.CellsVolume4D      `protobuf:"bytes,5,opt,name=volume,proto3" json:"volume,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Base URL for the USS's implementation of the USS API, including the POST identification_service_areas endpoint
+	// where notifications for this Subscription will be received.
+	Url   string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Owner string `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Locality of the DSS instance that wrote the subscription.
+	Writer        string            `protobuf:"bytes,4,opt,name=writer,proto3" json:"writer,omitempty"`
+	Volume        *pb.CellsVolume4D `protobuf:"bytes,5,opt,name=volume,proto3" json:"volume,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -98,6 +101,7 @@ func (x *Subscription) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// CreateSubscriptionOperation creates the subscription.
 type CreateSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Subscription  *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
@@ -142,6 +146,7 @@ func (x *CreateSubscriptionOperation) GetSubscription() *Subscription {
 	return nil
 }
 
+// UpdateSubscriptionOperation updates the subscription if it is owned by the requester.
 type UpdateSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Subscription  *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
@@ -194,6 +199,7 @@ func (x *UpdateSubscriptionOperation) GetVersion() string {
 	return ""
 }
 
+// DeleteSubscriptionOperation deletes the subscription if it is owned by the requester.
 type DeleteSubscriptionOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -254,6 +260,7 @@ func (x *DeleteSubscriptionOperation) GetVersion() string {
 	return ""
 }
 
+// GetSubscriptionRepoCall returns the subscription by its ID.
 type GetSubscriptionRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -298,6 +305,7 @@ func (x *GetSubscriptionRepoCall) GetId() []byte {
 	return nil
 }
 
+// InsertSubscriptionRepoCall creates a new subscription.
 type InsertSubscriptionRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Subscription  *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
@@ -342,6 +350,7 @@ func (x *InsertSubscriptionRepoCall) GetSubscription() *Subscription {
 	return nil
 }
 
+// UpdateSubscriptionRepoCall updates the subscription if it exists at the given version.
 type UpdateSubscriptionRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Subscription  *Subscription          `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
@@ -394,6 +403,7 @@ func (x *UpdateSubscriptionRepoCall) GetVersion() string {
 	return ""
 }
 
+// DeleteSubscriptionRepoCall deletes the subscription if it exists at the given version.
 type DeleteSubscriptionRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -446,6 +456,7 @@ func (x *DeleteSubscriptionRepoCall) GetVersion() string {
 	return ""
 }
 
+// SearchSubscriptionsRepoCall returns the subscriptions intersecting the cells.
 type SearchSubscriptionsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cells         []uint64               `protobuf:"varint,1,rep,packed,name=cells,proto3" json:"cells,omitempty"`
@@ -490,6 +501,7 @@ func (x *SearchSubscriptionsRepoCall) GetCells() []uint64 {
 	return nil
 }
 
+// SearchSubscriptionsByOwnerRepoCall returns the subscriptions of the owner intersecting the cells.
 type SearchSubscriptionsByOwnerRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cells         []uint64               `protobuf:"varint,1,rep,packed,name=cells,proto3" json:"cells,omitempty"`
@@ -542,6 +554,8 @@ func (x *SearchSubscriptionsByOwnerRepoCall) GetOwner() string {
 	return ""
 }
 
+// UpdateNotificationIdxsInCellsRepoCall increments the notification index of the subscriptions intersecting the cells
+// and returns them.
 type UpdateNotificationIdxsInCellsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cells         []uint64               `protobuf:"varint,1,rep,packed,name=cells,proto3" json:"cells,omitempty"`
@@ -586,6 +600,7 @@ func (x *UpdateNotificationIdxsInCellsRepoCall) GetCells() []uint64 {
 	return nil
 }
 
+// MaxSubscriptionCountInCellsByOwnerRepoCall returns the highest number of subscriptions of the owner in any of the cells.
 type MaxSubscriptionCountInCellsByOwnerRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cells         []uint64               `protobuf:"varint,1,rep,packed,name=cells,proto3" json:"cells,omitempty"`
@@ -638,6 +653,7 @@ func (x *MaxSubscriptionCountInCellsByOwnerRepoCall) GetOwner() string {
 	return ""
 }
 
+// CountSubscriptionsRepoCall returns the number of stored subscriptions.
 type CountSubscriptionsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

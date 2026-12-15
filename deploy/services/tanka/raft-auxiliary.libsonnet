@@ -18,7 +18,7 @@ local minikubeRaftLB(metadata, name, ip, port) = base.Service(metadata, name) {
   port:: port,
   app:: 'core-service',
   spec+: {
-    type: 'LoadBalancer',
+    type: if ip == '' then 'ClusterIP' else 'LoadBalancer',
   },
 };
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # This startup script is meant to be invoked from within a Docker container
-# started by docker-compose_dss.yaml, not on a local system.
+# started by docker-compose-dss.yaml, not on a local system.
 #
 # It forms the Raft groups of the core services: the first one bootstraps them, then, with the with-raft-cluster
 # profile, the others are added to them one at a time.
@@ -47,7 +47,7 @@ for node in ${NODES}; do
     dssctl raft bootstrap --admin_socket "${first_socket}" --groups "${groups}"
   else
     echo "Adding ${url} to the ${groups} Raft groups..."
-    dssctl raft add --admin_socket "${first_socket}" --url "${url}" --groups "${groups}"
+    dssctl raft add --admin_socket "${first_socket}" --url "${url}" --groups "${groups}" --voter
   fi
 done
 echo "Raft groups formed."

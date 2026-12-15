@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	evictionRetryDelay    = 10 * time.Second
-	evictionConfigTimeout = 10 * time.Second
+	evictionRetryDelay = 10 * time.Second
+	evictionTimeout    = 10 * time.Second
 )
 
 // StartEviction runs the scheduled cleanup jobs of the group while this node is the leader, according to the eviction settings of repo.
@@ -31,7 +31,7 @@ func (s *Store[R]) StartEviction(ctx context.Context, repo storerepos.Eviction, 
 				tick = nextEviction(ctx, logger, repo)
 			case now := <-tick:
 				ctx := timestamp.NewContext(ctx, now)
-				configCtx, cancel := context.WithTimeout(ctx, evictionConfigTimeout)
+				configCtx, cancel := context.WithTimeout(ctx, evictionTimeout)
 				state, err := repo.GetEvictionState(configCtx)
 				cancel()
 				if err != nil {
@@ -39,7 +39,9 @@ func (s *Store[R]) StartEviction(ctx context.Context, repo storerepos.Eviction, 
 					tick = time.After(evictionRetryDelay)
 					continue
 				}
-				counts, err := repo.DeleteExpired(ctx, state.Config.Parameters)
+				runCtx, cancel := context.WithTimeout(ctx, evictionTimeout)
+				counts, err := repo.DeleteExpired(runCtx, state.Config.Parameters)
+				cancel()
 				if err != nil {
 					logger.Error("failed to run the scheduled cleanup job, retrying", zap.Error(err))
 					tick = time.After(evictionRetryDelay)
@@ -56,7 +58,7 @@ func (s *Store[R]) StartEviction(ctx context.Context, repo storerepos.Eviction, 
 // immediately if none ran, or nil if the scheduled jobs are disabled.
 // If the settings can't be read, the timer is set to evictionRetryDelay.
 func nextEviction(ctx context.Context, logger *zap.Logger, repo storerepos.Eviction) <-chan time.Time {
-	ctx, cancel := context.WithTimeout(timestamp.NewContext(ctx, time.Now()), evictionConfigTimeout)
+	ctx, cancel := context.WithTimeout(timestamp.NewContext(ctx, time.Now()), evictionTimeout)
 	defer cancel()
 	state, err := repo.GetEvictionState(ctx)
 	if err != nil {

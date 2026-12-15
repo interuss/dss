@@ -60,6 +60,7 @@ locals {
         locality                         = var.locality
         datastoreMaxOpenConns            = var.datastore_max_open_conns
         dumpRequests                     = var.dump_requests
+        idleTimeout                      = var.idle_timeout
 
         evict = {
           scd = {

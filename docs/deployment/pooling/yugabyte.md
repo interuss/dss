@@ -6,13 +6,27 @@
 
 The `dss-certs.py` helps you manage the set of certificates used for your DSS deployment.
 
-Should this DSS beeing part of a pool, the script also provide some helpers to manage the set of CA certificates in the pool.
+If this DSS instance is part of a pool, the script also provides helpers to manage the set of CA certificates in the pool.
 
-To run the script, just run `./dss-certs.py`. The python script don't require any dependencies, just a recent version of python 3.
+To run the script, just run `./dss-certs.py`. The python script don't require any dependencies, just a recent version of python 3 and [OpenSSL](https://www.openssl.org/), used to generate the certificates.
+
+!!! note
+    When the infrastructure is deployed with Terraform, two helpers are
+    generated in the workspace folder (`terraform output -raw workspace_location`):
+
+    * `get-credentials.sh` gets the credentials of the cluster: run it once
+      before using `dss-certs.sh`.
+    * `dss-certs.sh` calls `dss-certs.py` with `--name`, `--organization`,
+      `--cluster-context`, `--namespace`, `--nodes-public-address` and
+      `--nodes-count` already set, e.g. `./dss-certs.sh init`.
+
+    The [deployment](#deployment-into-a-yugabytedb-pool) instructions below use
+    `./dss-certs.sh`. Without Terraform, use `./dss-certs.py` with the
+    [common parameters](#common-parameters) instead.
 
 ### Quick start guide
 
-#### Single DSS instance in minikube`
+#### Single DSS instance in minikube
 
 * `./dss-certs.py --name test --cluster-context dss-local-cluster --namespace default init`
 * `./dss-certs.py --name test --cluster-context dss-local-cluster --namespace default apply`
@@ -22,7 +36,7 @@ To run the script, just run `./dss-certs.py`. The python script don't require an
 * Creation of the 3 DSS instances certificates
 * `./dss-certs.py --name dss-instance-1 --cluster-context dss-local-cluster --namespace default init`
 * `./dss-certs.py --name dss-instance-2 --cluster-context dss-local-cluster --namespace ns2 init`
-* `./dss-certs.py --name dss-instance-1 --cluster-context dss-local-cluster --namespace ns3 init`
+* `./dss-certs.py --name dss-instance-3 --cluster-context dss-local-cluster --namespace ns3 init`
 * Copy instance 2 and 3 CA certificates to the instance 1
 * `./dss-certs.py --name dss-instance-2 --cluster-context dss-local-cluster --namespace ns2 get-ca | ./dss-certs.py --name dss-instance-1 --cluster-context dss-local-cluster --namespace default add-pool-ca`
 * `./dss-certs.py --name dss-instance-3 --cluster-context dss-local-cluster --namespace ns3 get-ca | ./dss-certs.py --name dss-instance-1 --cluster-context dss-local-cluster --namespace default add-pool-ca`
@@ -34,7 +48,9 @@ To run the script, just run `./dss-certs.py`. The python script don't require an
 * `./dss-certs.py --name dss-instance-2 --cluster-context dss-local-cluster --namespace ns2 apply`
 * `./dss-certs.py --name dss-instance-3 --cluster-context dss-local-cluster --namespace ns3 apply`
 
-!!! Roll out restart required
+!!! warning "Restart required"
+    The YugabyteDB nodes read their certificates only at startup. After
+    `apply`, restart the YugabyteDB master and tserver pods of each instance.
 
 ### Operations
 
@@ -138,7 +154,7 @@ Destroy a certificate set. Be careful, there are no way to undo the command.
 
 ### First instance
 
-Use [`dss-certs.py` script](#certificates-management) to create certificates for the Yugabyte nodes in this DSS instance.
+Use [`dss-certs.sh`](#certificates-management) to create certificates for the Yugabyte nodes in this DSS instance.
 
 Each DSS instance must set `yugabyte_external_nodes` with the list of each
 others DSS instance Yugabyte master nodes public endpoints, and CA certificates
@@ -155,17 +171,17 @@ It's possible to have one DSS instance as starting point. In that case,
     others DSS instance, use `./dss-certs.sh add-pool-ca` Finally, apply
     certificates on the kubernetes cluster with `./dss-certs.sh apply`
 
-Ensure placement info is how you want it. See the section below for placement
-requirements.
+Ensure placement info is how you want it: see
+[placement](../../background/pooling-yugabyte.md#placement).
 
 ### Joining an existing pool with a new instance
 
-When a new SS instance
+When a new DSS instance
 will be joining an existing cluster, they will need to request all CAs that
 the pool is currently using (any one member of the pool may provide it). The
 joining USS will also need a list of Yugabyte node addresses.
 
-The joining USS must create his own CA with `./dss-certs.sh init` and retrieve
+The joining USS must create its own CA with `./dss-certs.sh init` and retrieve
 it with `./dss-certs.sh get-ca`. This certificate must be provided to each
 existing DSS instance in the pool that will import it with `./dss-certs.sh
 add-pool-ca` and `./dss-certs.sh apply`.
@@ -181,7 +197,7 @@ comparing the pool CA hash. It is displayed after adding certificates or using
 the `./dss-certs.sh list-pool-ca`.
 
 When CAs have been exchanged and configured everywhere, the joining participant
-can bring his system online (e.g. by applying helm charts onto his cluster). The
+can bring its system online (e.g. by applying helm charts onto its cluster). The
 `yugabyte_external_nodes` setting shall be set **before** starting the Yugabyte
 cluster.
 
@@ -225,5 +241,5 @@ participants in the pool, and each other participant should add those addresses
 to the `yugabyte_external_nodes` list their Yugabyte nodes will attempt to
 contact upon restart.
 
-Ensure placement info is how you want it. See the section below for placement
-requirements.
+Ensure placement info is how you want it: see
+[placement](../../background/pooling-yugabyte.md#placement).

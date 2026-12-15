@@ -23,14 +23,16 @@ const (
 )
 
 type Constraint struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Manager         string                 `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
-	UssAvailability UssAvailabilityState   `protobuf:"varint,3,opt,name=uss_availability,json=ussAvailability,proto3,enum=scd.UssAvailabilityState" json:"uss_availability,omitempty"`
-	UssBaseUrl      string                 `protobuf:"bytes,4,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
-	Volume          *pb.CellsVolume4D      `protobuf:"bytes,5,opt,name=volume,proto3" json:"volume,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Created by the DSS based on creating client's ID (via access token).
+	// Used internal to the DSS for restricting mutation and deletion operations to manager.
+	Manager string `protobuf:"bytes,2,opt,name=manager,proto3" json:"manager,omitempty"`
+	// The base URL of a USS implementation that implements the parts of the USS-USS API necessary for providing the details of this constraint.
+	UssBaseUrl    string            `protobuf:"bytes,3,opt,name=uss_base_url,json=ussBaseUrl,proto3" json:"uss_base_url,omitempty"`
+	Volume        *pb.CellsVolume4D `protobuf:"bytes,4,opt,name=volume,proto3" json:"volume,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Constraint) Reset() {
@@ -77,13 +79,6 @@ func (x *Constraint) GetManager() string {
 	return ""
 }
 
-func (x *Constraint) GetUssAvailability() UssAvailabilityState {
-	if x != nil {
-		return x.UssAvailability
-	}
-	return UssAvailabilityState_USS_AVAILABILITY_STATE_UNKNOWN
-}
-
 func (x *Constraint) GetUssBaseUrl() string {
 	if x != nil {
 		return x.UssBaseUrl
@@ -98,6 +93,7 @@ func (x *Constraint) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// GetConstraintReferenceOperation returns the constraint by its ID.
 type GetConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -150,6 +146,8 @@ func (x *GetConstraintReferenceOperation) GetManager() string {
 	return ""
 }
 
+// CreateConstraintReferenceOperation creates the constraint and increments the notification index
+// of the subscriptions to constraints it intersects.
 type CreateConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Constraint    *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
@@ -194,6 +192,8 @@ func (x *CreateConstraintReferenceOperation) GetConstraint() *Constraint {
 	return nil
 }
 
+// UpdateConstraintReferenceOperation updates the constraint if the requester manages it and increments the notification index
+// of the subscriptions to constraints intersecting its previous or new volume.
 type UpdateConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Constraint    *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
@@ -246,6 +246,8 @@ func (x *UpdateConstraintReferenceOperation) GetOvn() *OVN {
 	return nil
 }
 
+// DeleteConstraintReferenceOperation deletes the constraint if the requester manages it and increments the notification index
+// of the subscriptions to constraints it intersected.
 type DeleteConstraintReferenceOperation struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -306,6 +308,7 @@ func (x *DeleteConstraintReferenceOperation) GetOvn() *OVN {
 	return nil
 }
 
+// QueryConstraintReferencesOperation returns the constraints intersecting the area.
 type QueryConstraintReferencesOperation struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	AreaOfInterest *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=area_of_interest,json=areaOfInterest,proto3" json:"area_of_interest,omitempty"`
@@ -358,6 +361,7 @@ func (x *QueryConstraintReferencesOperation) GetManager() string {
 	return ""
 }
 
+// SearchConstraintsRepoCall returns the constraints intersecting the volume.
 type SearchConstraintsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Volume        *pb.CellsVolume4D      `protobuf:"bytes,1,opt,name=volume,proto3" json:"volume,omitempty"`
@@ -402,6 +406,7 @@ func (x *SearchConstraintsRepoCall) GetVolume() *pb.CellsVolume4D {
 	return nil
 }
 
+// GetConstraintRepoCall returns the constraint by its ID.
 type GetConstraintRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -446,10 +451,13 @@ func (x *GetConstraintRepoCall) GetId() []byte {
 	return nil
 }
 
+// UpsertConstraintRepoCall creates or replaces the constraint.
 type UpsertConstraintRepoCall struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Constraint    *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
-	Version       int32                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Constraint *Constraint            `protobuf:"bytes,1,opt,name=constraint,proto3" json:"constraint,omitempty"`
+	// Numeric version of this entity which increments upon each change in the entity,
+	// regardless of whether any field of the entity changes.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -498,6 +506,7 @@ func (x *UpsertConstraintRepoCall) GetVersion() int32 {
 	return 0
 }
 
+// DeleteConstraintRepoCall deletes the constraint.
 type DeleteConstraintRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            []byte                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -542,6 +551,7 @@ func (x *DeleteConstraintRepoCall) GetId() []byte {
 	return nil
 }
 
+// CountConstraintsRepoCall returns the number of stored constraints.
 type CountConstraintsRepoCall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -582,15 +592,14 @@ var File_scd_constraint_proto protoreflect.FileDescriptor
 
 const file_scd_constraint_proto_rawDesc = "" +
 	"\n" +
-	"\x14scd/constraint.proto\x12\x03scd\x1a\fmodels.proto\x1a\x16scd/availability.proto\x1a\rscd/ovn.proto\"\xcd\x01\n" +
+	"\x14scd/constraint.proto\x12\x03scd\x1a\fmodels.proto\x1a\rscd/ovn.proto\"\x87\x01\n" +
 	"\n" +
 	"Constraint\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x18\n" +
-	"\amanager\x18\x02 \x01(\tR\amanager\x12D\n" +
-	"\x10uss_availability\x18\x03 \x01(\x0e2\x19.scd.UssAvailabilityStateR\x0fussAvailability\x12 \n" +
-	"\fuss_base_url\x18\x04 \x01(\tR\n" +
+	"\amanager\x18\x02 \x01(\tR\amanager\x12 \n" +
+	"\fuss_base_url\x18\x03 \x01(\tR\n" +
 	"ussBaseUrl\x12-\n" +
-	"\x06volume\x18\x05 \x01(\v2\x15.models.CellsVolume4DR\x06volume\"K\n" +
+	"\x06volume\x18\x04 \x01(\v2\x15.models.CellsVolume4DR\x06volume\"K\n" +
 	"\x1fGetConstraintReferenceOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x18\n" +
 	"\amanager\x18\x02 \x01(\tR\amanager\"U\n" +
@@ -648,25 +657,23 @@ var file_scd_constraint_proto_goTypes = []any{
 	(*UpsertConstraintRepoCall)(nil),           // 8: scd.UpsertConstraintRepoCall
 	(*DeleteConstraintRepoCall)(nil),           // 9: scd.DeleteConstraintRepoCall
 	(*CountConstraintsRepoCall)(nil),           // 10: scd.CountConstraintsRepoCall
-	(UssAvailabilityState)(0),                  // 11: scd.UssAvailabilityState
-	(*pb.CellsVolume4D)(nil),                   // 12: models.CellsVolume4D
-	(*OVN)(nil),                                // 13: scd.OVN
+	(*pb.CellsVolume4D)(nil),                   // 11: models.CellsVolume4D
+	(*OVN)(nil),                                // 12: scd.OVN
 }
 var file_scd_constraint_proto_depIdxs = []int32{
-	11, // 0: scd.Constraint.uss_availability:type_name -> scd.UssAvailabilityState
-	12, // 1: scd.Constraint.volume:type_name -> models.CellsVolume4D
-	0,  // 2: scd.CreateConstraintReferenceOperation.constraint:type_name -> scd.Constraint
-	0,  // 3: scd.UpdateConstraintReferenceOperation.constraint:type_name -> scd.Constraint
-	13, // 4: scd.UpdateConstraintReferenceOperation.ovn:type_name -> scd.OVN
-	13, // 5: scd.DeleteConstraintReferenceOperation.ovn:type_name -> scd.OVN
-	12, // 6: scd.QueryConstraintReferencesOperation.area_of_interest:type_name -> models.CellsVolume4D
-	12, // 7: scd.SearchConstraintsRepoCall.volume:type_name -> models.CellsVolume4D
-	0,  // 8: scd.UpsertConstraintRepoCall.constraint:type_name -> scd.Constraint
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	11, // 0: scd.Constraint.volume:type_name -> models.CellsVolume4D
+	0,  // 1: scd.CreateConstraintReferenceOperation.constraint:type_name -> scd.Constraint
+	0,  // 2: scd.UpdateConstraintReferenceOperation.constraint:type_name -> scd.Constraint
+	12, // 3: scd.UpdateConstraintReferenceOperation.ovn:type_name -> scd.OVN
+	12, // 4: scd.DeleteConstraintReferenceOperation.ovn:type_name -> scd.OVN
+	11, // 5: scd.QueryConstraintReferencesOperation.area_of_interest:type_name -> models.CellsVolume4D
+	11, // 6: scd.SearchConstraintsRepoCall.volume:type_name -> models.CellsVolume4D
+	0,  // 7: scd.UpsertConstraintRepoCall.constraint:type_name -> scd.Constraint
+	8,  // [8:8] is the sub-list for method output_type
+	8,  // [8:8] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_scd_constraint_proto_init() }
@@ -674,7 +681,6 @@ func file_scd_constraint_proto_init() {
 	if File_scd_constraint_proto != nil {
 		return
 	}
-	file_scd_availability_proto_init()
 	file_scd_ovn_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

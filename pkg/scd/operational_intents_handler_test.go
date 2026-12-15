@@ -30,7 +30,7 @@ func (s *oirTestStore) Transact(ctx context.Context, req dssstore.OperationReque
 	if !ok {
 		return nil, stacktrace.NewError("unknown operation %q", req.OperationID())
 	}
-	return handler.Execute(ctx, s.GetRepo(), req)
+	return handler.Execute(ctx, s.GetRepo(), timestamp.MustFromContext(ctx), req)
 }
 
 func newOIRTestServer(t *testing.T) (*Server, context.Context) {

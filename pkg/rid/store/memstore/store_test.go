@@ -2,15 +2,19 @@ package memstore
 
 import (
 	"context"
-	"maps"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/golang/geo/s2"
 	"github.com/google/uuid"
+	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/memstore"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	ridmodels "github.com/interuss/dss/pkg/rid/models"
 	"github.com/interuss/dss/pkg/timestamp"
+	"github.com/interuss/stacktrace"
 	"github.com/jonboulle/clockwork"
 	"github.com/stretchr/testify/require"
 )
@@ -44,10 +48,8 @@ func TestDatabaseEnsuresBeginsBeforeExpires(t *testing.T) {
 		Owner:             "me-myself-and-i",
 		URL:               "https://no/place/like/home",
 		NotificationIndex: 42,
-		CellsVolume4D: &dssmodels.CellsVolume4D{
-			StartTime: &begins,
-			EndTime:   &expires,
-		},
+		StartTime:         &begins,
+		EndTime:           &expires,
 	})
 	require.Error(t, err)
 }
@@ -112,9 +114,9 @@ func TestDeleteExpired(t *testing.T) {
 	}}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			store := newStore()
+			store := memstore.NewTable(newStore())
 			require.Equal(t, testCase.deleted, deleteExpired(store, threshold, testCase.limit))
-			require.ElementsMatch(t, testCase.remaining, slices.Collect(maps.Keys(store)))
+			require.ElementsMatch(t, testCase.remaining, slices.Collect(store.Keys()))
 		})
 	}
 }
@@ -128,7 +130,7 @@ func TestListExpired(t *testing.T) {
 		"active": {ID: "active", EndTime: threshold.Add(time.Nanosecond)},
 	}
 
-	require.Equal(t, []dssmodels.ID{"a", "b", "c"}, listExpired(store, threshold))
+	require.Equal(t, []dssmodels.ID{"a", "b", "c"}, listExpired(memstore.NewTable(store), threshold))
 	require.Len(t, store, 4, "listing must not delete")
 }
 
@@ -152,4 +154,28 @@ func TestCheckpointIsolatesNotificationIndex(t *testing.T) {
 	restored, err := repo.GetSubscription(ctx, sub.ID)
 	require.NoError(t, err)
 	require.Equal(t, sub.NotificationIndex, restored.NotificationIndex)
+}
+
+func TestSearchMoreThanMaxResultLimit(t *testing.T) {
+	ctx := timestamp.NewContext(context.Background(), fakeClock.Now())
+	r := setUpStore(t)
+	start := fakeClock.Now()
+	end := start.Add(time.Hour)
+	cells := s2.CellUnion{s2.CellID(17106221850767130624)}
+	for i := range dssmodels.MaxResultLimit + 1 {
+		id := dssmodels.ID(fmt.Sprintf("00000185-e36d-40be-8d38-%012d", i))
+		volume := dssmodels.CellsVolume4D{StartTime: &start, EndTime: &end, Cells: cells}
+
+		_, err := r.InsertISA(ctx, &ridmodels.IdentificationServiceArea{ID: id, Owner: "me", URL: "https://uss", CellsVolume4D: volume})
+		require.NoError(t, err)
+
+		_, err = r.InsertSubscription(ctx, &ridmodels.Subscription{ID: id, Owner: "me", URL: "https://uss", CellsVolume4D: volume})
+		require.NoError(t, err)
+	}
+
+	_, err := r.SearchISAs(ctx, cells, &start, nil)
+	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+
+	_, err = r.SearchSubscriptions(ctx, cells)
+	require.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
 }

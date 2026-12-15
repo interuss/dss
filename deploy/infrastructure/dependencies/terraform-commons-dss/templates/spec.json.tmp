@@ -5,7 +5,11 @@
     "name": "${cluster_context}"
   },
   "spec": {
+%{ if api_server == "" ~}
+    "contextNames": ["${cluster_context}"],
+%{ else ~}
     "apiServer": "${api_server}",
+%{ endif ~}
     "namespace": "${namespace}",
     "injectLabels": true
   }

@@ -10,6 +10,7 @@ import (
 	"github.com/interuss/dss/pkg/pb/scdpb"
 	"github.com/interuss/dss/pkg/raftstore"
 	"github.com/interuss/dss/pkg/raftstore/consensus"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	raftparams "github.com/interuss/dss/pkg/raftstore/params"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/operations"
@@ -53,7 +54,7 @@ func Init(ctx context.Context, logger *zap.Logger) (*raftstore.Store[repos.Repos
 
 func (r *repo) GetRepo() repos.Repository { return r }
 
-func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, error) {
+func (r *repo) Apply(ctx context.Context, proposal proposal.Proposal) (any, error) {
 	switch payload := proposal.Payload.GetScdPayload().GetPayload().(type) {
 	// USS availability operations
 	case *scdpb.Payload_GetUssAvailabilityOperation:
@@ -99,7 +100,7 @@ func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, err
 		if volume == nil {
 			return nil, stacktrace.NewError("missing volume")
 		}
-		cellsVolume := new(dssmodels.CellsVolume4D)
+		var cellsVolume dssmodels.CellsVolume4D
 		cellsVolume.FromProto(volume)
 		return r.Store.GetRepo().SearchConstraints(ctx, cellsVolume)
 
@@ -172,7 +173,7 @@ func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, err
 		if volume == nil {
 			return nil, stacktrace.NewError("missing volume")
 		}
-		cellsVolume := new(dssmodels.CellsVolume4D)
+		var cellsVolume dssmodels.CellsVolume4D
 		cellsVolume.FromProto(volume)
 		return r.Store.GetRepo().SearchOperationalIntents(ctx, cellsVolume)
 
@@ -208,9 +209,9 @@ func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, err
 		if volume == nil {
 			return nil, stacktrace.NewError("missing volume")
 		}
-		cellsVolume := new(dssmodels.CellsVolume4D)
+		var cellsVolume dssmodels.CellsVolume4D
 		cellsVolume.FromProto(volume)
-		return r.Store.GetRepo().SearchSubscriptions(ctx, cellsVolume)
+		return r.Store.GetRepo().SearchSubscriptions(ctx, cellsVolume, dssmodels.Manager(payload.SearchSubscriptionsRepoCall.GetManager()))
 
 	case *scdpb.Payload_GetSubscriptionRepoCall:
 		var id dssmodels.ID
@@ -240,7 +241,7 @@ func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, err
 		if volume == nil {
 			return nil, stacktrace.NewError("missing volume")
 		}
-		cellsVolume := new(dssmodels.CellsVolume4D)
+		var cellsVolume dssmodels.CellsVolume4D
 		cellsVolume.FromProto(volume)
 		return r.Store.GetRepo().IncrementNotificationIndicesForOperationalIntents(ctx, cellsVolume)
 
@@ -249,7 +250,7 @@ func (r *repo) Apply(ctx context.Context, proposal consensus.Proposal) (any, err
 		if volume == nil {
 			return nil, stacktrace.NewError("missing volume")
 		}
-		cellsVolume := new(dssmodels.CellsVolume4D)
+		var cellsVolume dssmodels.CellsVolume4D
 		cellsVolume.FromProto(volume)
 		return r.Store.GetRepo().IncrementNotificationIndicesForConstraints(ctx, cellsVolume)
 

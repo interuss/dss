@@ -90,6 +90,7 @@
     hostname: error 'must specify hostname',
     publicEndpoint: '',
     dumpRequests: false,
+    idleTimeout: '',
     certName: if $.cloud_provider == "aws" then error 'must specify certName for AWS cloud provider', # Only used by AWS
     sslPolicy: '', # SSL Policy Name. Only used by Google Cloud.
     preSharedCert: '', # Pre-shared certificate name. Only used by Google Cloud.
@@ -110,7 +111,7 @@
     },
   },
   prometheus: {
-    image: 'prom/prometheus:v3.8.1',
+    image: 'prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06',
     expose_external: false,
     IP: '',  // This is the static external ip address for promethus ingress, leaving blank means your cloud provider will assign an ephemeral IP
     retention: '15d',

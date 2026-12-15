@@ -53,7 +53,7 @@ When adding, renaming or removing a flag or command, the change usually has to b
 
 5. **Local development and tests**:
 
-   - [`build/dev/docker-compose_dss.yaml`](build/dev/docker-compose_dss.yaml) and [`build/dev/startup`](build/dev/startup), if the flag is needed to run locally.
+   - [`build/dev/docker-compose-dss.yaml`](build/dev/docker-compose-dss.yaml) and [`build/dev/startup`](build/dev/startup), if the flag is needed to run locally.
    - Test helpers e.g. in [`test/evict/evict_helper.py`](test/evict/evict_helper.py), with a test case.
 
 ## Continuous integration

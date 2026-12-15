@@ -38,6 +38,10 @@ output "raft_addresses" {
   value = [for i in aws_eip.ip_raft[*] : { expected_dns : i.tags.ExpectedDNS, address : i.public_ip, loadbalancer_ip : i.allocation_id }]
 }
 
+output "nodes_public_address_template" {
+  value = var.datastore_type == "raft" ? "<ID>.${var.db_hostname_suffix}" : "<ID>.<TYPE>.${var.db_hostname_suffix}"
+}
+
 output "gateway_address" {
   value = {
     expected_dns : aws_eip.gateway[0].tags.ExpectedDNS,

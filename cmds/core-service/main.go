@@ -56,6 +56,7 @@ var (
 	enableHTTP        = flag.Bool("enable_http", false, "DEPRECATED (replaced by allow_http_base_urls): Enables http scheme for Strategic Conflict Detection API")
 	legacyTimeout     = flag.Duration("server timeout", 10*time.Second, "DEPRECATED (replaced by server_timeout) Default timeout for server calls")
 	timeout           = flag.Duration("server_timeout", 10*time.Second, "Default timeout for server calls")
+	idleTimeout       = flag.Duration("idle_timeout", 90*time.Second, "Maximum amount of time to wait for the next request on an idle keep-alive connection. Should be greater than the idle timeout of the load balancer in front of the service")
 	locality          = flag.String("locality", "", "self-identification string of this DSS instance")
 	publicEndpoint    = flag.String("public_endpoint", "", "Public endpoint to access this DSS instance. Must be an absolute URI")
 
@@ -274,9 +275,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 	}
 
 	if len(*jwtAudiences) == 0 {
-		// TODO: Make this flag required once all parties can set audiences
-		// correctly.
-		logger.Warn("missing required --accepted_jwt_audiences")
+		return stacktrace.NewError("missing required --accepted_jwt_audiences")
 	}
 
 	var (
@@ -372,10 +371,10 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 	// Initialize access token validation
 	keyResolver, err := createKeyResolver()
 	if err != nil {
-		return stacktrace.Propagate(err, "Error creating RSA authorizer")
+		return stacktrace.Propagate(err, "Error creating authorizer")
 	}
 
-	authorizer, err := auth.NewRSAAuthorizer(
+	authorizer, err := auth.NewAuthorizer(
 		ctx, auth.Configuration{
 			KeyResolver:        keyResolver,
 			KeyRefreshInterval: *jwksRefreshInterval,
@@ -384,7 +383,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 		},
 	)
 	if err != nil {
-		return stacktrace.Propagate(err, "Error creating RSA authorizer")
+		return stacktrace.Propagate(err, "Error creating authorizer")
 	}
 
 	multiRouter := api.MultiRouter{}
@@ -435,7 +434,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 			}
 			evictions["scd"] = repo
 		}
-		adminServer, err := adminserver.Start(ctx, logger.With(zap.String("component", "admin"), zap.String("socket", *adminSocket)), *adminSocket, *timeout, *adminHandlerTimeout, raftGroups, evictions)
+		adminServer, err := adminserver.Start(ctx, logger.With(zap.String("component", "admin"), zap.String("socket", *adminSocket)), *adminSocket, *timeout, *adminHandlerTimeout, *dumpRequests, raftGroups, evictions)
 		if err != nil {
 			return stacktrace.Propagate(err, "Failed to start the admin server")
 		}
@@ -448,9 +447,9 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 
 	// the middlewares are wrapped and, therefore, executed in the opposite order
 	handler := healthyEndpointMiddleware(logger, readiness, &multiRouter)
-	handler = authorizer.TokenMiddleware(handler)
 	handler = http.TimeoutHandler(handler, *timeout, "request timeout")
 	handler = logging.HTTPMiddleware(logger, *dumpRequests, handler)
+	handler = authorizer.TokenMiddleware(handler)
 	handler = timestamp.Middleware(handler)
 
 	if *enableMetrics || *enableTracing {
@@ -467,7 +466,7 @@ func RunHTTPServer(ctx context.Context, ctxCanceler func(), address, locality st
 		ReadHeaderTimeout: 15 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      *timeout + 5*time.Second,
-		IdleTimeout:       30 * time.Second,
+		IdleTimeout:       *idleTimeout,
 	}
 
 	signals := make(chan os.Signal, 1)

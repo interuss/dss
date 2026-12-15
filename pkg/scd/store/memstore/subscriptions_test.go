@@ -1,7 +1,6 @@
 package memstore
 
 import (
-	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -78,12 +77,12 @@ func TestSearchSubscriptions(t *testing.T) {
 	_, err := r.UpsertSubscription(ctx, sampleSubscription())
 	require.NoError(t, err)
 
-	res, err := r.SearchSubscriptions(ctx, cellsVolume4D(cells, nil, nil, nil, nil))
+	res, err := r.SearchSubscriptions(ctx, cellsVolume4D(cells, nil, nil, nil, nil), manager)
 	require.NoError(t, err)
 	require.Len(t, res, 1)
 
 	// No covering cells returns nil.
-	res, err = r.SearchSubscriptions(ctx, cellsVolume4D(s2.CellUnion{}, nil, nil, nil, nil))
+	res, err = r.SearchSubscriptions(ctx, cellsVolume4D(s2.CellUnion{}, nil, nil, nil, nil), manager)
 	require.NoError(t, err)
 	require.Nil(t, res)
 }
@@ -174,11 +173,9 @@ var (
 		NotifyForOperationalIntents: true,
 		NotifyForConstraints:        false,
 		ImplicitSubscription:        true,
-		CellsVolume4D: &dssmodels.CellsVolume4D{
-			StartTime: &start1,
-			EndTime:   &end1,
-			Cells:     cells,
-		},
+		StartTime:                   &start1,
+		EndTime:                     &end1,
+		Cells:                       cells,
 	}
 	sub2 = &scdmodels.Subscription{
 		ID:                          sub2ID,
@@ -188,11 +185,9 @@ var (
 		NotifyForOperationalIntents: true,
 		NotifyForConstraints:        false,
 		ImplicitSubscription:        true,
-		CellsVolume4D: &dssmodels.CellsVolume4D{
-			StartTime: &start2,
-			EndTime:   &end2,
-			Cells:     cells,
-		},
+		StartTime:                   &start2,
+		EndTime:                     &end2,
+		Cells:                       cells,
 	}
 	sub3 = &scdmodels.Subscription{
 		ID:                          sub3ID,
@@ -202,11 +197,9 @@ var (
 		NotifyForOperationalIntents: true,
 		NotifyForConstraints:        false,
 		ImplicitSubscription:        true,
-		CellsVolume4D: &dssmodels.CellsVolume4D{
-			StartTime: &start3,
-			EndTime:   &end3,
-			Cells:     cells,
-		},
+		StartTime:                   &start3,
+		EndTime:                     &end3,
+		Cells:                       cells,
 	}
 )
 
@@ -274,7 +267,7 @@ func TestDeleteExpiredSubscriptions(t *testing.T) {
 	}
 	requireOperationalIntents := func(t *testing.T, want ...dssmodels.ID) {
 		t.Helper()
-		require.ElementsMatch(t, want, slices.Collect(maps.Keys(r.state.OperationalIntents)))
+		require.ElementsMatch(t, want, slices.Collect(r.state.OperationalIntents.Keys()))
 	}
 
 	// sub1 and sub2 are expired, sub3 is not.

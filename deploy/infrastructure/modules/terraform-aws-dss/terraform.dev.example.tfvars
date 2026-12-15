@@ -13,24 +13,25 @@ db_hostname_suffix = "db.interuss.example.com"
 
 # Kubernetes configuration
 cluster_name                 = "dss-dev-ew1"
-kubernetes_version           = 1.32
+kubernetes_version           = 1.36
 node_count                   = 3
 aws_instance_type            = "t3.medium"
 aws_kubernetes_storage_class = "gp3"
 
 # DSS configuration
-image = "docker.io/interuss/dss:latest"
+image = "docker.io/interuss/dss:v0.25.0" # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
+idle_timeout = "360s" # Greater than the 350s idle timeout of the AWS Network Load Balancer TLS listener.
 
 # Datastore
 datastore_type = "cockroachdb"
 
 # CockroachDB
 crdb_image_tag      = "v24.1.3"
-crdb_cluster_name   = "interuss_example"
-locality            = "interuss_dss-aws-ew1"
+crdb_cluster_name   = "interuss-example"
+locality            = "zone=interuss_dss-aws-ew1"
 crdb_external_nodes = []
 should_init         = true
 

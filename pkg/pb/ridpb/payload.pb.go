@@ -22,6 +22,9 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Payload is a request to the RID Raft group, which can be:
+//   - an operation: runs a whole API operation, in a single proposal.
+//   - a repository request: runs a single method of the RID repository.
 type Payload struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Payload:

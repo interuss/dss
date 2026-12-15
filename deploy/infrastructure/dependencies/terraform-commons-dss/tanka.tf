@@ -17,6 +17,7 @@ resource "local_file" "tanka_config_main" {
     VAR_DATASTORE                            = var.datastore_type
     VAR_DATASTORE_MAX_OPEN_CONNS             = var.datastore_max_open_conns
     VAR_DUMP_REQUESTS                        = var.dump_requests
+    VAR_IDLE_TIMEOUT                         = var.idle_timeout
     VAR_CRDB_NODE_IPS                        = join(",", [for i in var.crdb_internal_nodes[*].loadbalancer_ip : "'${i}'"])
     VAR_INGRESS_NAME                         = var.ip_gateway
     VAR_CRDB_EXTERNAL_NODES                  = join(",", [for a in var.crdb_external_nodes : "'${a}'"])
@@ -48,7 +49,7 @@ resource "local_file" "tanka_config_main" {
     VAR_YUGABYTE_MASTER_ADDRESSES            = join(",", [for m in concat([for i in range(var.node_count) : format("%s.master.${var.db_hostname_suffix}", i)], var.yugabyte_external_nodes) : "'${m}'"])
     VAR_YUGABYTE_MASTER_BIND_ADDRESS         = "$${HOSTNAMENO}.master.${var.db_hostname_suffix}"
     VAR_YUGABYTE_TSERVER_BIND_ADDRESS        = "$${HOSTNAMENO}.tserver.${var.db_hostname_suffix}"
-    VAR_YUGABYTE_DOCKER_IMAGE_NAME           = "interuss/yugabyte:2025.1.2.1-interuss" // TODO: This should be an option
+    VAR_YUGABYTE_DOCKER_IMAGE_NAME           = "interuss/yugabyte:2025.1.2.1-interuss@sha256:be167ef273d53fc8d8772e81b773d43d5dcef042aa2054aa374f9dfe4210038a" // TODO: This should be an option
     VAR_YUGABYTE_LIGHT_RESOURCES             = var.yugabyte_light_resources
     VAR_RAFT_NODES                           = [for i, n in local.raft_nodes : merge(n, { ip = var.raft_internal_nodes[i].loadbalancer_ip })]
     VAR_RAFT_CLUSTER_ID                      = var.raft_cluster_id

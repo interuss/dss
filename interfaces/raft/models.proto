@@ -6,7 +6,10 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb";
 
+// CellsVolume4D is a volume of S2 cells, bounded in time and altitude.
+// An unset bound means the volume is unbounded on that side.
 message CellsVolume4D {
+    // S2 cell IDs.
     repeated uint64 cells = 1;
     optional google.protobuf.Timestamp start_time = 2;
     optional google.protobuf.Timestamp end_time = 3;

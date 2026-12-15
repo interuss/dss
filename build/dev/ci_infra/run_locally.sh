@@ -175,7 +175,7 @@ if [[ "$DC_COMMAND" == up* ]]; then
       else
         echo "Adding ${container} to the ${groups} Raft groups..."
         padded_node_idx=$(printf "%02d" "$(( (i-1) * NUM_NODES + j ))")
-        docker exec "${first_node}" dssctl raft add --url "http://172.27.${i}.${j}:95${padded_node_idx}" --groups "${groups}"
+        docker exec "${first_node}" dssctl raft add --url "http://172.27.${i}.${j}:95${padded_node_idx}" --groups "${groups}" --voter
       fi
     done
   done

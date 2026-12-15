@@ -1,7 +1,7 @@
 # See values.schema.json for schema description
 
 dss:
-  image: docker.io/interuss/dss:v0.15.0 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
+  image: docker.io/interuss/v0.25.0@sha256:b285bf19a61668539b7c4d475ebc426b5da9813a296777d0ec7f368f86f64f84 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
   # When running local images in minikube, uncomment the following line
   # imagePullPolicy: Never
   conf:
@@ -20,11 +20,13 @@ dss:
     enableDssMetrics: false
     locality: zone=interuss-example-google-ew1
     datastoreMaxOpenConns: 4
+    idleTimeout: 620s # Greater than the 600s backend keepalive timeout of the Google Cloud load balancer. On AWS, use 360s (greater than the 350s idle timeout of the Network Load Balancer TLS listener).
 
 cockroachdb:
   enabled: true
   # See https://github.com/cockroachdb/helm-charts/blob/master/cockroachdb-legacy/values.yaml
   image:
+    repository: cockroachdb/cockroach
     tag: v24.1.3
   fullnameOverride: dss-cockroachdb
   conf:
@@ -71,7 +73,7 @@ raft:
   # Same on every node of the pool
   clusterID: 1
   # Required: mutual TLS material of the Raft listeners
-  tlsSecret: dss.raft.certs 
+  tlsSecret: dss.raft.certs
 
 loadBalancers:
   # One entry per raft.nodes entry, matched by index (first entry = first node).

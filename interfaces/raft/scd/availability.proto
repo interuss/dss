@@ -14,10 +14,12 @@ enum UssAvailabilityState {
 
 // Operations
 
+// GetUssAvailabilityOperation returns the availability of the USS, Unknown if it was never set.
 message GetUssAvailabilityOperation {
     string uss = 1;
 }
 
+// SetUssAvailabilityOperation sets the availability of the USS if old_version is the current one.
 message SetUssAvailabilityOperation {
     string uss = 1;
     UssAvailabilityState availability = 2;
@@ -26,10 +28,12 @@ message SetUssAvailabilityOperation {
 
 // Repository requests
 
+// GetUssAvailabilityRepoCall returns the availability of the USS.
 message GetUssAvailabilityRepoCall {
     string uss = 1;
 }
 
+// UpsertUssAvailabilityRepoCall creates or replaces the availability of the USS.
 message UpsertUssAvailabilityRepoCall {
     string uss = 1;
     UssAvailabilityState availability = 2;

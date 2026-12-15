@@ -68,7 +68,7 @@ func (s *repo) fetchOperationalIntents(ctx context.Context, q dsssql.Queryable, 
 	for rows.Next() {
 		var (
 			o         = &scdmodels.OperationalIntent{}
-			volume    = new(dssmodels.CellsVolume4D)
+			volume    dssmodels.CellsVolume4D
 			updatedAt time.Time
 		)
 		err := rows.Scan(
@@ -219,12 +219,9 @@ func (s *repo) UpsertOperationalIntent(ctx context.Context, operation *scdmodels
 	)
 
 	cids := make([]int64, len(operation.Cells))
-	// TODO clevels not used, can get rid of it?
-	clevels := make([]int, len(operation.Cells))
 
 	for i, cell := range operation.Cells {
 		cids[i] = int64(cell)
-		clevels[i] = cell.Level()
 	}
 
 	opid, err := operation.ID.PgUUID()
@@ -271,7 +268,7 @@ func (s *repo) UpsertOperationalIntent(ctx context.Context, operation *scdmodels
 	return operation, nil
 }
 
-func (s *repo) searchOperationalIntents(ctx context.Context, q dsssql.Queryable, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.OperationalIntent, error) {
+func (s *repo) searchOperationalIntents(ctx context.Context, q dsssql.Queryable, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.OperationalIntent, error) {
 	var (
 		operationsIntersectingVolumeQuery = fmt.Sprintf(`
 			SELECT
@@ -314,7 +311,7 @@ func (s *repo) searchOperationalIntents(ctx context.Context, q dsssql.Queryable,
 }
 
 // SearchOperations implements repos.Operation.SearchOperations.
-func (s *repo) SearchOperationalIntents(ctx context.Context, cellsVolume *dssmodels.CellsVolume4D) ([]*scdmodels.OperationalIntent, error) {
+func (s *repo) SearchOperationalIntents(ctx context.Context, cellsVolume dssmodels.CellsVolume4D) ([]*scdmodels.OperationalIntent, error) {
 	return s.searchOperationalIntents(ctx, s.q, cellsVolume)
 }
 
@@ -345,6 +342,9 @@ func (s *repo) GetDependentOperationalIntents(ctx context.Context, subscriptionI
 			return nil, stacktrace.Propagate(err, "Error scanning dependent Operation ID")
 		}
 		dependentOps = append(dependentOps, opID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, stacktrace.Propagate(err, "Error in rows query result")
 	}
 
 	return dependentOps, nil

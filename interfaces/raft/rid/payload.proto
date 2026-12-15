@@ -8,6 +8,9 @@ import "rid/subscriptions.proto";
 
 option go_package = "github.com/interuss/dss/pkg/pb/ridpb";
 
+// Payload is a request to the RID Raft group, which can be:
+//  - an operation: runs a whole API operation, in a single proposal.
+//  - a repository request: runs a single method of the RID repository.
 message Payload {
     oneof payload {
         // ISA operations

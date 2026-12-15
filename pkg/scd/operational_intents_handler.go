@@ -2,10 +2,12 @@ package scd
 
 import (
 	"context"
+	"errors"
 
 	"github.com/interuss/dss/pkg/api"
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/operations"
@@ -114,6 +116,10 @@ func (a *Server) QueryOperationalIntentReferences(ctx context.Context, req *rest
 	// Parse area of interest to a cells-native volume
 	cellsVolume4D, err := scdmodels.CellsVolume4DFromSCDRest(aoi)
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.QueryOperationalIntentReferencesResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		return restapi.QueryOperationalIntentReferencesResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Error parsing geometry"))}}
 	}
@@ -148,6 +154,10 @@ func (a *Server) CreateOperationalIntentReference(ctx context.Context, req *rest
 	}
 	payload, err := operations.NewCreateOIRPayload(req.Entityid, req.Body, &req.Auth, a.AllowHTTPBaseUrls, timestamp.MustFromContext(ctx))
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.CreateOperationalIntentReferenceResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
 		if stacktrace.GetCode(err) == dsserr.PermissionDenied {
 			return restapi.CreateOperationalIntentReferenceResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
@@ -191,6 +201,10 @@ func (a *Server) UpdateOperationalIntentReference(ctx context.Context, req *rest
 	}
 	payload, err := operations.NewUpdateOIRPayload(req.Entityid, req.Ovn, req.Body, &req.Auth, a.AllowHTTPBaseUrls, timestamp.MustFromContext(ctx))
 	if err != nil {
+		if errors.Is(err, geo.ErrAreaTooLarge) {
+			return restapi.UpdateOperationalIntentReferenceResponseSet{Response413: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, stacktrace.Propagate(err, "Requested area is too large"))}}
+		}
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
 		if stacktrace.GetCode(err) == dsserr.PermissionDenied {
 			return restapi.UpdateOperationalIntentReferenceResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}

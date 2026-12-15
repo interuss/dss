@@ -7,7 +7,7 @@ variable "image" {
   See [/build/README.md](../../../../build/README.md#docker-images) Docker images section to learn
   how to build and publish your own image.
 
-  Example: `docker.io/interuss/dss:latest` or `docker.io/interuss/dss:v0.14.0`
+  Example: `docker.io/interuss/dss:latest` or `docker.io/interuss/dss:v0.25.0`
   EOT
 
   validation {

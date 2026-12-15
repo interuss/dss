@@ -19,6 +19,9 @@ local awsCockroachLB(metadata, name, ip) = base.AWSLoadBalancer(metadata, name, 
 local minikubeCockroachLB(metadata, name, ip) = base.Service(metadata, name) {
   port:: metadata.cockroach.grpc_port,
   app:: 'cockroachdb',
+  spec+: {
+    type: if ip == '' then 'ClusterIP' else 'LoadBalancer',
+  },
 };
 
 local cockroachLB(metadata, name, ip) =

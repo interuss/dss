@@ -25,17 +25,37 @@ type RaftNode struct {
 	//
 	// * `removed`: Node was removed from the group. Its ID can never be added to the group again.
 	State string `json:"state"`
+
+	// Whether the member is a learner, receiving the log without voting: it serves requests but does not count in the quorum of the group. Otherwise, it is a voter. Specified only when 'state' is 'member'.
+	Learner *bool `json:"learner,omitempty"`
+
+	// Whether the learner promotes itself to voter once it has caught up with the leader. Absent for a node that is not a learner.
+	AutoPromote *bool `json:"auto_promote,omitempty"`
+}
+
+// Whether a member of a Raft group is a learner (`true`) or a voter (`false`).
+type RaftNodeLearner struct {
+	Learner bool `json:"learner"`
 }
 
 // Request to add another DSS node to a Raft group. This request is sent to a member of the group, which reads the ID of the node to add from the node itself, at its URL.
 type CreateRaftGroupMemberParameters struct {
 	// URL at which the members of the Raft group send Raft messages to the node to add.
 	Url string `json:"url"`
+
+	// Whether the node is added as a learner. Otherwise, it is added as a voter.
+	Learner *bool `json:"learner,omitempty"`
+
+	// Whether the node, added as a learner, promotes itself to voter once it has caught up with the leader. Requires `learner`.
+	AutoPromote *bool `json:"auto_promote,omitempty"`
 }
 
-// Request to create a Raft group with this DSS node as its only member. Used for bootstrapping a new Raft group, which is then joined by the other nodes one at a time.
+// Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members. Used for bootstrapping a new Raft group.
 type CreateRaftGroupParameters struct {
 	GroupName RaftGroupName `json:"group_name"`
+
+	// URLs at which the members of the Raft group send Raft messages to the other initial members. Each of these nodes must be waiting.
+	Peers *[]string `json:"peers,omitempty"`
 }
 
 // A Raft group, as known by this DSS node.

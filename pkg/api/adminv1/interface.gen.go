@@ -7,15 +7,16 @@ import (
 )
 
 var (
-	GetThisRaftNodeSecurity       = []api.AuthorizationOption{}
-	CreateRaftGroupSecurity       = []api.AuthorizationOption{}
-	GetRaftGroupSecurity          = []api.AuthorizationOption{}
-	CreateRaftGroupMemberSecurity = []api.AuthorizationOption{}
-	DeleteRaftGroupMemberSecurity = []api.AuthorizationOption{}
-	GetEvictionStateSecurity      = []api.AuthorizationOption{}
-	PutEvictionConfigSecurity     = []api.AuthorizationOption{}
-	PutEvictionDisabledSecurity   = []api.AuthorizationOption{}
-	CreateEvictionRunSecurity     = []api.AuthorizationOption{}
+	GetThisRaftNodeSecurity           = []api.AuthorizationOption{}
+	CreateRaftGroupSecurity           = []api.AuthorizationOption{}
+	GetRaftGroupSecurity              = []api.AuthorizationOption{}
+	CreateRaftGroupMemberSecurity     = []api.AuthorizationOption{}
+	DeleteRaftGroupMemberSecurity     = []api.AuthorizationOption{}
+	PutRaftGroupMemberLearnerSecurity = []api.AuthorizationOption{}
+	GetEvictionStateSecurity          = []api.AuthorizationOption{}
+	PutEvictionConfigSecurity         = []api.AuthorizationOption{}
+	PutEvictionDisabledSecurity       = []api.AuthorizationOption{}
+	CreateEvictionRunSecurity         = []api.AuthorizationOption{}
 )
 
 type GetThisRaftNodeRequest struct {
@@ -57,7 +58,7 @@ const CreateRaftGroupOperationID = "adminv1.CreateRaftGroup"
 func (request *CreateRaftGroupRequest) OperationID() string { return CreateRaftGroupOperationID }
 
 type CreateRaftGroupResponseSet struct {
-	// The Raft group was created. It is returned with this DSS node as its only member.
+	// The Raft group was created. It is returned with its initial members.
 	Response200 *RaftGroup
 
 	// The request was not properly formed.
@@ -66,8 +67,11 @@ type CreateRaftGroupResponseSet struct {
 	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
 	Response404 *ErrorResponse
 
-	// This DSS node is not waiting, it is or was a member of a Raft group with this name.
+	// This DSS node or a listed node cannot be an initial member of a new Raft group with this name.
 	Response409 *ErrorResponse
+
+	// A listed node cannot be reached at its URL.
+	Response503 *ErrorResponse
 
 	// Auto-generated internal server error response
 	Response500 *api.InternalServerErrorBody
@@ -120,7 +124,7 @@ type CreateRaftGroupMemberResponseSet struct {
 	// The node was added. It is returned as a member of the Raft group.
 	Response200 *RaftNode
 
-	// The request was not properly formed, or adding the node would lead to an invalid membership.
+	// The request was not properly formed, `auto_promote` is set without `learner`, or adding the node would lead to an invalid membership.
 	Response400 *ErrorResponse
 
 	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
@@ -129,7 +133,10 @@ type CreateRaftGroupMemberResponseSet struct {
 	// The node at this URL is not waiting or does not run this Raft group in this cluster, or the URL is already used by another member of the group.
 	Response409 *ErrorResponse
 
-	// The node cannot be reached at this URL, or this DSS node is not a member of the Raft group.
+	// The DSS node serving this request is not a member of the Raft group.
+	Response412 *ErrorResponse
+
+	// The node cannot be reached at this URL.
 	Response503 *ErrorResponse
 
 	// Auto-generated internal server error response
@@ -140,7 +147,7 @@ type DeleteRaftGroupMemberRequest struct {
 	// Name of the Raft group.
 	GroupName RaftGroupName
 
-	// ID of the node to remove.
+	// ID of the node in the Raft group.
 	NodeId string
 
 	// The result of attempting to authorize this request
@@ -162,6 +169,49 @@ type DeleteRaftGroupMemberResponseSet struct {
 
 	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
 	Response404 *ErrorResponse
+
+	// The DSS node serving this request is not a member of the Raft group.
+	Response412 *ErrorResponse
+
+	// Auto-generated internal server error response
+	Response500 *api.InternalServerErrorBody
+}
+
+type PutRaftGroupMemberLearnerRequest struct {
+	// Name of the Raft group.
+	GroupName RaftGroupName
+
+	// ID of the node in the Raft group.
+	NodeId string
+
+	// The data contained in the body of this request, if it parsed correctly
+	Body *RaftNodeLearner
+
+	// The error encountered when attempting to parse the body of this request
+	BodyParseError error
+
+	// The result of attempting to authorize this request
+	Auth api.AuthorizationResult
+}
+
+const PutRaftGroupMemberLearnerOperationID = "adminv1.PutRaftGroupMemberLearner"
+
+func (request *PutRaftGroupMemberLearnerRequest) OperationID() string {
+	return PutRaftGroupMemberLearnerOperationID
+}
+
+type PutRaftGroupMemberLearnerResponseSet struct {
+	// The node has the requested role, whether it was promoted, demoted or already had it.
+	Response204 *api.EmptyResponseBody
+
+	// The request was not properly formed, the node ID is invalid, or the change would lead to an invalid membership, e.g. the node is not a member.
+	Response400 *ErrorResponse
+
+	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
+	Response404 *ErrorResponse
+
+	// The DSS node serving this request is not a member of the Raft group.
+	Response412 *ErrorResponse
 
 	// Auto-generated internal server error response
 	Response500 *api.InternalServerErrorBody
@@ -294,15 +344,15 @@ type Implementation interface {
 	// Representation of this node within the specified group. It is available for every group that the node runs, including while the node waits to create or join it.
 	GetThisRaftNode(ctx context.Context, req *GetThisRaftNodeRequest) GetThisRaftNodeResponseSet
 
-	// Create a new Raft group with this DSS node as its only member
+	// Create a new Raft group with this DSS node and the listed nodes as its initial members
 	// ---
-	// This DSS node must be waiting, i.e. not a member of a group with this name yet. The other nodes are then added to the group one at a time. The request returns once this DSS node is the leader of the new group.
+	// This DSS node and the listed nodes must be waiting, i.e. not members of a group with this name yet. Other nodes can then be added to the group one at a time. The request returns once the new group has a leader, which requires a quorum of the initial members to be reachable.
 	CreateRaftGroup(ctx context.Context, req *CreateRaftGroupRequest) CreateRaftGroupResponseSet
 
 	// Retrieve the specified Raft group, as known by this DSS node
 	GetRaftGroup(ctx context.Context, req *GetRaftGroupRequest) GetRaftGroupResponseSet
 
-	// Add a node to a Raft group, as a voter
+	// Add a node to a Raft group, as a voter or a learner
 	// ---
 	// The request must be sent to a member of the group, and the node to add is another DSS node, which must be running and waiting: this member reads the ID of the node from the node itself, then adds it. A node started with an empty data directory waits to be added. The request returns once the change is adopted by the group.
 	CreateRaftGroupMember(ctx context.Context, req *CreateRaftGroupMemberRequest) CreateRaftGroupMemberResponseSet
@@ -311,6 +361,11 @@ type Implementation interface {
 	// ---
 	// The ID of the removed node is retired permanently: it can never be added again to the group. A voter cannot be removed if the group would be left with fewer than 3 voters. The request returns once the change is adopted by the group.
 	DeleteRaftGroupMember(ctx context.Context, req *DeleteRaftGroupMemberRequest) DeleteRaftGroupMemberResponseSet
+
+	// Promote a learner to voter, or demote a voter to learner
+	// ---
+	// A voter cannot be demoted if the group would be left with fewer than 3 voters. The request returns once the change is adopted by the group, or right away if the node already has the requested role.
+	PutRaftGroupMemberLearner(ctx context.Context, req *PutRaftGroupMemberLearnerRequest) PutRaftGroupMemberLearnerResponseSet
 
 	// Retrieve the eviction settings of a Raft group and the last run of its cleanup jobs
 	GetEvictionState(ctx context.Context, req *GetEvictionStateRequest) GetEvictionStateResponseSet

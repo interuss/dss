@@ -11,7 +11,7 @@ func TestSCDCircleCoveringDoesNotMissOverlap(t *testing.T) {
 	mk := func(lat, lng, r float64) *restapi.Circle {
 		return &restapi.Circle{
 			Center: &restapi.LatLngPoint{Lat: restapi.Latitude(lat), Lng: restapi.Longitude(lng)},
-			Radius: &restapi.Radius{Value: float32(r)},
+			Radius: &restapi.Radius{Value: float32(r), Units: UnitsM},
 		}
 	}
 	a, err := circleCellsFromSCDRest(mk(37.427636, -122.170502, 15000))

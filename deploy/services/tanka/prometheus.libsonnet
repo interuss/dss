@@ -167,7 +167,7 @@ local externalLB(metadata, name, ip) =
             initContainers: [
               {
                 name: 'init-chown-data-prometheus',
-                image: 'busybox:latest',
+                image: 'busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4',
                 volumeMounts: [
                   {
                     name: 'prometheus-datadir',

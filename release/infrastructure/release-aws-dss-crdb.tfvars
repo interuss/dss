@@ -20,7 +20,8 @@ image = "$IMAGE"
 authorization = {
   public_key_pem_path = "/test-certs/auth2.pem"
 }
-should_init = true
+should_init  = true
+idle_timeout = "360s"
 
 # CockroachDB
 crdb_image_tag      = "v24.1.3"

@@ -199,7 +199,7 @@ func TestCellsVolume4DFromSCDRest(t *testing.T) {
 			rest: &restapi.Volume4D{Volume: restapi.Volume3D{
 				OutlineCircle: &restapi.Circle{
 					Center: &restapi.LatLngPoint{Lat: 37.427636, Lng: -122.170502},
-					Radius: &restapi.Radius{Value: 300},
+					Radius: &restapi.Radius{Value: 300, Units: UnitsM},
 				},
 			}},
 			wantCells: true,
@@ -260,10 +260,8 @@ func TestCellsVolume4DFromSCDRest(t *testing.T) {
 			actual, err := CellsVolume4DFromSCDRest(testCase.rest)
 			if testCase.wantErr {
 				require.Error(t, err)
-				if actual != nil {
-					assert.Equal(t, testCase.wantStart, actual.StartTime)
-					assert.Equal(t, testCase.wantEnd, actual.EndTime)
-				}
+				assert.Equal(t, testCase.wantStart, actual.StartTime)
+				assert.Equal(t, testCase.wantEnd, actual.EndTime)
 				return
 			}
 			require.NoError(t, err)
