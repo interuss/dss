@@ -205,29 +205,10 @@ func (c *consumer) startRaftUpdatesConsumer() {
 				}
 
 				if !raft.IsEmptySnap(raftUpdate.Snapshot) {
-					if raftUpdate.Snapshot.GetMetadata().GetIndex() <= c.appliedIndex {
-						c.logger.Error("snapshot index shall be greater than current applied index",
-							zap.Uint64("snapshotIndex", raftUpdate.Snapshot.GetMetadata().GetIndex()), zap.Uint64("appliedIndex", c.appliedIndex))
+					if err := c.applySnapshot(raftUpdate.Snapshot); err != nil {
+						c.logger.Error("failed to apply received snapshot", zap.Error(err))
 						return
 					}
-
-					env, err := decodeSnapshot(raftUpdate.Snapshot.GetData())
-					if err != nil {
-						c.logger.Error("failed to decode received snapshot", zap.Error(err))
-						return
-					}
-
-					err = c.membership.Restore(env.Members, env.Removed)
-					if err != nil {
-						c.logger.Error("failed to restore membership", zap.Error(err))
-						return
-					}
-					c.appliedProposals, c.newestProposal, c.lastPrune = env.AppliedProposals, env.NewestProposal, env.NewestProposal
-					c.commitC <- proposal.EntryCommit{Snapshot: env.AppSnapshot}
-
-					c.confState = raftUpdate.Snapshot.GetMetadata().GetConfState()
-					c.snapshotIndex.Store(raftUpdate.Snapshot.GetMetadata().GetIndex())
-					c.appliedIndex = raftUpdate.Snapshot.GetMetadata().GetIndex()
 				}
 
 				c.updateSnapshotConfState(raftUpdate.Messages)
@@ -282,6 +263,33 @@ func (c *consumer) startRaftUpdatesConsumer() {
 			}
 		}
 	}()
+}
+
+// applySnapshot applies a snapshot received from the leader and releases the local proposals it contains.
+func (c *consumer) applySnapshot(snap *raftpb.Snapshot) error {
+	if snap.GetMetadata().GetIndex() <= c.appliedIndex {
+		return stacktrace.NewError("snapshot index %d shall be greater than current applied index %d", snap.GetMetadata().GetIndex(), c.appliedIndex)
+	}
+
+	env, err := decodeSnapshot(snap.GetData())
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to decode received snapshot")
+	}
+
+	err = c.membership.Restore(env.Members, env.Removed)
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to restore membership")
+	}
+	c.appliedProposals, c.newestProposal, c.lastPrune = env.AppliedProposals, env.NewestProposal, env.NewestProposal
+	for id := range env.AppliedProposals {
+		c.tracker.Untrack(id, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s was applied through a snapshot", id)})
+	}
+	c.commitC <- proposal.EntryCommit{Snapshot: env.AppSnapshot}
+
+	c.confState = snap.GetMetadata().GetConfState()
+	c.snapshotIndex.Store(snap.GetMetadata().GetIndex())
+	c.appliedIndex = snap.GetMetadata().GetIndex()
+	return nil
 }
 
 func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
