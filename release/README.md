@@ -20,7 +20,7 @@ The clusters are defined in [infrastructure/](infrastructure), and the tests in 
 
 ### 1. Tools
 
-terraform, aws, gcloud, kubectl, helm, tk (Tanka) and envsubst (package gettext-base).
+python3, terraform, aws, gcloud, kubectl, helm and tk (Tanka).
 
 ### 2. Cloud access
 
@@ -58,7 +58,7 @@ Steps 4 to 6 of the procedure run on an AWS EC2 instance:
     ```shell
     sudo -i
     apt-get update
-    apt-get install -y git curl zip unzip
+    apt-get install -y git python3
     cd /opt
     git clone https://github.com/interuss/dss.git
     cd dss
@@ -81,7 +81,7 @@ Docker is installed by the scripts if missing.
 ### 1. Spawn the clusters (infrastructure layer)
 
 ```shell
-./release/scripts/spawn-clusters.sh
+./release/scripts/spawn-clusters.py
 ```
 
 This runs terraform apply on the six clusters in parallel and configurations are stored in `personal/`. Existing configs in `personal/` are not removed: the script asks whether to proceed, then whether to overwrite their module and tfvars (terraform state is kept).
@@ -91,7 +91,7 @@ Done when it prints `All 6 clusters up`. If some issues are encountered during t
 ### 2. Configure clusters
 
 ```shell
-./release/scripts/configure-clusters.sh
+./release/scripts/configure-clusters.py
 ```
 
 This fetches the Kubernetes credentials, generates new certificates, and makes the two instances of each pool trust each other. The Raft groups are formed automatically by the AWS instance of the raft pool once the services are deployed.
@@ -103,7 +103,7 @@ After this step, services are ready to be deployed.
 ### 3. Deploy the services
 
 ```shell
-./release/scripts/deploy-services.sh
+./release/scripts/deploy-services.py
 ```
 
 This deploys the DSS instances, then waits until https://<DSS>/healthy returns ok on the six instances. While it waits, it lists the pods that are not ready.
@@ -115,7 +115,7 @@ Done when it prints `All 6 clusters healthy`.
 On the test machine:
 
 ```shell
-./release/scripts/run-tests.sh
+./release/scripts/run-tests.py
 ```
 
 This starts a local dummy OAuth server on port 8085. It then runs the prober against each instance, and the USS qualifier configurations crdb, ybdb and raft against each pool.
@@ -127,7 +127,7 @@ Done when it prints `ALL PASSED`. If it prints `FAILED`, the image did not pass 
 On the test machine:
 
 ```shell
-./release/scripts/run-benchmarks.sh
+./release/scripts/run-benchmarks.py
 ```
 
 This starts a local dummy OAuth server on port 8085. It then runs each [benchmarker](https://github.com/interuss/monitoring/tree/main/monitoring/benchmarker) configuration `tests/benchmarker/<test>_<pool>.jsonnet`, which applies a test (`congested_area`, `separated_ops`, `typical_load`, `isas_uncontended`) to one pool (`crdb`, `ybdb` or `raft`, see [tests/benchmarker/library](tests/benchmarker/library)). Pools are benchmarked in parallel, and the configurations of a pool sequentially; a pool stops at its first failed configuration. Do not run it at the same time as step 4.
@@ -139,7 +139,7 @@ Done when it prints `ALL DONE`. Logs of each pool are written to release/logs/<p
 On the test machine:
 
 ```shell
-./release/scripts/compile-results.sh
+./release/scripts/compile-results.py
 ```
 
 This packages the prober, USS qualifier and benchmarker results.
@@ -155,7 +155,7 @@ Then terminate the test machine.
 ### 7. Destroy the clusters
 
 ```shell
-./release/scripts/destroy-clusters.sh
+./release/scripts/destroy-clusters.py
 ```
 
 This uninstalls the services, deletes the persistent volumes, then runs terraform destroy on each cluster. The `personal/` config of each successfully destroyed cluster is removed.
@@ -165,12 +165,12 @@ Done when it prints `All 6 clusters destroyed` with no warning. If there was a w
 ## Compatibility matrix
 
 ```shell
-./release/scripts/run-compat-matrix.sh
+./release/scripts/run-compat-matrix.py
 ```
 
 This tests which upgrade paths are possible between released DSS versions, so that the compatibility matrix of the documentation can be updated. It runs locally and does not need the clusters.
 
-The list of versions to test is the `VERSIONS` array at the top of the script, ordered from oldest to newest. The version being released must be added to it.
+The list of versions to test is the `VERSIONS` list at the top of the script, ordered from oldest to newest. The version being released must be added to it.
 
 Please also ensure MONITORING_IMAGE is set to the current version used for releases and that the qualifier's configuration is up to date.
 
