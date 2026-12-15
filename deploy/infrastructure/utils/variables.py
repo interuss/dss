@@ -156,9 +156,22 @@ AWS_MODULE_VARIABLES = (
     + COMMONS_DSS_VARIABLES
 )
 
+# dependencies/terraform-minikube-kubernetes
+MINIKUBE_KUBERNETES_VARIABLES = [
+    "cluster_name",
+    "kubernetes_namespace",
+    "datastore_type",
+    "node_count",
+]
+
+# modules/terraform-minikube-dss
+MINIKUBE_MODULE_VARIABLES = [
+    "minikube_kubernetes_storage_class",
+] + [v for v in COMMONS_DSS_VARIABLES if v != "db_hostname_suffix"]
+
 # Categories of TFVARS.gen.md, in display order: (title, prefixes, names)
 CATEGORIES = [
-    ("Cloud provider", ["google_", "aws_"], []),
+    ("Cloud provider", ["google_", "aws_", "minikube_"], []),
     (
         "Kubernetes",
         [],
@@ -216,8 +229,12 @@ PROJECT_VARIABLES = {
     "../modules/terraform-google-dss": list(
         dict.fromkeys(GOOGLE_MODULE_VARIABLES)
     ),  # Preserves the items order.
+    "../modules/terraform-minikube-dss": list(
+        dict.fromkeys(MINIKUBE_MODULE_VARIABLES)
+    ),  # Preserves the items order.
     "../dependencies/terraform-aws-kubernetes": AWS_KUBERNETES_VARIABLES,
     "../dependencies/terraform-google-kubernetes": GOOGLE_KUBERNETES_VARIABLES,
+    "../dependencies/terraform-minikube-kubernetes": MINIKUBE_KUBERNETES_VARIABLES,
     "../dependencies/terraform-commons-dss": COMMONS_DSS_VARIABLES,
     "../../operations/ci/aws-1": list(dict.fromkeys(AWS_MODULE_VARIABLES)),
 }

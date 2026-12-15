@@ -1,5 +1,9 @@
 # Deployment of DSS services to Minikube
 
+This page describes the manual deployment, without Terraform.  If you deployed
+the [Minikube infrastructure with Terraform](../infrastructure/minikube.md),
+follow [Deploying services onto terraformed infrastructure](./after-terraform.md) instead.
+
 ## Upload or update local image
 
 Should you want to run the local docker image that you [built](./index.md#docker-images), run the following commands to upload / update your image
@@ -22,7 +26,11 @@ You can now deploy the DSS services using Helm or Tanka. See the repository `/de
 
 ---
 
-To access the service, find the external IP using the `kubectl get services dss-dss-gateway` (Helm) or `kubectl get services gateway` (Tanka) command. The port 80, without HTTPs is used.
+To access the service, first run a tunnel to expose the cluster's LoadBalancer services and keep it running:
+
+1. `minikube tunnel -p dss-local-cluster`
+
+Then find the external IP using the `kubectl get services dss-dss-gateway` (Helm) or `kubectl get services gateway` (Tanka) command. The port 80, without HTTPs is used.
 
 ## Next steps
 

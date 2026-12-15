@@ -28,7 +28,8 @@ prerequisites have been satisfied.
 Depending on [infrastructure deployment](../infrastructure/index.md) method, deploy services:
 
 - [After using terraform for infrastructure deployment](./after-terraform.md)
-- [To a local Minikube cluster](./to-minikube.md)
+  (including the local Minikube deployment with Terraform)
+- [To a local Minikube cluster without Terraform](./to-minikube.md)
 
 Then, deploy any necessary [support services](./support.md).
 
