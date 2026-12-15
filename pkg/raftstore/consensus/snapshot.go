@@ -1,6 +1,7 @@
 package consensus
 
 import (
+	"cmp"
 	"time"
 	"uuid"
 
@@ -8,6 +9,8 @@ import (
 	"github.com/interuss/dss/pkg/raftstore/consensus/membership"
 	"github.com/interuss/stacktrace"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // snapshot wraps the application snapshot with the membership state that the raft library does not track itself,
@@ -22,10 +25,15 @@ type snapshot struct {
 	// AppliedProposals maps the ID of the proposals applied within dedupWindow of NewestProposal to their timestamp.
 	AppliedProposals map[string]time.Time
 	NewestProposal   time.Time
+	// DedupWindow is the deduplication window of the group.
+	DedupWindow time.Duration
+	// DedupFloor is the timestamp before which proposals are refused whatever DedupWindow.
+	DedupFloor time.Time
 }
 
-// encodeSnapshot encodes the application snapshot with the given membership state and applied proposals into snapshot data.
-func encodeSnapshot(members, removed membership.Members, appliedProposals map[string]time.Time, getAppSnapshot func() (*proposalpb.Snapshot, error)) ([]byte, error) {
+// encodeSnapshot encodes the application snapshot with the given membership state, applied proposals and deduplication
+// settings into snapshot data.
+func encodeSnapshot(members, removed membership.Members, appliedProposals map[string]time.Time, dedupWindow time.Duration, dedupFloor time.Time, getAppSnapshot func() (*proposalpb.Snapshot, error)) ([]byte, error) {
 	env, err := getAppSnapshot()
 	if err != nil {
 		return nil, stacktrace.Propagate(err, "failed to get application snapshot")
@@ -44,6 +52,8 @@ func encodeSnapshot(members, removed membership.Members, appliedProposals map[st
 		}
 		env.AppliedProposals = append(env.AppliedProposals, &proposalpb.AppliedProposal{Id: u[:], Timestamp: ts.UnixNano()})
 	}
+	env.DedupWindow = durationpb.New(dedupWindow)
+	env.DedupFloor = timestamppb.New(dedupFloor)
 
 	data, err := proto.Marshal(env)
 	if err != nil {
@@ -65,6 +75,8 @@ func decodeSnapshot(data []byte) (snapshot, error) {
 		Members:     membership.MembersFromProto(env.GetMembers()),
 		Removed:     membership.MembersFromProto(env.GetRemoved()),
 		AppSnapshot: &env,
+		DedupWindow: cmp.Or(env.GetDedupWindow().AsDuration(), defaultDedupWindow),
+		DedupFloor:  env.GetDedupFloor().AsTime(),
 	}
 	snap.AppliedProposals = make(map[string]time.Time, len(env.GetAppliedProposals()))
 	for _, p := range env.GetAppliedProposals() {

@@ -24,6 +24,7 @@ import (
 	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -403,6 +404,9 @@ type Membership struct {
 	// A node's state tells whether it is a member or was removed.
 	// Removed IDs can never be reused.
 	Nodes map[uint64]node.Info
+	// DedupWindow is the deduplication window of the group: a proposal is refused once its timestamp is older than
+	// this window before the newest applied proposal.
+	DedupWindow time.Duration
 }
 
 // Members returns the membership of the Raft group as currently known by this node.
@@ -419,10 +423,20 @@ func (c *Consensus) Members() (Membership, error) {
 	}
 
 	return Membership{
-		ClusterID: c.transport.ClusterID(),
-		LeaderID:  leaderID,
-		Nodes:     c.membership.Nodes(),
+		ClusterID:   c.transport.ClusterID(),
+		LeaderID:    leaderID,
+		Nodes:       c.membership.Nodes(),
+		DedupWindow: time.Duration(c.consumer.dedupWindow.Load()),
 	}, nil
+}
+
+// SetDedupWindow replaces the deduplication window of the group with window, which must be positive.
+// It blocks until the change is applied or ctx is cancelled.
+func (c *Consensus) SetDedupWindow(ctx context.Context, window time.Duration) error {
+	_, err := c.HandleWritePayload[any](ctx, &proposalpb.Payload{Payload: &proposalpb.Payload_ConsensusPayload{ConsensusPayload: &proposalpb.ConsensusPayload{
+		Payload: &proposalpb.ConsensusPayload_SetDedupWindow{SetDedupWindow: &proposalpb.SetDedupWindow{Window: durationpb.New(window)}},
+	}}})
+	return err
 }
 
 func (c *Consensus) Node() (node.Self, error) {

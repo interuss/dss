@@ -12,6 +12,7 @@ import (
 	scdpb "github.com/interuss/dss/pkg/pb/scdpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -33,6 +34,7 @@ type Payload struct {
 	//	*Payload_AuxPayload
 	//	*Payload_RidPayload
 	//	*Payload_ScdPayload
+	//	*Payload_ConsensusPayload
 	Payload       isPayload_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -102,6 +104,15 @@ func (x *Payload) GetScdPayload() *scdpb.Payload {
 	return nil
 }
 
+func (x *Payload) GetConsensusPayload() *ConsensusPayload {
+	if x != nil {
+		if x, ok := x.Payload.(*Payload_ConsensusPayload); ok {
+			return x.ConsensusPayload
+		}
+	}
+	return nil
+}
+
 type isPayload_Payload interface {
 	isPayload_Payload()
 }
@@ -118,11 +129,131 @@ type Payload_ScdPayload struct {
 	ScdPayload *scdpb.Payload `protobuf:"bytes,3,opt,name=scd_payload,json=scdPayload,proto3,oneof"`
 }
 
+type Payload_ConsensusPayload struct {
+	ConsensusPayload *ConsensusPayload `protobuf:"bytes,4,opt,name=consensus_payload,json=consensusPayload,proto3,oneof"`
+}
+
 func (*Payload_AuxPayload) isPayload_Payload() {}
 
 func (*Payload_RidPayload) isPayload_Payload() {}
 
 func (*Payload_ScdPayload) isPayload_Payload() {}
+
+func (*Payload_ConsensusPayload) isPayload_Payload() {}
+
+// ConsensusPayload is a request applied by the consensus layer of the group rather than by the application.
+type ConsensusPayload struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Payload:
+	//
+	//	*ConsensusPayload_SetDedupWindow
+	Payload       isConsensusPayload_Payload `protobuf_oneof:"payload"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConsensusPayload) Reset() {
+	*x = ConsensusPayload{}
+	mi := &file_proposal_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConsensusPayload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConsensusPayload) ProtoMessage() {}
+
+func (x *ConsensusPayload) ProtoReflect() protoreflect.Message {
+	mi := &file_proposal_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConsensusPayload.ProtoReflect.Descriptor instead.
+func (*ConsensusPayload) Descriptor() ([]byte, []int) {
+	return file_proposal_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ConsensusPayload) GetPayload() isConsensusPayload_Payload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+func (x *ConsensusPayload) GetSetDedupWindow() *SetDedupWindow {
+	if x != nil {
+		if x, ok := x.Payload.(*ConsensusPayload_SetDedupWindow); ok {
+			return x.SetDedupWindow
+		}
+	}
+	return nil
+}
+
+type isConsensusPayload_Payload interface {
+	isConsensusPayload_Payload()
+}
+
+type ConsensusPayload_SetDedupWindow struct {
+	SetDedupWindow *SetDedupWindow `protobuf:"bytes,1,opt,name=set_dedup_window,json=setDedupWindow,proto3,oneof"`
+}
+
+func (*ConsensusPayload_SetDedupWindow) isConsensusPayload_Payload() {}
+
+// SetDedupWindow replaces the deduplication window of the group: a proposal is refused once its timestamp is older
+// than this window before the newest applied proposal.
+type SetDedupWindow struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Positive.
+	Window        *durationpb.Duration `protobuf:"bytes,1,opt,name=window,proto3" json:"window,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDedupWindow) Reset() {
+	*x = SetDedupWindow{}
+	mi := &file_proposal_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDedupWindow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDedupWindow) ProtoMessage() {}
+
+func (x *SetDedupWindow) ProtoReflect() protoreflect.Message {
+	mi := &file_proposal_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDedupWindow.ProtoReflect.Descriptor instead.
+func (*SetDedupWindow) Descriptor() ([]byte, []int) {
+	return file_proposal_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SetDedupWindow) GetWindow() *durationpb.Duration {
+	if x != nil {
+		return x.Window
+	}
+	return nil
+}
 
 // Proposal wraps a request with consensus-specific metadata.
 type Proposal struct {
@@ -140,7 +271,7 @@ type Proposal struct {
 
 func (x *Proposal) Reset() {
 	*x = Proposal{}
-	mi := &file_proposal_proto_msgTypes[1]
+	mi := &file_proposal_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -152,7 +283,7 @@ func (x *Proposal) String() string {
 func (*Proposal) ProtoMessage() {}
 
 func (x *Proposal) ProtoReflect() protoreflect.Message {
-	mi := &file_proposal_proto_msgTypes[1]
+	mi := &file_proposal_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -165,7 +296,7 @@ func (x *Proposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Proposal.ProtoReflect.Descriptor instead.
 func (*Proposal) Descriptor() ([]byte, []int) {
-	return file_proposal_proto_rawDescGZIP(), []int{1}
+	return file_proposal_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Proposal) GetId() []byte {
@@ -200,15 +331,21 @@ var File_proposal_proto protoreflect.FileDescriptor
 
 const file_proposal_proto_rawDesc = "" +
 	"\n" +
-	"\x0eproposal.proto\x12\x17dss.raftstore.consensus\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x0faux_/aux_.proto\x1a\x11rid/payload.proto\x1a\x11scd/payload.proto\"\xa7\x01\n" +
+	"\x0eproposal.proto\x12\x17dss.raftstore.consensus\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x0faux_/aux_.proto\x1a\x11rid/payload.proto\x1a\x11scd/payload.proto\"\x81\x02\n" +
 	"\aPayload\x12/\n" +
 	"\vaux_payload\x18\x01 \x01(\v2\f.aux.PayloadH\x00R\n" +
 	"auxPayload\x12/\n" +
 	"\vrid_payload\x18\x02 \x01(\v2\f.rid.PayloadH\x00R\n" +
 	"ridPayload\x12/\n" +
 	"\vscd_payload\x18\x03 \x01(\v2\f.scd.PayloadH\x00R\n" +
-	"scdPayloadB\t\n" +
-	"\apayload\"\xa9\x01\n" +
+	"scdPayload\x12X\n" +
+	"\x11consensus_payload\x18\x04 \x01(\v2).dss.raftstore.consensus.ConsensusPayloadH\x00R\x10consensusPayloadB\t\n" +
+	"\apayload\"r\n" +
+	"\x10ConsensusPayload\x12S\n" +
+	"\x10set_dedup_window\x18\x01 \x01(\v2'.dss.raftstore.consensus.SetDedupWindowH\x00R\x0esetDedupWindowB\t\n" +
+	"\apayload\"C\n" +
+	"\x0eSetDedupWindow\x121\n" +
+	"\x06window\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x06window\"\xa9\x01\n" +
 	"\bProposal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\x04R\x06nodeId\x128\n" +
@@ -227,26 +364,32 @@ func file_proposal_proto_rawDescGZIP() []byte {
 	return file_proposal_proto_rawDescData
 }
 
-var file_proposal_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_proposal_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_proposal_proto_goTypes = []any{
 	(*Payload)(nil),               // 0: dss.raftstore.consensus.Payload
-	(*Proposal)(nil),              // 1: dss.raftstore.consensus.Proposal
-	(*auxpb.Payload)(nil),         // 2: aux.Payload
-	(*ridpb.Payload)(nil),         // 3: rid.Payload
-	(*scdpb.Payload)(nil),         // 4: scd.Payload
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*ConsensusPayload)(nil),      // 1: dss.raftstore.consensus.ConsensusPayload
+	(*SetDedupWindow)(nil),        // 2: dss.raftstore.consensus.SetDedupWindow
+	(*Proposal)(nil),              // 3: dss.raftstore.consensus.Proposal
+	(*auxpb.Payload)(nil),         // 4: aux.Payload
+	(*ridpb.Payload)(nil),         // 5: rid.Payload
+	(*scdpb.Payload)(nil),         // 6: scd.Payload
+	(*durationpb.Duration)(nil),   // 7: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_proposal_proto_depIdxs = []int32{
-	2, // 0: dss.raftstore.consensus.Payload.aux_payload:type_name -> aux.Payload
-	3, // 1: dss.raftstore.consensus.Payload.rid_payload:type_name -> rid.Payload
-	4, // 2: dss.raftstore.consensus.Payload.scd_payload:type_name -> scd.Payload
-	5, // 3: dss.raftstore.consensus.Proposal.timestamp:type_name -> google.protobuf.Timestamp
-	0, // 4: dss.raftstore.consensus.Proposal.payload:type_name -> dss.raftstore.consensus.Payload
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	4, // 0: dss.raftstore.consensus.Payload.aux_payload:type_name -> aux.Payload
+	5, // 1: dss.raftstore.consensus.Payload.rid_payload:type_name -> rid.Payload
+	6, // 2: dss.raftstore.consensus.Payload.scd_payload:type_name -> scd.Payload
+	1, // 3: dss.raftstore.consensus.Payload.consensus_payload:type_name -> dss.raftstore.consensus.ConsensusPayload
+	2, // 4: dss.raftstore.consensus.ConsensusPayload.set_dedup_window:type_name -> dss.raftstore.consensus.SetDedupWindow
+	7, // 5: dss.raftstore.consensus.SetDedupWindow.window:type_name -> google.protobuf.Duration
+	8, // 6: dss.raftstore.consensus.Proposal.timestamp:type_name -> google.protobuf.Timestamp
+	0, // 7: dss.raftstore.consensus.Proposal.payload:type_name -> dss.raftstore.consensus.Payload
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_proposal_proto_init() }
@@ -258,6 +401,10 @@ func file_proposal_proto_init() {
 		(*Payload_AuxPayload)(nil),
 		(*Payload_RidPayload)(nil),
 		(*Payload_ScdPayload)(nil),
+		(*Payload_ConsensusPayload)(nil),
+	}
+	file_proposal_proto_msgTypes[1].OneofWrappers = []any{
+		(*ConsensusPayload_SetDedupWindow)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -265,7 +412,7 @@ func file_proposal_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proposal_proto_rawDesc), len(file_proposal_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/interuss/dss/pkg/api"
 	restapi "github.com/interuss/dss/pkg/api/adminv1"
@@ -196,6 +197,32 @@ func (s *Server) PutRaftGroupMemberLearner(ctx context.Context, req *restapi.Put
 	return restapi.PutRaftGroupMemberLearnerResponseSet{Response204: &api.EmptyResponseBody{}}
 }
 
+func (s *Server) PutRaftGroupDedupWindow(ctx context.Context, req *restapi.PutRaftGroupDedupWindowRequest) restapi.PutRaftGroupDedupWindowResponseSet {
+	group, err := s.raftGroup(req.GroupName)
+	if err != nil {
+		return restapi.PutRaftGroupDedupWindowResponseSet{Response404: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, err)}}
+	}
+	if req.BodyParseError != nil {
+		return restapi.PutRaftGroupDedupWindowResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
+	}
+	window, err := time.ParseDuration(req.Body.Window)
+	if err != nil || window <= 0 {
+		return restapi.PutRaftGroupDedupWindowResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, stacktrace.NewErrorWithCode(dsserr.BadRequest, "Invalid window %q, expected a positive duration", req.Body.Window))}}
+	}
+
+	err = group.SetDedupWindow(ctx, window)
+	if err != nil {
+		return restapi.PutRaftGroupDedupWindowResponseSet{Response500: &api.InternalServerErrorBody{
+			ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Could not set the deduplication window of the %s raft group", req.GroupName))}}
+	}
+
+	s.Logger.Info("set deduplication window of raft group", zap.String("group", string(req.GroupName)), zap.Duration("window", window))
+	return restapi.PutRaftGroupDedupWindowResponseSet{Response204: &api.EmptyResponseBody{}}
+}
+
 // raftGroup returns the Raft group or a dsserr.NotFound error.
 func (s *Server) raftGroup(name restapi.RaftGroupName) (*consensus.Consensus, error) {
 	group, ok := s.raftGroups[string(name)]
@@ -228,9 +255,10 @@ func toRaftNode(info node.Info) *restapi.RaftNode {
 // toRaftGroup returns the group with its nodes: its members first, then the nodes removed from it, each by ID.
 func toRaftGroup(name restapi.RaftGroupName, membership consensus.Membership) *restapi.RaftGroup {
 	result := &restapi.RaftGroup{
-		GroupName: name,
-		ClusterId: strconv.FormatUint(membership.ClusterID, 10),
-		Nodes:     []restapi.RaftNode{},
+		GroupName:   name,
+		ClusterId:   strconv.FormatUint(membership.ClusterID, 10),
+		Nodes:       []restapi.RaftNode{},
+		DedupWindow: membership.DedupWindow.String(),
 	}
 	// The leader is unknown while an election is in progress.
 	if membership.LeaderID != 0 {

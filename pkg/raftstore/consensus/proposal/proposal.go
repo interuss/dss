@@ -67,6 +67,8 @@ func (p Proposal) Name() string {
 		return fmt.Sprintf("%T", payload.RidPayload.GetPayload())
 	case *raftpb.Payload_ScdPayload:
 		return fmt.Sprintf("%T", payload.ScdPayload.GetPayload())
+	case *raftpb.Payload_ConsensusPayload:
+		return fmt.Sprintf("%T", payload.ConsensusPayload.GetPayload())
 	default:
 		return fmt.Sprintf("%T", payload)
 	}

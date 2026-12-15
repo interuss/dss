@@ -138,6 +138,7 @@ components:
         - cluster_id
         - leader_id
         - nodes
+        - dedup_window
       properties:
         group_name:
           $ref: '#/components/schemas/RaftGroupName'
@@ -155,6 +156,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RaftNode'
+        dedup_window:
+          description: >-
+            Deduplication window of the Raft group, as a Go duration string: a request is refused once its timestamp is
+            older than this window before the newest request applied by the group.
+          type: string
+          example: 6m0s
+
+    RaftGroupDedupWindow:
+      description: Deduplication window of a Raft group, shared by all its nodes.
+      type: object
+      required:
+        - window
+      properties:
+        window:
+          description: >-
+            Duration, as a Go duration string, past which a request older than the newest request applied by the group
+            is refused. Must be positive. A longer window tolerates more clock drift between the nodes but uses more
+            memory.
+          type: string
+          example: 10m
 
     EvictionParameters:
       description: >-
@@ -481,6 +502,37 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '412':
           description: 'The DSS node serving this request is not a member of the Raft group.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/v1/raft/groups/{group_name}/dedup_window:
+    parameters:
+      - $ref: '#/components/parameters/GroupName'
+    put:
+      summary: Replace the deduplication window of a Raft group
+      description: >-
+        The window is shared by all the nodes of the group. The request returns once the change is adopted by the group.
+      operationId: putRaftGroupDedupWindow
+      tags: [ group ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RaftGroupDedupWindow'
+      responses:
+        '204':
+          description: The deduplication window was replaced.
+        '400':
+          description: The request was not properly formed, e.g. an invalid or non-positive duration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
           content:
             application/json:
               schema:
