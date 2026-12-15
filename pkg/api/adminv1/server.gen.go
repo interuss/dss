@@ -88,6 +88,10 @@ func (s *APIRouter) CreateRaftGroup(exp *regexp.Regexp, w http.ResponseWriter, r
 		api.WriteJSON(w, 409, response.Response409)
 		return
 	}
+	if response.Response503 != nil {
+		api.WriteJSON(w, 503, response.Response503)
+		return
+	}
 	if response.Response500 != nil {
 		api.WriteJSON(w, 500, response.Response500)
 		return

@@ -151,7 +151,7 @@ func (n *testNode) waitReady(t *testing.T) {
 
 func (n *testNode) bootstrap(t *testing.T) {
 	t.Helper()
-	_, err := n.consensus.Bootstrap(t.Context())
+	_, err := n.consensus.Bootstrap(t.Context(), nil)
 	require.NoError(t, err)
 	n.waitReady(t)
 }

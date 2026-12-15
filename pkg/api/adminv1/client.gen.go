@@ -76,7 +76,7 @@ func (c *Client) GetThisRaftNode(ctx context.Context, groupName RaftGroupName) (
 	return response, err
 }
 
-// Create a new Raft group with this DSS node as its only member
+// Create a new Raft group with this DSS node and the listed nodes as its initial members
 func (c *Client) CreateRaftGroup(ctx context.Context, body *CreateRaftGroupParameters) (CreateRaftGroupResponseSet, error) {
 	var response CreateRaftGroupResponseSet
 
@@ -105,6 +105,9 @@ func (c *Client) CreateRaftGroup(ctx context.Context, body *CreateRaftGroupParam
 	case 409:
 		response.Response409 = new(ErrorResponse)
 		err = json.NewDecoder(resp.Body).Decode(response.Response409)
+	case 503:
+		response.Response503 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response503)
 	case 500:
 		response.Response500 = new(api.InternalServerErrorBody)
 		err = json.NewDecoder(resp.Body).Decode(response.Response500)
