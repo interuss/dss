@@ -20,7 +20,7 @@ To pool a set of DSS instances with the Raft store:
    the Raft groups with its own nodes; whenever a new node joins the pool, an
    existing node adds it.
 4. [Managing the pool](#managing-the-pool): the day-2 operations on the
-   pool: adding, removing and replacing nodes.
+   pool: adding, promoting, demoting, removing and replacing nodes.
 
 ## Prerequisites
 
@@ -214,12 +214,16 @@ instances creating the pool at the same time as other participants).
 1. The first node of this instance bootstraps the three Raft groups
    (`aux`, `rid` and `scd`) with itself as their only member, then adds the
    other nodes of this instance and the nodes of the other participants, one
-   at a time, retrying until all of them are members.
+   at a time, retrying until all of them are members.  Each node is added as
+   a learner which promotes itself to voter once it has caught up with the
+   leader (see [adding a node](#adding-a-node)).
 
 1. Check that the nodes have joined the pool: `dssctl raft node` on one of
    them should report `member` in every Raft group, and `dssctl raft list`
    should list all the nodes of the pool
    ([inspecting the membership](#inspecting-the-membership)).
+   A node is listed as `learner (auto-promote)` while it catches up, then as `voter`:
+   wait until every node is a `voter` (or the `leader`) in every group.
 
 Alternatively, you can do the bootstrap manually with the `dssctl` CLI (see
 [running dssctl](#running-dssctl) for how to run `dssctl` against a node of
@@ -319,7 +323,7 @@ dssctl raft node
 
 `dssctl raft list` lists, for each group, the nodes that are or were members
 of it, sorted by URL (so that the groups list the nodes in the same order),
-with the current leader marked:
+with their role:
 
 ```shell
 dssctl raft list
@@ -328,8 +332,16 @@ dssctl raft list
 #   2213958870532660157   https://0.raft.dss.example.com:2407       leader
 #   1263815311569516745   https://1.raft.dss.example.com:2407       voter
 #   4401297763280950187   https://2.raft.dss.example.com:2407       voter
+#   993958870532660157    https://3.raft.dss.example.com:2407       learner (auto-promote)
 #   removed IDs: [5740029381146209443]
 ```
+
+| Role | Meaning |
+| :--- | :--- |
+| `leader` | The voter currently leading the group. |
+| `voter` | Counts in the quorum of the group. |
+| `learner` | Receives the log and serves requests, but does not count in the quorum, until promoted (see [promoting and demoting a node](#promoting-and-demoting-a-node)). |
+| `learner (auto-promote)` | A learner which promotes itself to voter once it has caught up with the leader. |
 
 A node has a different ID in each group: the IDs are generated when the node
 starts for the first time with an empty data directory and are stored in it.
@@ -348,29 +360,69 @@ node to add must:
 * use a URL that is not already used by another member of the pool.
 
 ```shell
-dssctl raft add --url https://<ENDPOINT>
-# aux: added node 993958870532660157 (https://3.raft.dss.example.com:2407)
-# rid: added node 463815311569516745 (https://3.raft.dss.example.com:2407)
-# scd: added node 2401297763280950187 (https://3.raft.dss.example.com:2407)
+dssctl raft add --url https://<ENDPOINT> --auto-promote
+# aux: added node 993958870532660157 (https://3.raft.dss.example.com:2407) as learner (auto-promote)
+# rid: added node 463815311569516745 (https://3.raft.dss.example.com:2407) as learner (auto-promote)
+# scd: added node 2401297763280950187 (https://3.raft.dss.example.com:2407) as learner (auto-promote)
 ```
 
 The member reads the ID of the node to add from the node itself, on its Raft
 listener; the node then learns the configuration and the data of the group
 from the leader.  The command returns once the change is adopted by the group.
 
-The added node joins as a learner so it does not count in the quorum of the group.
-To add it directly as a voter which counts in the quorum as soon as the
-command returns, use the `--voter` flag.
+The node is added as a learner, which does not count in the quorum of the
+group, so that it cannot slow down or block the group while it receives the
+data.  The role it ends up with depends on the flag:
+
+* `--auto-promote` (recommended): the node promotes itself to voter once it
+  has caught up with the leader. A node that applies the log
+  more slowly than the pool writes it never catches up and stays a learner:
+  see [promoting and demoting a node](#promoting-and-demoting-a-node).
+* no flag: the node stays a learner until it is promoted with
+  `dssctl raft promote`, for instance to keep it as a standing learner.
+* `--voter`: the node is added as a voter and counts in the quorum as soon as
+  the command returns, before it has received the data of the group.
+
+!!! warning
+    We recommend not adding a node with `--voter` to a running cluster.
+    A new voter counts in the quorum but cannot acknowledge new entries until it is up to date.
+    Therefore, the group tolerates fewer failures and can stall, blocking writes and other membership changes
+    until the node catches up. Prefer `--auto-promote`.
 
 Verify the addition with `dssctl raft list` on the node used and on at least
 one other participant's node: the new node should be listed in every group,
-as `learner`, or as `voter` if it was added with `--voter`.
+as `learner (auto-promote)` then `voter`, as `learner`, or as `voter`,
+depending on the flag.  A voter may also be listed as `leader` if it has
+been elected since.
 
-A learner becomes a voter once promoted, from any member of the pool:
+### Promoting and demoting a node
+
+A learner is promoted to voter, and a voter demoted to learner, from any
+member of the pool:
 
 ```shell
 dssctl raft promote --url https://<ENDPOINT>
+dssctl raft demote --url https://<ENDPOINT>
 ```
+
+Before promoting a learner, check that it has caught up with the leader: in
+the Nodes table of the Raft dashboard (see
+[monitoring](../../operations/monitoring.md#raft-store)), its applied index
+should be close to the commit index of the leader.  A voter that has not
+caught up counts in the quorum without having the data, which lowers the
+fault tolerance of the group until it catches up.
+
+Properties of a promotion or a demotion:
+
+* Promoting a learner added with `--auto-promote` promotes it instantly.
+* A demoted voter becomes a learner without auto-promote.
+* Demoting a learner or promoting a voter does nothing. A learner added with
+  `--auto-promote` keeps auto-promoting.
+* A voter cannot be demoted if the group would be left with fewer than three voters.
+* Demoting the current leader makes it step down, which triggers an election.
+
+Verify the change with `dssctl raft list`: the node is listed with its new
+role in every group.
 
 ### Removing a node
 
@@ -410,16 +462,16 @@ and its ID is in the list of removed IDs.
 If a node must come back at the same URL with a new data directory
 (typically after its data directory was lost or corrupted):
 
-1. With four voters or more in each group: remove the node
-   (`dssctl raft remove --url https://<ENDPOINT>`), delete the data directory
-   of the pod (the `raft-data` persistent volume), restart the pod (it
-   generates new IDs and waits) and add it back (`dssctl raft add --url
-   https://<ENDPOINT>`).
+1. If the node is a learner, or with four voters or more in each group: remove
+   the node (`dssctl raft remove --url https://<ENDPOINT>`), delete the data
+   directory of the pod (the `raft-data` persistent volume), restart the pod
+   (it generates new IDs and waits) and add it back (`dssctl raft add --url
+   https://<ENDPOINT> --auto-promote`).
 
-1. With exactly three voters in a group, the group cannot go below the minimum
-   of three voters, so the node must be restarted with a different
-   `--raft_peer_url` (a new `ENDPOINT`) and added to the groups before its
-   old identity is removed.
+1. If the node is one of exactly three voters in a group, the group cannot go
+   below the minimum of three voters, so the node must be restarted with a
+   different `--raft_peer_url` (a new `ENDPOINT`), added to the groups with
+   `--auto-promote` and promoted, before its old identity is removed.
 
 In both cases the node comes back as a new node, with new IDs in every group:
 it receives a snapshot from the pool and catches up on the entries since.
