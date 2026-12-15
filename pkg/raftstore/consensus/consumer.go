@@ -41,6 +41,8 @@ type confChangeContext struct {
 	URL string
 	// AutoPromote is set when the node is added as a learner that promotes itself to voter once it has caught up.
 	AutoPromote bool
+	// Timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
+	Timestamp time.Time
 }
 
 // consumer drives the Raft Ready loop and applies committed entries and snapshots
@@ -343,25 +345,8 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 		return stacktrace.Propagate(err, "failed to decode committed proposal")
 	}
 
-	if _, ok := c.appliedProposals[prop.ID]; ok {
-		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", prop.ID))
+	if c.skipProposal(prop.ID, prop.Timestamp) {
 		return nil
-	}
-	if prop.Timestamp.Before(c.newestProposal.Add(-dedupWindow)) {
-		c.tracker.Untrack(prop.ID, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", prop.ID)})
-		return nil
-	}
-	c.appliedProposals[prop.ID] = prop.Timestamp
-	if prop.Timestamp.After(c.newestProposal) {
-		c.newestProposal = prop.Timestamp
-	}
-	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
-		c.lastPrune = c.newestProposal
-		for id, ts := range c.appliedProposals {
-			if ts.Before(c.newestProposal.Add(-dedupWindow)) {
-				delete(c.appliedProposals, id)
-			}
-		}
 	}
 
 	applyDoneC := make(chan proposal.Result, 1)
@@ -372,6 +357,32 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 
 	c.commitC <- proposal.EntryCommit{Prop: prop, Done: applyDoneC}
 	return nil
+}
+
+// skipProposal reports whether the proposal id at timestamp must not be applied, because it was already applied or is
+// older than the deduplication window, in which case it is untracked with an error. Otherwise it records id as applied.
+func (c *consumer) skipProposal(id string, timestamp time.Time) bool {
+	if _, ok := c.appliedProposals[id]; ok {
+		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", id))
+		return true
+	}
+	if timestamp.Before(c.newestProposal.Add(-dedupWindow)) {
+		c.tracker.Untrack(id, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", id)})
+		return true
+	}
+	c.appliedProposals[id] = timestamp
+	if timestamp.After(c.newestProposal) {
+		c.newestProposal = timestamp
+	}
+	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
+		c.lastPrune = c.newestProposal
+		for id, ts := range c.appliedProposals {
+			if ts.Before(c.newestProposal.Add(-dedupWindow)) {
+				delete(c.appliedProposals, id)
+			}
+		}
+	}
+	return false
 }
 
 // raftpb.ConfChange is still used internally by Raft to bootstrap the group; we apply the change to the node
@@ -410,7 +421,11 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal config change context")
 		}
-		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote()}
+		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote(), Timestamp: pbCtx.GetTimestamp().AsTime()}
+	}
+
+	if c.skipProposal(cctx.ID, cctx.Timestamp) {
+		return nil
 	}
 
 	if len(cc.GetChanges()) != 1 {

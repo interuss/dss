@@ -18,7 +18,10 @@ import (
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/require"
 	etcdtransport "go.etcd.io/etcd/client/pkg/v3/transport"
+	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestConsumerStopsOnPurgeError(t *testing.T) {
@@ -119,4 +122,35 @@ func TestConsumerDeduplicatesProposals(t *testing.T) {
 
 	// A pruned proposal committed again is refused, not applied twice.
 	requireRefused(p1, data1)
+}
+
+func TestConsumerDeduplicatesConfChanges(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	c := &consumer{
+		logger:           zap.NewNop(),
+		tracker:          proposal.NewWriteTracker(),
+		appliedProposals: map[string]time.Time{"applied": start},
+		newestProposal:   start,
+	}
+	encode := func(id string, ts time.Time) []byte {
+		cctx, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: id, Timestamp: timestamppb.New(ts)})
+		require.NoError(t, err)
+		data, err := proto.Marshal(&raftpb.ConfChangeV2{
+			Changes: []*raftpb.ConfChangeSingle{{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(uint64(2))}},
+			Context: cctx,
+		})
+		require.NoError(t, err)
+		return data
+	}
+
+	// A config change committed twice is applied once.
+	applied := c.tracker.Track("applied")
+	require.NoError(t, c.applyConfigChangeV2(encode("applied", start)))
+	require.Empty(t, applied)
+
+	// A config change older than the window is refused.
+	old := c.tracker.Track("old")
+	require.NoError(t, c.applyConfigChangeV2(encode("old", start.Add(-dedupWindow-time.Nanosecond))))
+	res := <-old
+	require.Equal(t, dsserr.Unavailable, stacktrace.GetCode(res.Error))
 }
