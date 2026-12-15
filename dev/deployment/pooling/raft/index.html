@@ -854,6 +854,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#promoting-and-demoting-a-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Promoting and demoting a node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#removing-a-node" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2294,6 +2305,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#promoting-and-demoting-a-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Promoting and demoting a node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#removing-a-node" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2462,7 +2484,7 @@ are the datastore of the pool.</p>
    the Raft groups with its own nodes; whenever a new node joins the pool, an
    existing node adds it.</li>
 <li><a href="#managing-the-pool">Managing the pool</a>: the day-2 operations on the
-   pool: adding, removing and replacing nodes.</li>
+   pool: adding, promoting, demoting, removing and replacing nodes.</li>
 </ol>
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">¶</a></h2>
 <ul>
@@ -2651,13 +2673,17 @@ the existing one.</p>
 <p>The first node of this instance bootstraps the three Raft groups
    (<code>aux</code>, <code>rid</code> and <code>scd</code>) with itself as their only member, then adds the
    other nodes of this instance and the nodes of the other participants, one
-   at a time, retrying until all of them are members.</p>
+   at a time, retrying until all of them are members.  Each node is added as
+   a learner which promotes itself to voter once it has caught up with the
+   leader (see <a href="#adding-a-node">adding a node</a>).</p>
 </li>
 <li>
 <p>Check that the nodes have joined the pool: <code>dssctl raft node</code> on one of
    them should report <code>member</code> in every Raft group, and <code>dssctl raft list</code>
    should list all the nodes of the pool
-   (<a href="#inspecting-the-membership">inspecting the membership</a>).</p>
+   (<a href="#inspecting-the-membership">inspecting the membership</a>).
+   A node is listed as <code>learner (auto-promote)</code> while it catches up, then as <code>voter</code>:
+   wait until every node is a <code>voter</code> (or the <code>leader</code>) in every group.</p>
 </li>
 </ol>
 <p>Alternatively, you can do the bootstrap manually with the <code>dssctl</code> CLI (see
@@ -2769,21 +2795,49 @@ groups: its state (<code>waiting</code>, <code>member</code> or <code>removed</c
 </code></pre></div></td></tr></tbody></table></div>
 <p><code>dssctl raft list</code> lists, for each group, the nodes that are or were members
 of it, sorted by URL (so that the groups list the nodes in the same order),
-with the current leader marked:</p>
+with their role:</p>
 <div class="language-shell highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1">1</a></span>
 <span class="normal"><a href="#__codelineno-9-2">2</a></span>
 <span class="normal"><a href="#__codelineno-9-3">3</a></span>
 <span class="normal"><a href="#__codelineno-9-4">4</a></span>
 <span class="normal"><a href="#__codelineno-9-5">5</a></span>
 <span class="normal"><a href="#__codelineno-9-6">6</a></span>
-<span class="normal"><a href="#__codelineno-9-7">7</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>list
+<span class="normal"><a href="#__codelineno-9-7">7</a></span>
+<span class="normal"><a href="#__codelineno-9-8">8</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>list
 <a id="__codelineno-9-2" name="__codelineno-9-2"></a><span class="c1"># aux:</span>
 <a id="__codelineno-9-3" name="__codelineno-9-3"></a><span class="c1">#   ID                    URL                                       ROLE</span>
 <a id="__codelineno-9-4" name="__codelineno-9-4"></a><span class="c1">#   2213958870532660157   https://0.raft.dss.example.com:2407       leader</span>
 <a id="__codelineno-9-5" name="__codelineno-9-5"></a><span class="c1">#   1263815311569516745   https://1.raft.dss.example.com:2407       voter</span>
 <a id="__codelineno-9-6" name="__codelineno-9-6"></a><span class="c1">#   4401297763280950187   https://2.raft.dss.example.com:2407       voter</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7"></a><span class="c1">#   removed IDs: [5740029381146209443]</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7"></a><span class="c1">#   993958870532660157    https://3.raft.dss.example.com:2407       learner (auto-promote)</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8"></a><span class="c1">#   removed IDs: [5740029381146209443]</span>
 </code></pre></div></td></tr></tbody></table></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Role</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>leader</code></td>
+<td style="text-align: left;">The voter currently leading the group.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>voter</code></td>
+<td style="text-align: left;">Counts in the quorum of the group.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>learner</code></td>
+<td style="text-align: left;">Receives the log and serves requests, but does not count in the quorum, until promoted (see <a href="#promoting-and-demoting-a-node">promoting and demoting a node</a>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>learner (auto-promote)</code></td>
+<td style="text-align: left;">A learner which promotes itself to voter once it has caught up with the leader.</td>
+</tr>
+</tbody>
+</table>
 <p>A node has a different ID in each group: the IDs are generated when the node
 starts for the first time with an empty data directory and are stored in it.</p>
 <h3 id="adding-a-node">Adding a node<a class="headerlink" href="#adding-a-node" title="Permanent link">¶</a></h3>
@@ -2801,23 +2855,63 @@ node to add must:</p>
 <div class="language-shell highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span>
 <span class="normal"><a href="#__codelineno-10-2">2</a></span>
 <span class="normal"><a href="#__codelineno-10-3">3</a></span>
-<span class="normal"><a href="#__codelineno-10-4">4</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>add<span class="w"> </span>--url<span class="w"> </span>https://&lt;ENDPOINT&gt;
-<a id="__codelineno-10-2" name="__codelineno-10-2"></a><span class="c1"># aux: added node 993958870532660157 (https://3.raft.dss.example.com:2407)</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3"></a><span class="c1"># rid: added node 463815311569516745 (https://3.raft.dss.example.com:2407)</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4"></a><span class="c1"># scd: added node 2401297763280950187 (https://3.raft.dss.example.com:2407)</span>
+<span class="normal"><a href="#__codelineno-10-4">4</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>add<span class="w"> </span>--url<span class="w"> </span>https://&lt;ENDPOINT&gt;<span class="w"> </span>--auto-promote
+<a id="__codelineno-10-2" name="__codelineno-10-2"></a><span class="c1"># aux: added node 993958870532660157 (https://3.raft.dss.example.com:2407) as learner (auto-promote)</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3"></a><span class="c1"># rid: added node 463815311569516745 (https://3.raft.dss.example.com:2407) as learner (auto-promote)</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4"></a><span class="c1"># scd: added node 2401297763280950187 (https://3.raft.dss.example.com:2407) as learner (auto-promote)</span>
 </code></pre></div></td></tr></tbody></table></div>
 <p>The member reads the ID of the node to add from the node itself, on its Raft
 listener; the node then learns the configuration and the data of the group
 from the leader.  The command returns once the change is adopted by the group.</p>
-<p>The added node joins as a learner so it does not count in the quorum of the group.
-To add it directly as a voter which counts in the quorum as soon as the
-command returns, use the <code>--voter</code> flag.</p>
+<p>The node is added as a learner, which does not count in the quorum of the
+group, so that it cannot slow down or block the group while it receives the
+data.  The role it ends up with depends on the flag:</p>
+<ul>
+<li><code>--auto-promote</code> (recommended): the node promotes itself to voter once it
+  has caught up with the leader. A node that applies the log
+  more slowly than the pool writes it never catches up and stays a learner:
+  see <a href="#promoting-and-demoting-a-node">promoting and demoting a node</a>.</li>
+<li>no flag: the node stays a learner until it is promoted with
+  <code>dssctl raft promote</code>, for instance to keep it as a standing learner.</li>
+<li><code>--voter</code>: the node is added as a voter and counts in the quorum as soon as
+  the command returns, before it has received the data of the group.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>We recommend not adding a node with <code>--voter</code> to a running cluster.
+A new voter counts in the quorum but cannot acknowledge new entries until it is up to date.
+Therefore, the group tolerates fewer failures and can stall, blocking writes and other membership changes
+until the node catches up. Prefer <code>--auto-promote</code>.</p>
+</div>
 <p>Verify the addition with <code>dssctl raft list</code> on the node used and on at least
 one other participant's node: the new node should be listed in every group,
-as <code>learner</code>, or as <code>voter</code> if it was added with <code>--voter</code>.</p>
-<p>A learner becomes a voter once promoted, from any member of the pool:</p>
-<div class="language-shell highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>promote<span class="w"> </span>--url<span class="w"> </span>https://&lt;ENDPOINT&gt;
+as <code>learner (auto-promote)</code> then <code>voter</code>, as <code>learner</code>, or as <code>voter</code>,
+depending on the flag.  A voter may also be listed as <code>leader</code> if it has
+been elected since.</p>
+<h3 id="promoting-and-demoting-a-node">Promoting and demoting a node<a class="headerlink" href="#promoting-and-demoting-a-node" title="Permanent link">¶</a></h3>
+<p>A learner is promoted to voter, and a voter demoted to learner, from any
+member of the pool:</p>
+<div class="language-shell highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span>
+<span class="normal"><a href="#__codelineno-11-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>promote<span class="w"> </span>--url<span class="w"> </span>https://&lt;ENDPOINT&gt;
+<a id="__codelineno-11-2" name="__codelineno-11-2"></a>dssctl<span class="w"> </span>raft<span class="w"> </span>demote<span class="w"> </span>--url<span class="w"> </span>https://&lt;ENDPOINT&gt;
 </code></pre></div></td></tr></tbody></table></div>
+<p>Before promoting a learner, check that it has caught up with the leader: in
+the Nodes table of the Raft dashboard (see
+<a href="../../../operations/monitoring/#raft-store">monitoring</a>), its applied index
+should be close to the commit index of the leader.  A voter that has not
+caught up counts in the quorum without having the data, which lowers the
+fault tolerance of the group until it catches up.</p>
+<p>Properties of a promotion or a demotion:</p>
+<ul>
+<li>Promoting a learner added with <code>--auto-promote</code> promotes it instantly.</li>
+<li>A demoted voter becomes a learner without auto-promote.</li>
+<li>Demoting a learner or promoting a voter does nothing. A learner added with
+  <code>--auto-promote</code> keeps auto-promoting.</li>
+<li>A voter cannot be demoted if the group would be left with fewer than three voters.</li>
+<li>Demoting the current leader makes it step down, which triggers an election.</li>
+</ul>
+<p>Verify the change with <code>dssctl raft list</code>: the node is listed with its new
+role in every group.</p>
 <h3 id="removing-a-node">Removing a node<a class="headerlink" href="#removing-a-node" title="Permanent link">¶</a></h3>
 <p>A node is removed one at a time, from any member of the pool:</p>
 <div class="language-shell highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span>
@@ -2851,17 +2945,17 @@ and its ID is in the list of removed IDs.</p>
 (typically after its data directory was lost or corrupted):</p>
 <ol>
 <li>
-<p>With four voters or more in each group: remove the node
-   (<code>dssctl raft remove --url https://&lt;ENDPOINT&gt;</code>), delete the data directory
-   of the pod (the <code>raft-data</code> persistent volume), restart the pod (it
-   generates new IDs and waits) and add it back (<code>dssctl raft add --url
-   https://&lt;ENDPOINT&gt;</code>).</p>
+<p>If the node is a learner, or with four voters or more in each group: remove
+   the node (<code>dssctl raft remove --url https://&lt;ENDPOINT&gt;</code>), delete the data
+   directory of the pod (the <code>raft-data</code> persistent volume), restart the pod
+   (it generates new IDs and waits) and add it back (<code>dssctl raft add --url
+   https://&lt;ENDPOINT&gt; --auto-promote</code>).</p>
 </li>
 <li>
-<p>With exactly three voters in a group, the group cannot go below the minimum
-   of three voters, so the node must be restarted with a different
-   <code>--raft_peer_url</code> (a new <code>ENDPOINT</code>) and added to the groups before its
-   old identity is removed.</p>
+<p>If the node is one of exactly three voters in a group, the group cannot go
+   below the minimum of three voters, so the node must be restarted with a
+   different <code>--raft_peer_url</code> (a new <code>ENDPOINT</code>), added to the groups with
+   <code>--auto-promote</code> and promoted, before its old identity is removed.</p>
 </li>
 </ol>
 <p>In both cases the node comes back as a new node, with new IDs in every group:
@@ -2898,7 +2992,7 @@ it receives a snapshot from the pool and catches up on the entries since.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 08:36:24 UTC">December 11, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 15, 2026 09:41:16 UTC">December 15, 2026</span>
   </span>
 
     

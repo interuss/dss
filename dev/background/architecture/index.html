@@ -2426,10 +2426,17 @@ its voters stops serving reads and writes until one is back.  A restarted or
 re-added node receives the data of the pool (it replays its log, or receives
 a snapshot from a peer) and rejoins, so no data is lost as long as a majority
 of the voters was available.</p>
+<p>A member of a Raft group is either a voter or a learner.  A learner receives
+the log, applies it, serves reads and forwards writes like a voter, but it
+does not vote. Therefore, it does not count in the quorum.
+A new node is added as a learner, so that it
+cannot slow down or block the group while it receives the data, and becomes a
+voter once promoted.  More voters tolerate more failures, but increase the quorum.
+In a large pool, some nodes can stay learners to keep the set of voters small.</p>
 <p>The table below summarizes survivable failures with 3 DSS instances of 2
 nodes each.  Each system state is summarized by three groups (one group per
-USS) of two nodes per USS.  Each Raft group then has 6 voters, and its
-quorum is 4 of them.  When the quorum is lost, the pool stops serving but no
+USS) of two nodes per USS, all voters.  Each Raft group then has 6 voters, and
+its quorum is 4 of them.  When the quorum is lost, the pool stops serving but no
 data is lost: it resumes when a majority of the voters is back.</p>
 <ul>
 <li>🟩 : Functional node has no recent changes in functionality</li>
@@ -2521,7 +2528,7 @@ data is lost: it resumes when a majority of the voters is back.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 23, 2026 09:46:10 UTC">November 23, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 15, 2026 09:41:16 UTC">December 15, 2026</span>
   </span>
 
     
