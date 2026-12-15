@@ -195,6 +195,26 @@ func (g *RaftGroup) SetLearner(ctx context.Context, nodeID string, learner bool)
 	}
 }
 
+// SetDedupWindow replaces the deduplication window of the group.
+func (g *RaftGroup) SetDedupWindow(ctx context.Context, window time.Duration) error {
+	resp, err := g.client.PutRaftGroupDedupWindow(ctx, g.name, &restapi.RaftGroupDedupWindow{Window: window.String()})
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
+	}
+	switch {
+	case resp.Response204 != nil:
+		return nil
+	case resp.Response400 != nil:
+		return responseError(http.StatusBadRequest, resp.Response400.Message)
+	case resp.Response404 != nil:
+		return responseError(http.StatusNotFound, resp.Response404.Message)
+	case resp.Response500 != nil:
+		return responseError(http.StatusInternalServerError, &resp.Response500.ErrorMessage)
+	default:
+		return stacktrace.NewError("no response received from the admin API")
+	}
+}
+
 // responseError returns the error described by an error response of the admin API, with the code of statusCodes.
 func responseError(status int, message *string) error {
 	text := http.StatusText(status)

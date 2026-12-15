@@ -12,6 +12,8 @@ import (
 	snapshotpb2 "github.com/interuss/dss/pkg/pb/scdpb/snapshotpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -37,8 +39,12 @@ type Snapshot struct {
 	AppSnapshot isSnapshot_AppSnapshot `protobuf_oneof:"app_snapshot"`
 	// Proposals applied within the deduplication window.
 	AppliedProposals []*AppliedProposal `protobuf:"bytes,6,rep,name=applied_proposals,json=appliedProposals,proto3" json:"applied_proposals,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Deduplication window of the group, the default one when absent.
+	DedupWindow *durationpb.Duration `protobuf:"bytes,7,opt,name=dedup_window,json=dedupWindow,proto3" json:"dedup_window,omitempty"`
+	// Proposals older than dedup_floor are refused whatever the deduplication window.
+	DedupFloor    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=dedup_floor,json=dedupFloor,proto3" json:"dedup_floor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Snapshot) Reset() {
@@ -126,6 +132,20 @@ func (x *Snapshot) GetAppliedProposals() []*AppliedProposal {
 	return nil
 }
 
+func (x *Snapshot) GetDedupWindow() *durationpb.Duration {
+	if x != nil {
+		return x.DedupWindow
+	}
+	return nil
+}
+
+func (x *Snapshot) GetDedupFloor() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DedupFloor
+	}
+	return nil
+}
+
 type isSnapshot_AppSnapshot interface {
 	isSnapshot_AppSnapshot()
 }
@@ -205,14 +225,17 @@ var File_snapshot_proto protoreflect.FileDescriptor
 
 const file_snapshot_proto_rawDesc = "" +
 	"\n" +
-	"\x0esnapshot.proto\x12\x17dss.raftstore.consensus\x1a\x1caux_/snapshot/snapshot.proto\x1a\vgroup.proto\x1a\x1brid/snapshot/snapshot.proto\x1a\x1bscd/snapshot/snapshot.proto\"\xf6\x04\n" +
+	"\x0esnapshot.proto\x12\x17dss.raftstore.consensus\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1caux_/snapshot/snapshot.proto\x1a\vgroup.proto\x1a\x1brid/snapshot/snapshot.proto\x1a\x1bscd/snapshot/snapshot.proto\"\xf1\x05\n" +
 	"\bSnapshot\x12H\n" +
 	"\amembers\x18\x01 \x03(\v2..dss.raftstore.consensus.Snapshot.MembersEntryR\amembers\x12H\n" +
 	"\aremoved\x18\x02 \x03(\v2..dss.raftstore.consensus.Snapshot.RemovedEntryR\aremoved\x12;\n" +
 	"\faux_snapshot\x18\x03 \x01(\v2\x16.aux.snapshot.SnapshotH\x00R\vauxSnapshot\x12;\n" +
 	"\frid_snapshot\x18\x04 \x01(\v2\x16.rid.snapshot.SnapshotH\x00R\vridSnapshot\x12;\n" +
 	"\fscd_snapshot\x18\x05 \x01(\v2\x16.scd.snapshot.SnapshotH\x00R\vscdSnapshot\x12U\n" +
-	"\x11applied_proposals\x18\x06 \x03(\v2(.dss.raftstore.consensus.AppliedProposalR\x10appliedProposals\x1a[\n" +
+	"\x11applied_proposals\x18\x06 \x03(\v2(.dss.raftstore.consensus.AppliedProposalR\x10appliedProposals\x12<\n" +
+	"\fdedup_window\x18\a \x01(\v2\x19.google.protobuf.DurationR\vdedupWindow\x12;\n" +
+	"\vdedup_floor\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"dedupFloor\x1a[\n" +
 	"\fMembersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x125\n" +
 	"\x05value\x18\x02 \x01(\v2\x1f.dss.raftstore.consensus.MemberR\x05value:\x028\x01\x1a[\n" +
@@ -238,29 +261,33 @@ func file_snapshot_proto_rawDescGZIP() []byte {
 
 var file_snapshot_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_snapshot_proto_goTypes = []any{
-	(*Snapshot)(nil),             // 0: dss.raftstore.consensus.Snapshot
-	(*AppliedProposal)(nil),      // 1: dss.raftstore.consensus.AppliedProposal
-	nil,                          // 2: dss.raftstore.consensus.Snapshot.MembersEntry
-	nil,                          // 3: dss.raftstore.consensus.Snapshot.RemovedEntry
-	(*snapshotpb.Snapshot)(nil),  // 4: aux.snapshot.Snapshot
-	(*snapshotpb1.Snapshot)(nil), // 5: rid.snapshot.Snapshot
-	(*snapshotpb2.Snapshot)(nil), // 6: scd.snapshot.Snapshot
-	(*Member)(nil),               // 7: dss.raftstore.consensus.Member
+	(*Snapshot)(nil),              // 0: dss.raftstore.consensus.Snapshot
+	(*AppliedProposal)(nil),       // 1: dss.raftstore.consensus.AppliedProposal
+	nil,                           // 2: dss.raftstore.consensus.Snapshot.MembersEntry
+	nil,                           // 3: dss.raftstore.consensus.Snapshot.RemovedEntry
+	(*snapshotpb.Snapshot)(nil),   // 4: aux.snapshot.Snapshot
+	(*snapshotpb1.Snapshot)(nil),  // 5: rid.snapshot.Snapshot
+	(*snapshotpb2.Snapshot)(nil),  // 6: scd.snapshot.Snapshot
+	(*durationpb.Duration)(nil),   // 7: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(*Member)(nil),                // 9: dss.raftstore.consensus.Member
 }
 var file_snapshot_proto_depIdxs = []int32{
-	2, // 0: dss.raftstore.consensus.Snapshot.members:type_name -> dss.raftstore.consensus.Snapshot.MembersEntry
-	3, // 1: dss.raftstore.consensus.Snapshot.removed:type_name -> dss.raftstore.consensus.Snapshot.RemovedEntry
-	4, // 2: dss.raftstore.consensus.Snapshot.aux_snapshot:type_name -> aux.snapshot.Snapshot
-	5, // 3: dss.raftstore.consensus.Snapshot.rid_snapshot:type_name -> rid.snapshot.Snapshot
-	6, // 4: dss.raftstore.consensus.Snapshot.scd_snapshot:type_name -> scd.snapshot.Snapshot
-	1, // 5: dss.raftstore.consensus.Snapshot.applied_proposals:type_name -> dss.raftstore.consensus.AppliedProposal
-	7, // 6: dss.raftstore.consensus.Snapshot.MembersEntry.value:type_name -> dss.raftstore.consensus.Member
-	7, // 7: dss.raftstore.consensus.Snapshot.RemovedEntry.value:type_name -> dss.raftstore.consensus.Member
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	2,  // 0: dss.raftstore.consensus.Snapshot.members:type_name -> dss.raftstore.consensus.Snapshot.MembersEntry
+	3,  // 1: dss.raftstore.consensus.Snapshot.removed:type_name -> dss.raftstore.consensus.Snapshot.RemovedEntry
+	4,  // 2: dss.raftstore.consensus.Snapshot.aux_snapshot:type_name -> aux.snapshot.Snapshot
+	5,  // 3: dss.raftstore.consensus.Snapshot.rid_snapshot:type_name -> rid.snapshot.Snapshot
+	6,  // 4: dss.raftstore.consensus.Snapshot.scd_snapshot:type_name -> scd.snapshot.Snapshot
+	1,  // 5: dss.raftstore.consensus.Snapshot.applied_proposals:type_name -> dss.raftstore.consensus.AppliedProposal
+	7,  // 6: dss.raftstore.consensus.Snapshot.dedup_window:type_name -> google.protobuf.Duration
+	8,  // 7: dss.raftstore.consensus.Snapshot.dedup_floor:type_name -> google.protobuf.Timestamp
+	9,  // 8: dss.raftstore.consensus.Snapshot.MembersEntry.value:type_name -> dss.raftstore.consensus.Member
+	9,  // 9: dss.raftstore.consensus.Snapshot.RemovedEntry.value:type_name -> dss.raftstore.consensus.Member
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_snapshot_proto_init() }

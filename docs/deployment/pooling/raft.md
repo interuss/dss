@@ -334,6 +334,7 @@ dssctl raft list
 #   4401297763280950187   https://2.raft.dss.example.com:2407       voter
 #   993958870532660157    https://3.raft.dss.example.com:2407       learner (auto-promote)
 #   removed IDs: [5740029381146209443]
+#   dedup window: 6m0s
 ```
 
 | Role | Meaning |
@@ -485,6 +486,43 @@ it receives a snapshot from the pool and catches up on the entries since.
   [leaving a pool](../../decommissioning/depooling-raft.md).
 * The certificates must be rotated independently of the membership: see
   [certificates](#certificates).
+
+### Changing the deduplication window
+
+Each request is timestamped by the node that receives it.  A group refuses a
+request once its timestamp is older than the deduplication
+window before the newest request it applied, so that a request retried by
+the nodes is never applied twice.  The window is shared by all the nodes of a
+group and defaults to `6m0s`.  A longer window tolerates more clock drift
+between the nodes but uses more memory.
+
+The window is changed from any member of the pool, for all the groups unless
+selected with `--groups`:
+
+```shell
+dssctl raft dedup-window --window 10m
+# aux: deduplication window set to 10m0s
+# rid: deduplication window set to 10m0s
+# scd: deduplication window set to 10m0s
+```
+
+Verify the change with `dssctl raft list`, on at least two participants of
+the pool: every group lists the new `dedup window`.
+
+!!! warning "Clock ahead"
+    A single request received by a node whose clock is ahead by more than the
+    window makes the group refuse the requests of all the other nodes.  The
+    refusals continue after the clock is fixed, until the clocks of the other
+    nodes reach the timestamp of that request minus the window.
+
+!!! warning "Shortening the window"
+    A shorter window refuses requests with a smaller clock drift, ahead or
+    behind, and may refuse requests that take long to be adopted by the group.
+
+!!! warning "Lengthening the window"
+    Requests older than the previous window remain refused until newer
+    requests are applied by the group.  In particular, lengthening the window
+    does not unblock a group blocked by a clock ahead.
 
 ## Next steps
 

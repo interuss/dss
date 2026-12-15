@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package dss.raftstore.consensus;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "aux_/aux_.proto";
 import "rid/payload.proto";
@@ -15,7 +16,22 @@ message Payload {
         aux.Payload aux_payload = 1;
         rid.Payload rid_payload = 2;
         scd.Payload scd_payload = 3;
+        ConsensusPayload consensus_payload = 4;
     }
+}
+
+// ConsensusPayload is a request applied by the consensus layer of the group rather than by the application.
+message ConsensusPayload {
+    oneof payload {
+        SetDedupWindow set_dedup_window = 1;
+    }
+}
+
+// SetDedupWindow replaces the deduplication window of the group: a proposal is refused once its timestamp is older
+// than this window before the newest applied proposal.
+message SetDedupWindow {
+    // Positive.
+    google.protobuf.Duration window = 1;
 }
 
 // Proposal wraps a request with consensus-specific metadata.

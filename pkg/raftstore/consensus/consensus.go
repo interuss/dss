@@ -24,6 +24,8 @@ import (
 	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Consensus struct {
@@ -402,6 +404,9 @@ type Membership struct {
 	// A node's state tells whether it is a member or was removed.
 	// Removed IDs can never be reused.
 	Nodes map[uint64]node.Info
+	// DedupWindow is the deduplication window of the group: a proposal is refused once its timestamp is older than
+	// this window before the newest applied proposal.
+	DedupWindow time.Duration
 }
 
 // Members returns the membership of the Raft group as currently known by this node.
@@ -418,10 +423,20 @@ func (c *Consensus) Members() (Membership, error) {
 	}
 
 	return Membership{
-		ClusterID: c.transport.ClusterID(),
-		LeaderID:  leaderID,
-		Nodes:     c.membership.Nodes(),
+		ClusterID:   c.transport.ClusterID(),
+		LeaderID:    leaderID,
+		Nodes:       c.membership.Nodes(),
+		DedupWindow: time.Duration(c.consumer.dedupWindow.Load()),
 	}, nil
+}
+
+// SetDedupWindow replaces the deduplication window of the group with window, which must be positive.
+// It blocks until the change is applied or ctx is cancelled.
+func (c *Consensus) SetDedupWindow(ctx context.Context, window time.Duration) error {
+	_, err := c.HandleWritePayload[any](ctx, &proposalpb.Payload{Payload: &proposalpb.Payload_ConsensusPayload{ConsensusPayload: &proposalpb.ConsensusPayload{
+		Payload: &proposalpb.ConsensusPayload_SetDedupWindow{SetDedupWindow: &proposalpb.SetDedupWindow{Window: durationpb.New(window)}},
+	}}})
+	return err
 }
 
 func (c *Consensus) Node() (node.Self, error) {
@@ -543,9 +558,8 @@ func (c *Consensus) readyNode(ctx context.Context) (raft.Node, error) {
 
 // proposeConfChange proposes a single membership change and blocks until it is applied or ctx is cancelled.
 // Note that Raft only allows one config change in flight: a change proposed while another one is pending
-// is silently dropped by the leader, in which case this blocks until ctx is cancelled.
-// The changes proposed by this node are queued, so that they do not drop each other. A change proposed by
-// another node, or right after a leader election, can still be dropped.
+// is silently dropped by the leader, so the change is proposed again until it is applied (see retry).
+// The changes proposed by this node are queued, so that they do not drop each other.
 func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfChangeSingle, cctx confChangeContext) error {
 	select {
 	case c.confChangeC <- struct{}{}:
@@ -565,8 +579,9 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 	}
 
 	cctx.ID = uuid.New().String()
+	cctx.Timestamp = time.Now().UTC()
 
-	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote})
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote, Timestamp: timestamppb.New(cctx.Timestamp)})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to marshal config change context")
 	}
@@ -578,21 +593,18 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 
 	applied := c.tracker.Track(cctx.ID)
 
-	err = raftNode.ProposeConfChange(ctx, cc)
+	res, err := c.retry[proposal.Result](ctx, cctx.ID, func() error {
+		if err := raftNode.ProposeConfChange(ctx, cc); err != nil {
+			return stacktrace.Propagate(err, "failed to propose config change to Raft")
+		}
+		return nil
+	}, applied)
 	if err != nil {
 		c.tracker.Untrack(cctx.ID, proposal.Result{Error: err})
-		return stacktrace.Propagate(err, "failed to propose config change to Raft")
+		return err
 	}
-
 	// proposal.Result.Result is always nil for config changes (see applyConfigChangeV2), so we only check the error.
-	select {
-	case res := <-applied:
-		return res.Error
-
-	case <-ctx.Done():
-		c.tracker.Untrack(cctx.ID, proposal.Result{Error: ctx.Err()})
-		return ctx.Err()
-	}
+	return res.Error
 }
 
 // Process implements the rafthttp.Raft interface.

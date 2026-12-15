@@ -37,7 +37,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := encodeSnapshot(tt.members, tt.removed, nil, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
+			data, err := encodeSnapshot(tt.members, tt.removed, nil, defaultDedupWindow, time.Time{}, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
 			require.NoError(t, err)
 			got, err := decodeSnapshot(data)
 			require.NoError(t, err)
@@ -57,30 +57,41 @@ func TestSnapshotAppliedProposals(t *testing.T) {
 		"00000000-0000-4000-8000-000000000002": newest,
 	}
 
-	data, err := encodeSnapshot(membership.Members{1: {URL: "https://node1:9011"}}, membership.Members{}, applied, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
+	data, err := encodeSnapshot(membership.Members{1: {URL: "https://node1:9011"}}, membership.Members{}, applied, 10*time.Minute, older, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
 	require.NoError(t, err)
 	got, err := decodeSnapshot(data)
 	require.NoError(t, err)
 
 	require.Equal(t, applied, got.AppliedProposals)
 	require.Equal(t, newest, got.NewestProposal)
+	require.Equal(t, 10*time.Minute, got.DedupWindow)
+	require.Equal(t, older, got.DedupFloor)
+}
+
+func TestSnapshotDefaultDedupWindow(t *testing.T) {
+	data, err := proto.Marshal(ridAppSnapshot())
+	require.NoError(t, err)
+	got, err := decodeSnapshot(data)
+	require.NoError(t, err)
+
+	require.Equal(t, defaultDedupWindow, got.DedupWindow)
 }
 
 func TestEncodeSnapshotErrors(t *testing.T) {
 	members := membership.Members{1: {URL: "https://node1:9011"}}
 
-	_, err := encodeSnapshot(members, membership.Members{}, nil, func() (*proposalpb.Snapshot, error) {
+	_, err := encodeSnapshot(members, membership.Members{}, nil, defaultDedupWindow, time.Time{}, func() (*proposalpb.Snapshot, error) {
 		return nil, errors.New("snapshot failed")
 	})
 	require.Error(t, err)
 
-	_, err = encodeSnapshot(members, membership.Members{}, nil, func() (*proposalpb.Snapshot, error) {
+	_, err = encodeSnapshot(members, membership.Members{}, nil, defaultDedupWindow, time.Time{}, func() (*proposalpb.Snapshot, error) {
 		// No AppSnapshot
 		return &proposalpb.Snapshot{}, nil
 	})
 	require.Error(t, err)
 
-	_, err = encodeSnapshot(members, membership.Members{}, map[string]time.Time{"invalid": time.Now()}, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
+	_, err = encodeSnapshot(members, membership.Members{}, map[string]time.Time{"invalid": time.Now()}, defaultDedupWindow, time.Time{}, func() (*proposalpb.Snapshot, error) { return ridAppSnapshot(), nil })
 	require.Error(t, err)
 }
 

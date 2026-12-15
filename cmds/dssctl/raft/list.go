@@ -70,6 +70,7 @@ func formatMembers(m *restapi.RaftGroup) (string, error) {
 	if len(removed) > 0 {
 		fmt.Fprintf(&builder, "  removed IDs: %v\n", removed)
 	}
+	fmt.Fprintf(&builder, "  dedup window: %s\n", m.DedupWindow)
 	return strings.TrimSuffix(builder.String(), "\n"), nil
 }
 

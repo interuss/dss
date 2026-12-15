@@ -21,10 +21,11 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// dedupWindow covers 5 min of clock drift between nodes plus 1 min of commit delay.
+// defaultDedupWindow is the deduplication window of a group until it is set by an admin.
+// It covers 5 min of clock drift between nodes plus 1 min of commit delay.
 // Larger values tolerate more drift but require more memory, smaller values may refuse legitimate proposals sooner.
 // Monitoring test suite allows for 5 seconds of drift, 5 minutes has been chosen to increase margin while keeping memory requirement low
-const dedupWindow = 6 * time.Minute
+const defaultDedupWindow = 6 * time.Minute
 
 // dedupPruneInterval is how much newestProposal must advance between two prunings of the applied proposals.
 const dedupPruneInterval = time.Second
@@ -41,6 +42,8 @@ type confChangeContext struct {
 	URL string
 	// AutoPromote is set when the node is added as a learner that promotes itself to voter once it has caught up.
 	AutoPromote bool
+	// Timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
+	Timestamp time.Time
 }
 
 // consumer drives the Raft Ready loop and applies committed entries and snapshots
@@ -73,6 +76,11 @@ type consumer struct {
 	appliedProposals map[string]time.Time
 	newestProposal   time.Time
 	lastPrune        time.Time
+	// dedupWindow is the deduplication window of the group, in nanoseconds.
+	dedupWindow atomic.Int64
+	// dedupFloor is the timestamp before which proposals are refused whatever dedupWindow, so that the proposals pruned
+	// with a shorter window are not applied again once it is lengthened.
+	dedupFloor time.Time
 
 	confState     *raftpb.ConfState
 	leaderID      uint64
@@ -120,6 +128,7 @@ func newConsumer(
 		doneC:            make(chan struct{}),
 		appliedProposals: map[string]time.Time{},
 	}
+	c.dedupWindow.Store(int64(defaultDedupWindow))
 
 	snap, err := storage.Snapshot()
 	if err != nil {
@@ -136,6 +145,8 @@ func newConsumer(
 			return nil, stacktrace.Propagate(err, "failed to restore membership")
 		}
 		c.appliedProposals, c.newestProposal, c.lastPrune = initSnapshot.AppliedProposals, initSnapshot.NewestProposal, initSnapshot.NewestProposal
+		c.dedupWindow.Store(int64(initSnapshot.DedupWindow))
+		c.dedupFloor = initSnapshot.DedupFloor
 		commitC <- proposal.EntryCommit{Snapshot: initSnapshot.AppSnapshot}
 	}
 
@@ -223,6 +234,8 @@ func (c *consumer) startRaftUpdatesConsumer() {
 						return
 					}
 					c.appliedProposals, c.newestProposal, c.lastPrune = env.AppliedProposals, env.NewestProposal, env.NewestProposal
+					c.dedupWindow.Store(int64(env.DedupWindow))
+					c.dedupFloor = env.DedupFloor
 					c.commitC <- proposal.EntryCommit{Snapshot: env.AppSnapshot}
 
 					c.confState = raftUpdate.Snapshot.GetMetadata().GetConfState()
@@ -318,7 +331,7 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 
 	start := time.Now()
 	members, removed := c.membership.Clone()
-	data, err := encodeSnapshot(members, removed, c.appliedProposals, c.getAppSnapshot)
+	data, err := encodeSnapshot(members, removed, c.appliedProposals, time.Duration(c.dedupWindow.Load()), c.dedupFloor, c.getAppSnapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to encode snapshot")
 	}
@@ -343,25 +356,16 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 		return stacktrace.Propagate(err, "failed to decode committed proposal")
 	}
 
-	if _, ok := c.appliedProposals[prop.ID]; ok {
-		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", prop.ID))
+	if c.skipProposal(prop.ID, prop.Timestamp) {
 		return nil
 	}
-	if prop.Timestamp.Before(c.newestProposal.Add(-dedupWindow)) {
-		c.tracker.Untrack(prop.ID, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", prop.ID)})
+
+	if set := prop.Payload.GetConsensusPayload().GetSetDedupWindow(); set != nil {
+		c.dedupFloor = c.dedupThreshold()
+		c.dedupWindow.Store(int64(set.GetWindow().AsDuration()))
+		c.logger.Info("set deduplication window", zap.Duration("window", set.GetWindow().AsDuration()))
+		c.tracker.Untrack(prop.ID, proposal.Result{})
 		return nil
-	}
-	c.appliedProposals[prop.ID] = prop.Timestamp
-	if prop.Timestamp.After(c.newestProposal) {
-		c.newestProposal = prop.Timestamp
-	}
-	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
-		c.lastPrune = c.newestProposal
-		for id, ts := range c.appliedProposals {
-			if ts.Before(c.newestProposal.Add(-dedupWindow)) {
-				delete(c.appliedProposals, id)
-			}
-		}
 	}
 
 	applyDoneC := make(chan proposal.Result, 1)
@@ -372,6 +376,42 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 
 	c.commitC <- proposal.EntryCommit{Prop: prop, Done: applyDoneC}
 	return nil
+}
+
+// dedupThreshold returns the timestamp before which proposals are refused.
+func (c *consumer) dedupThreshold() time.Time {
+	threshold := c.newestProposal.Add(-time.Duration(c.dedupWindow.Load()))
+	if threshold.Before(c.dedupFloor) {
+		return c.dedupFloor
+	}
+	return threshold
+}
+
+// skipProposal reports whether the proposal id at timestamp must not be applied, because it was already applied or is
+// older than the deduplication window, in which case it is untracked with an error. Otherwise it records id as applied.
+func (c *consumer) skipProposal(id string, timestamp time.Time) bool {
+	if _, ok := c.appliedProposals[id]; ok {
+		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", id))
+		return true
+	}
+	if timestamp.Before(c.dedupThreshold()) {
+		c.tracker.Untrack(id, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", id)})
+		return true
+	}
+	c.appliedProposals[id] = timestamp
+	if timestamp.After(c.newestProposal) {
+		c.newestProposal = timestamp
+	}
+	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
+		c.lastPrune = c.newestProposal
+		threshold := c.dedupThreshold()
+		for id, ts := range c.appliedProposals {
+			if ts.Before(threshold) {
+				delete(c.appliedProposals, id)
+			}
+		}
+	}
+	return false
 }
 
 // raftpb.ConfChange is still used internally by Raft to bootstrap the group; we apply the change to the node
@@ -410,7 +450,11 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal config change context")
 		}
-		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote()}
+		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote(), Timestamp: pbCtx.GetTimestamp().AsTime()}
+	}
+
+	if c.skipProposal(cctx.ID, cctx.Timestamp) {
+		return nil
 	}
 
 	if len(cc.GetChanges()) != 1 {
