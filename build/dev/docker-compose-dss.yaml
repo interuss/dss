@@ -219,8 +219,10 @@ services:
       - adminsocket:/run/dss
       - adminsocket2:/run/dss2
       - adminsocket3:/run/dss3
+      - $PWD/startup/coverdata:/startup/coverdata:rw
     environment:
       COMPOSE_PROFILES: ${COMPOSE_PROFILES}
+      GOCOVERDIR: "/startup/coverdata"
     depends_on:
       local-dss-core-service:
         condition: service_started
