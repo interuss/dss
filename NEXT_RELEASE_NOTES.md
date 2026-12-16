@@ -64,6 +64,7 @@ The release notes should contain at least the following sections:
 * SCD: Constraints results are now filtered by altitudes
 * SCD: Creating or updating a Subscription now requires an outline (polygon or circle) in its extents and returns `400` otherwise (per the OpenAPI specification).
 * RID and SCD: requests whose area is too large now return `413` instead of `400` when creating or updating ISAs, Operational Intents and Constraints, and when querying Operational Intents, Constraints and SCD Subscriptions (per the OpenAPI specification).
+* Dummy OAuth has moved to the [monitoring repository](https://github.com/interuss/monitoring/tree/main/monitoring/dummy_oauth) and has been removed from this repository. Instead of the `interuss/dummy-oauth` image, run the `interuss/monitoring` image (v0.39.0 or later) with `sh /app/monitoring/dummy_oauth/start.sh`. The API and the default signing key are unchanged; the `-private_key_file` flag is replaced by the `DUMMY_OAUTH_PRIVATE_KEY_FILE` environment variable.
 
 ## Minimal database schema version
 

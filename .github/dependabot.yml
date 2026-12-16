@@ -40,7 +40,6 @@ updates:
 
   - package-ecosystem: "docker"
     directories:
-      - "/cmds/dummy-oauth/"
       - "/build/test-certs/"
       - "/test/repo_hygiene/"
       - "/interfaces/openapi-to-go-server/"
