@@ -167,6 +167,7 @@ func TestConsensusReplicationAndSnapshotCatchUp(t *testing.T) {
 }
 
 func TestConsensusSelfRemovalAndDataDirReuse(t *testing.T) {
+	// TODO: when un-skipping, remove the nolint:unparam on startTestCluster.
 	t.Skipf("skipping test as it is flaky due to race condition in consensus, it either hangs or panics: \n%s", `
 	=== RUN   TestConsensusSelfRemovalAndDataDirReuse
 	2026/12/03 12:13:36 http: panic serving 127.0.0.1:36664: raft: stopped

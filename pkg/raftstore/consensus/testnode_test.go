@@ -132,6 +132,7 @@ func bootstrapCluster(t *testing.T, leader *testNode, followers ...*testNode) {
 	}
 }
 
+//nolint:unparam // the skipped self-removal test uses 4 nodes
 func startTestCluster(t *testing.T, count int, snapshotInterval uint64) []*testNode {
 	t.Helper()
 	require.Positive(t, count)
