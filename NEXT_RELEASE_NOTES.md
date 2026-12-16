@@ -54,6 +54,7 @@ The release notes should contain at least the following sections:
 * The idle timeout of the core-service HTTP server is now configurable (`idle_timeout` in terraform, `dss.conf.idleTimeout` in helm, `backend.idleTimeout` in tanka) and defaults to 90s (previously 30s). It should be greater than the idle timeout of the load balancer in front of the core-service.
   * On Google Cloud, set it to `620s` (backend keepalive timeout of the load balancer: 600s).
   * On AWS, set it to `360s` (idle timeout of the Network Load Balancer TLS listener: 350s).
+* [terraform/helm] Helm deployments made with Terraform must be installed in the namespace set by `kubernetes_namespace` (`helm install --namespace`), where the certificates and the Tanka deployments already are. The deployment documentation has been updated accordingly.
 
 ## Important information
 
