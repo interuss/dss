@@ -36,10 +36,8 @@ services:
       start_interval: 5s
 
   oauth:
-    image: interuss/dummy-oauth:latest@sha256:efba816455008f26b9349b23bb133453bc47bfffe0de5942a4b960daf8983e6e
-    command: -private_key_file /var/test-certs/auth2.key
-    volumes:
-      - $PWD/../../test-certs:/var/test-certs:ro
+    image: interuss/monitoring:v0.40.0
+    command: sh /app/monitoring/dummy_oauth/start.sh
     profiles: [oauth]
     hostname: oauth.authority.localutm
     networks:
@@ -49,7 +47,7 @@ services:
     ports:
       - "8085:8085"
     healthcheck:
-      test: wget -O - 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
+      test: curl --fail 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
       interval: 3m
       start_period: 30s
       start_interval: 5s

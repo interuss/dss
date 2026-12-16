@@ -16,7 +16,6 @@ declare -A VIDX
 for i in "${!VERSIONS[@]}"; do VIDX["${VERSIONS[$i]}"]="$i"; done
 
 DSS_REGISTRY="docker.io/interuss/dss"
-OAUTH_IMAGE="interuss-local/dummy-oauth"
 CRDB_IMAGE="cockroachdb/cockroach:v24.1.3"
 
 NET="dss-compat"
@@ -169,15 +168,6 @@ md_table() {
     done
     printf '✅ compatible · ⚠️ degraded, see explanation below · ❌ incompatible · ⚪ not evaluated\n'
 }
-
-section "Build dummy-oauth image (if missing)"
-if docker image inspect "$OAUTH_IMAGE" >/dev/null 2>&1; then
-    ok "$OAUTH_IMAGE already present"
-else
-    ( cd "$REPO_ROOT" && docker build -f cmds/dummy-oauth/Dockerfile -t "$OAUTH_IMAGE" . ) \
-        >"$LOG_DIR/dummy-oauth-build.log" 2>&1
-    ok "built $OAUTH_IMAGE"
-fi
 
 section "Pull images"
 for v in "${VERSIONS[@]}"; do

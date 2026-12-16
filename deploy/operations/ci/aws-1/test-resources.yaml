@@ -5,9 +5,6 @@
 # - Config map with the uss qualifier configuration
 # - Dummy oauth deployment with related service to provide tokens
 # - The USS qualifier job
-#
-# Note that it expects the private key in a secret which can be created with the following command:
-# kubectl create secret generic -n tests dummy-oauth-certs --from-file=../../../../build/test-certs/auth2.key
 
 ---
 apiVersion: v1
@@ -279,16 +276,10 @@ spec:
       labels:
         run: dummy-oauth
     spec:
-      volumes:
-        - name:  dummy-oauth-certs
-          secret:
-            secretName: dummy-oauth-certs
       containers:
-        - image: interuss/dummy-oauth:latest@sha256:efba816455008f26b9349b23bb133453bc47bfffe0de5942a4b960daf8983e6e
+        - image: interuss/monitoring:v0.40.0@sha256:99cb1bdf04ed8b0d27c483c1ce68c247ef0aa4957f7e8d57b5605fbf334f958f
           name: dummy-oauth
-          volumeMounts:
-            - mountPath: /build/test-certs/
-              name: dummy-oauth-certs
+          command: [ "sh", "/app/monitoring/dummy_oauth/start.sh" ]
           ports:
             - containerPort: 8085
 

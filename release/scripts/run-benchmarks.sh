@@ -9,7 +9,6 @@ source "$SCRIPT_DIR/common.sh"
 BENCHMARKER_DIR="$RELEASE_DIR/tests/benchmarker"
 
 MONITORING_IMAGE="${MONITORING_IMAGE:-interuss/monitoring:latest}"
-DUMMY_OAUTH_IMAGE="${DUMMY_OAUTH_IMAGE:-interuss/dummy-oauth}"
 TEST_NETWORK="dss-release-benchmarker-net"
 OAUTH_CONTAINER="dss-release-benchmarker-oauth"
 OAUTH_PORT=8085
@@ -40,9 +39,8 @@ ok "network $TEST_NETWORK"
 docker run -d --name "$OAUTH_CONTAINER" \
     --network "$TEST_NETWORK" \
     -p "$OAUTH_PORT:$OAUTH_PORT" \
-    -v "$REPO_ROOT/build/test-certs:/var/test-certs:ro" \
-    "$DUMMY_OAUTH_IMAGE" \
-    -private_key_file /var/test-certs/auth2.key >/dev/null
+    "$MONITORING_IMAGE" \
+    sh /app/monitoring/dummy_oauth/start.sh >/dev/null
 
 for i in $(seq 1 30); do
     if curl -fs "http://localhost:$OAUTH_PORT/token?intended_audience=-&scope=-" >/dev/null 2>&1; then
