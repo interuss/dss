@@ -19,7 +19,7 @@ Some changes require a specific procedure:
     1. Go to `/build/workspace/${cluster_context}` and run `./get-credentials.sh` to login to kubernetes.
     1. Apply the regenerated configuration to the cluster:
         * Tanka: go to `/deploy/services/tanka/workspace/${cluster_context}` and run `tk apply .`.
-        * Helm: go to `/deploy/services/helm-charts/dss` and run `helm upgrade --kube-context=$KUBE_CONTEXT -f /build/workspace/${cluster_context}/helm_values.yml $RELEASE_NAME .`.
+        * Helm: go to `/deploy/services/helm-charts/dss` and run `helm upgrade --kube-context=$KUBE_CONTEXT --namespace=${kubernetes_namespace} -f /build/workspace/${cluster_context}/helm_values.yml $RELEASE_NAME .`.
 
 === "Tanka"
     1. Update the configuration in your `main.jsonnet`.
