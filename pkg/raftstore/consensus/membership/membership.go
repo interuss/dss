@@ -20,6 +20,8 @@ type Member struct {
 	URL         string
 	Learner     bool
 	AutoPromote bool
+	// Replaces is the ID of the member at the same URL that this member replaces, 0 if none.
+	Replaces uint64
 }
 
 // Members maps the ID of members of the group to their membership properties.
@@ -28,7 +30,7 @@ type Members map[uint64]Member
 func (m Members) ToProto() map[uint64]*proposalpb.Member {
 	result := make(map[uint64]*proposalpb.Member, len(m))
 	for id, mem := range m {
-		result[id] = &proposalpb.Member{PeerUrl: mem.URL, Learner: mem.Learner, AutoPromote: mem.AutoPromote}
+		result[id] = &proposalpb.Member{PeerUrl: mem.URL, Learner: mem.Learner, AutoPromote: mem.AutoPromote, Replaces: mem.Replaces}
 	}
 	return result
 }
@@ -36,7 +38,7 @@ func (m Members) ToProto() map[uint64]*proposalpb.Member {
 func MembersFromProto(pb map[uint64]*proposalpb.Member) Members {
 	result := make(Members, len(pb))
 	for id, mem := range pb {
-		result[id] = Member{URL: mem.GetPeerUrl(), Learner: mem.GetLearner(), AutoPromote: mem.GetAutoPromote()}
+		result[id] = Member{URL: mem.GetPeerUrl(), Learner: mem.GetLearner(), AutoPromote: mem.GetAutoPromote(), Replaces: mem.GetReplaces()}
 	}
 	return result
 }
@@ -90,6 +92,19 @@ func (m *Membership) Member(id uint64) (Member, bool) {
 	defer m.mu.RUnlock()
 	mem, ok := m.members[id]
 	return mem, ok
+}
+
+// MembersAt returns the IDs of the members at nodeURL, several while a member is replaced.
+func (m *Membership) MembersAt(nodeURL string) []uint64 {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var ids []uint64
+	for id, mem := range m.members {
+		if mem.URL == nodeURL {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func (m *Membership) Nodes() map[uint64]node.Info {
@@ -186,12 +201,13 @@ func (m *Membership) Restore(members Members, removed Members) error {
 // ValidateConfChange checks that applying change keeps the membership valid.
 // nodeURL is the URL of the node added by change, and is empty for a change to an existing node (a promotion, a demotion or a removal).
 // autoPromote is only allowed when adding a new learner.
+// replaces is only allowed when adding a new node, and must be the ID of the member at nodeURL.
 // NB: This method must remain deterministic as it is called by every node when the change is applied.
 // It uses members and not the ConfState, which can be more recent than the members after restoring
 // a snapshot received from the leader (see updateSnapshotConfState).
 // A rejected change is reported as a dsserr.BadRequest error, or a dsserr.AlreadyExists error if the URL of the node
 // is already used by a member.
-func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL string, autoPromote bool) error {
+func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL string, autoPromote bool, replaces uint64) error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -214,6 +230,15 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL
 	if autoPromote && (isMember || change.GetType() != raftpb.ConfChangeAddLearnerNode) {
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "auto promotion of node %d is only allowed when adding it as a learner", change.GetNodeId())
 	}
+	if replaces != raft.None {
+		isAddition := change.GetType() == raftpb.ConfChangeAddNode || change.GetType() == raftpb.ConfChangeAddLearnerNode
+		if !isAddition || nodeURL == "" || isMember {
+			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "replacing a member is only allowed when adding a new node")
+		}
+		if replaced, ok := m.members[replaces]; !ok || replaced.URL != nodeURL {
+			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d cannot replace node %d, which is not a member at %q", change.GetNodeId(), replaces, nodeURL)
+		}
+	}
 	switch change.GetType() {
 	case raftpb.ConfChangeAddNode, raftpb.ConfChangeAddLearnerNode:
 		// A change without nodeURL promotes or demotes an existing member, and is a no-op if it already has the role.
@@ -234,7 +259,7 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL
 		if isMember {
 			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is already a member of the group", change.GetNodeId())
 		}
-		return validateAddition(m.members, change.GetNodeId(), nodeURL)
+		return validateAddition(m.members, change.GetNodeId(), nodeURL, replaces)
 
 	case raftpb.ConfChangeRemoveNode:
 		if !isMember {
@@ -251,14 +276,15 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL
 	return nil
 }
 
-// validateAddition checks a change adding the new node nodeID at nodeURL to members.
-func validateAddition(members Members, nodeID uint64, nodeURL string) error {
+// validateAddition checks a change adding the new node nodeID at nodeURL to members, replacing the member replaces
+// if not 0.
+func validateAddition(members Members, nodeID uint64, nodeURL string, replaces uint64) error {
 	urls, err := types.NewURLs([]string{nodeURL})
 	if err != nil {
 		return stacktrace.NewErrorWithCode(dsserr.BadRequest, "invalid URL %q for node %d: %v", nodeURL, nodeID, err)
 	}
 	for id, other := range members {
-		if other.URL == nodeURL {
+		if other.URL == nodeURL && id != replaces {
 			return stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the URL %q of node %d is already used by member %d", nodeURL, nodeID, id)
 		}
 		if otherURL, err := url.Parse(other.URL); err != nil || otherURL.Scheme != urls[0].Scheme {

@@ -181,9 +181,9 @@ updated (see [certificates](#certificates)).
 
 If the data directory of a node is lost or corrupted, the node must not be
 started with an empty one: it would regenerate its identity and simply wait to
-be added to the pool, while the pool still remembers its previous one.  Remove
-the old identity from the pool, delete the data directory, restart the node
-and add it back to the pool: see [replacing a node](#replacing-a-node).
+be added to the pool, while the pool still remembers its previous one.  Delete
+the data directory, restart the node and add it back to the pool in place of
+its previous identity: see [replacing a node](#replacing-a-node).
 
 ## Forming the pool
 
@@ -409,6 +409,12 @@ dssctl raft promote --url https://<ENDPOINT>
 dssctl raft demote --url https://<ENDPOINT>
 ```
 
+or, for a single group selected with `--groups`, by its ID in that group:
+
+```shell
+dssctl raft promote --groups aux --node_id 993958870532660157
+```
+
 Before promoting a learner, check that it has caught up with the leader: in
 the Nodes table of the Raft dashboard (see
 [monitoring](../../operations/monitoring.md#raft-store)), its applied index
@@ -466,19 +472,24 @@ and its ID is in the list of removed IDs.
 If a node must come back at the same URL with a new data directory
 (typically after its data directory was lost or corrupted):
 
-1. If the node is a learner, or with four voters or more in each group: remove
-   the node (`dssctl raft remove --url https://<ENDPOINT>`), delete the data
-   directory of the pod (the `raft-data` persistent volume), restart the pod
-   (it generates new IDs and waits) and add it back (`dssctl raft add --url
-   https://<ENDPOINT> --auto-promote`).
+1. Delete the data directory of the pod (the `raft-data` persistent volume)
+   and restart the pod: it generates new IDs and waits.
 
-1. If the node is one of exactly three voters in a group, the group cannot go
-   below the minimum of three voters, so the node must be restarted with a
-   different `--raft_peer_url` (a new `ENDPOINT`), added to the groups with
-   `--auto-promote` and promoted, before its old identity is removed.
+1. From another node of the pool, add it in place of its old identity:
 
-In both cases the node comes back as a new node, with new IDs in every group:
-it receives a snapshot from the pool and catches up on the entries since.
+    ```shell
+    dssctl raft add --url https://<ENDPOINT> --auto-promote --replace
+    ```
+
+The node comes back as a new node, with new IDs in every group: it receives a
+snapshot from the pool and catches up on the entries since.  Once it has the
+role requested by `dssctl raft add` and the group keeps at least three voters
+without the old identity, the node removes the old identity itself.  With
+`--auto-promote`, this happens as soon as it is promoted.
+
+Until the old identity is removed, both identities have the URL of the node
+in `dssctl raft list`, so promote, demote or remove one of them by its ID
+(`--node_id` with `--groups`) rather than by `--url`.
 
 ### After a membership change
 

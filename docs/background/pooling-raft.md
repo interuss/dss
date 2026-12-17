@@ -21,7 +21,10 @@ Every Raft node must have its own externally-accessible `host:port` (e.g.,
 `0.raft.dss-prod.example.com:2407`), given to the node with `--raft_peer_url`
 (e.g., `https://0.raft.dss-prod.example.com:2407`).  The three Raft groups of a
 node share a single listener on this port, which must be open to the nodes of
-the other participants.  The URL of a node must be unique in the pool.
+the other participants.  The URL of a node must be unique in the pool, except
+while a node that lost its data directory replaces its previous identity at
+the same URL with `dssctl raft add --replace`: the previous identity is
+removed once the group keeps enough voters without it.
 
 ### "Each Raft node is discoverable"
 

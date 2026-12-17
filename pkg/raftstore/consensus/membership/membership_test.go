@@ -31,6 +31,7 @@ func TestValidateConfChange(t *testing.T) {
 		change      *raftpb.ConfChangeSingle
 		url         string
 		autoPromote bool
+		replaces    uint64
 		voters      []uint64
 		learners    []uint64
 		wantErr     bool
@@ -63,6 +64,13 @@ func TestValidateConfChange(t *testing.T) {
 		{name: "demote below minimum voters", change: addLearner(3), voters: []uint64{1, 2, 3}, learners: []uint64{6}, wantErr: true},
 		{name: "add learner with auto promote", change: addLearner(6), url: node6, autoPromote: true, voters: voters},
 		{name: "add voter with auto promote", change: add(6), url: node6, autoPromote: true, voters: voters, wantErr: true},
+		{name: "add replacing the member at the URL", change: add(6), url: "http://node2:9011", replaces: 2, voters: []uint64{1, 2, 3}},
+		{name: "add learner replacing the member at the URL", change: addLearner(6), url: "http://node2:9011", autoPromote: true, replaces: 2, voters: []uint64{1, 2, 3}},
+		{name: "add replacing a member at another URL", change: add(6), url: node6, replaces: 2, voters: voters, wantErr: true},
+		{name: "add replacing a non member", change: add(6), url: node6, replaces: 7, voters: voters, wantErr: true},
+		{name: "add replacing a removed node", change: add(6), url: "http://node5:9011", replaces: 5, voters: voters, wantErr: true},
+		{name: "promote replacing a member", change: add(6), replaces: 2, voters: voters, learners: []uint64{6}, wantErr: true},
+		{name: "remove replacing a member", change: remove(4), replaces: 2, voters: voters, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -75,7 +83,7 @@ func TestValidateConfChange(t *testing.T) {
 				members[id] = Member{URL: fmt.Sprintf("http://node%d:9011", id), Learner: true}
 			}
 			m := &Membership{members: members, removed: removed}
-			err := m.ValidateConfChange(tt.change, tt.url, tt.autoPromote)
+			err := m.ValidateConfChange(tt.change, tt.url, tt.autoPromote, tt.replaces)
 			if !tt.wantErr {
 				require.NoError(t, err)
 				return

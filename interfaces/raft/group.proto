@@ -11,6 +11,8 @@ message Member {
     bool learner = 2;
     // auto_promote is set if the learner should promote itself to voter once it has caught up.
     bool auto_promote = 3;
+    // replaces is the ID of the member at the same URL that this node replaces, 0 if none.
+    uint64 replaces = 4;
 }
 
 // ConfChangeContext is used as the raftpb.ConfChange and raftpb.ConfChangeV2 Context.
@@ -24,4 +26,6 @@ message ConfChangeContext {
     bool auto_promote = 3;
     // timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
     google.protobuf.Timestamp timestamp = 4;
+    // replaces is the ID of the member at peer_url that the added node replaces, 0 if none.
+    uint64 replaces = 5;
 }

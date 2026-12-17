@@ -37,7 +37,7 @@ With the Raft datastore, each node of `raft.nodes` starts waiting and is not rea
    The node is added as a learner, which does not count in the quorum of the groups, and `--auto-promote` makes it promote itself to voter once it has caught up with the leader. Without it, the node stays a learner until it is promoted with `dssctl raft promote --url https://<endpoint>`.
 3. Check the members: `kubectl --context=$KUBE_CONTEXT --namespace=$NAMESPACE exec core-service-0 -- dssctl raft list`
 
-A node restarted with its persistent volume rejoins its groups on its own. A node whose volume was lost starts waiting again: remove its old ID with `dssctl raft remove` and add it again.
+A node restarted with its persistent volume rejoins its groups on its own. A node whose volume was lost starts waiting again: add it again with `dssctl raft add --url https://<endpoint> --auto-promote --replace`, which removes its old ID once it is promoted.
 
 ## Job cleanup
 

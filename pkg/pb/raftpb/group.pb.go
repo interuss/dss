@@ -27,7 +27,9 @@ type Member struct {
 	PeerUrl string                 `protobuf:"bytes,1,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
 	Learner bool                   `protobuf:"varint,2,opt,name=learner,proto3" json:"learner,omitempty"`
 	// auto_promote is set if the learner should promote itself to voter once it has caught up.
-	AutoPromote   bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
+	AutoPromote bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
+	// replaces is the ID of the member at the same URL that this node replaces, 0 if none.
+	Replaces      uint64 `protobuf:"varint,4,opt,name=replaces,proto3" json:"replaces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -83,6 +85,13 @@ func (x *Member) GetAutoPromote() bool {
 	return false
 }
 
+func (x *Member) GetReplaces() uint64 {
+	if x != nil {
+		return x.Replaces
+	}
+	return 0
+}
+
 // ConfChangeContext is used as the raftpb.ConfChange and raftpb.ConfChangeV2 Context.
 // It carries the information needed to apply the config change.
 type ConfChangeContext struct {
@@ -94,7 +103,9 @@ type ConfChangeContext struct {
 	// auto_promote is set when the node is added as a learner that promotes itself to voter once it has caught up.
 	AutoPromote bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
 	// timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
-	Timestamp     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Timestamp *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	// replaces is the ID of the member at peer_url that the added node replaces, 0 if none.
+	Replaces      uint64 `protobuf:"varint,5,opt,name=replaces,proto3" json:"replaces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,20 +168,29 @@ func (x *ConfChangeContext) GetTimestamp() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ConfChangeContext) GetReplaces() uint64 {
+	if x != nil {
+		return x.Replaces
+	}
+	return 0
+}
+
 var File_group_proto protoreflect.FileDescriptor
 
 const file_group_proto_rawDesc = "" +
 	"\n" +
-	"\vgroup.proto\x12\x17dss.raftstore.consensus\x1a\x1fgoogle/protobuf/timestamp.proto\"`\n" +
+	"\vgroup.proto\x12\x17dss.raftstore.consensus\x1a\x1fgoogle/protobuf/timestamp.proto\"|\n" +
 	"\x06Member\x12\x19\n" +
 	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\x12\x18\n" +
 	"\alearner\x18\x02 \x01(\bR\alearner\x12!\n" +
-	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\"\x9b\x01\n" +
+	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\x12\x1a\n" +
+	"\breplaces\x18\x04 \x01(\x04R\breplaces\"\xb7\x01\n" +
 	"\x11ConfChangeContext\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bpeer_url\x18\x02 \x01(\tR\apeerUrl\x12!\n" +
 	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\x128\n" +
-	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestampB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12\x1a\n" +
+	"\breplaces\x18\x05 \x01(\x04R\breplacesB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_group_proto_rawDescOnce sync.Once
