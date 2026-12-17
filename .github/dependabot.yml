@@ -5,6 +5,8 @@ updates:
     directories:
       - "/"
       - "/interfaces/openapi-to-go-server/example/"
+    allow:
+      - dependency-type: "all"
     cooldown:
       default-days: 7
     schedule:
@@ -21,6 +23,8 @@ updates:
 
   - package-ecosystem: "uv"
     directory: "/interfaces/openapi-to-go-server/"
+    allow:
+      - dependency-type: "all"
     cooldown:
       default-days: 7
     schedule:

@@ -26,7 +26,7 @@ It contains scripts to operate the cluster and setup the services.
     === "Helm"
         1. Go to `/deploy/services/helm-charts/dss`.
         1. Run `helm dep update --kube-context=${cluster_context}`.
-        1. Run `helm install --kube-context=${cluster_context} -f /build/workspace/${cluster_context}/helm_values.yml dss .`.
+        1. Run `helm install --kube-context=${cluster_context} --namespace=${kubernetes_namespace} -f /build/workspace/${cluster_context}/helm_values.yml dss .`.
 
 4. Wait for services to initialize:
     - On AWS, load balancers and certificates are created by Kubernetes Operators. Therefore, it may take few minutes (~5min) to get the services up and running and generate the certificate. To track this progress, go to the following pages and check that:

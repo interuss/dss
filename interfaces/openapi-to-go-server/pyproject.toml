@@ -11,3 +11,6 @@ dependencies = [
 dev = [
     "ruff>=0.17.6",
 ]
+
+[tool.uv]
+exclude-newer = "P7D"
