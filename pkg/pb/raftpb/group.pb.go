@@ -94,7 +94,9 @@ type ConfChangeContext struct {
 	// auto_promote is set when the node is added as a learner that promotes itself to voter once it has caught up.
 	AutoPromote bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
 	// timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
-	Timestamp     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Timestamp *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	// force is set when a voter is removed even if the group is left with fewer than the minimum of voters.
+	Force         bool `protobuf:"varint,5,opt,name=force,proto3" json:"force,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,6 +159,13 @@ func (x *ConfChangeContext) GetTimestamp() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ConfChangeContext) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
+}
+
 var File_group_proto protoreflect.FileDescriptor
 
 const file_group_proto_rawDesc = "" +
@@ -165,12 +174,13 @@ const file_group_proto_rawDesc = "" +
 	"\x06Member\x12\x19\n" +
 	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\x12\x18\n" +
 	"\alearner\x18\x02 \x01(\bR\alearner\x12!\n" +
-	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\"\x9b\x01\n" +
+	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\"\xb1\x01\n" +
 	"\x11ConfChangeContext\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bpeer_url\x18\x02 \x01(\tR\apeerUrl\x12!\n" +
 	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\x128\n" +
-	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestampB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12\x14\n" +
+	"\x05force\x18\x05 \x01(\bR\x05forceB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_group_proto_rawDescOnce sync.Once

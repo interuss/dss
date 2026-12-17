@@ -454,7 +454,8 @@ Properties of a removal:
   back to the group.  A node that is removed and re-added comes back with a
   new ID (see [Replacing a node](#replacing-a-node)).
 * A voter cannot be removed if the group would be left with fewer than
-  three voters.
+  three voters, unless `--force` is set (see
+  [Replacing a node](#replacing-a-node)).
 * Removing a voter changes the quorum immediately, and removing the current
   leader triggers an election.
 
@@ -466,19 +467,35 @@ and its ID is in the list of removed IDs.
 If a node must come back at the same URL with a new data directory
 (typically after its data directory was lost or corrupted):
 
-1. If the node is a learner, or with four voters or more in each group: remove
-   the node (`dssctl raft remove --url https://<ENDPOINT>`), delete the data
-   directory of the pod (the `raft-data` persistent volume), restart the pod
-   (it generates new IDs and waits) and add it back (`dssctl raft add --url
-   https://<ENDPOINT> --auto-promote`).
+1. Remove the node from its groups:
 
-1. If the node is one of exactly three voters in a group, the group cannot go
-   below the minimum of three voters, so the node must be restarted with a
-   different `--raft_peer_url` (a new `ENDPOINT`), added to the groups with
-   `--auto-promote` and promoted, before its old identity is removed.
+    ```shell
+    dssctl raft remove --url https://<ENDPOINT>
+    ```
 
-In both cases the node comes back as a new node, with new IDs in every group:
-it receives a snapshot from the pool and catches up on the entries since.
+    If the node is one of exactly three voters in a group, add `--force`: the
+    group is left with two voters until the node is promoted again.
+
+    !!! warning
+        With two voters, the group cannot lose another node without losing
+        its quorum.  Use `--force` only for a node that is already down.
+
+1. Delete the data directory of the pod (the `raft-data` persistent volume)
+   and restart the pod: it generates new IDs and waits.
+
+1. Add the node back:
+
+    ```shell
+    dssctl raft add --url https://<ENDPOINT> --auto-promote
+    ```
+
+The node comes back as a new node, with new IDs in every group: it receives a
+snapshot from the pool and catches up on the entries since, then promotes
+itself to voter.
+
+!!! check
+    `dssctl raft list` shows the node at its URL with its new IDs, as a voter,
+    and its previous IDs in the list of removed IDs.
 
 ### After a membership change
 

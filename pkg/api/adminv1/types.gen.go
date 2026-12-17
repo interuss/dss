@@ -50,6 +50,12 @@ type CreateRaftGroupMemberParameters struct {
 	AutoPromote *bool `json:"auto_promote,omitempty"`
 }
 
+// Request to remove a node from a Raft group.
+type DeleteRaftGroupMemberParameters struct {
+	// Whether a voter is removed even if the group is left with fewer than 3 voters, but not with none, e.g. to add back a node that lost its data directory in a group of 3 voters. With 2 voters, the group cannot lose another node without losing its quorum.
+	Force *bool `json:"force,omitempty"`
+}
+
 // Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members. Used for bootstrapping a new Raft group.
 type CreateRaftGroupParameters struct {
 	GroupName RaftGroupName `json:"group_name"`

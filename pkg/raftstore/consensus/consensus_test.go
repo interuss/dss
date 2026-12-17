@@ -211,7 +211,7 @@ func TestConsensusSelfRemovalAndDataDirReuse(t *testing.T) {
 	require.NoError(t, err)
 
 	// Remove n4 from the 4-node cluster by proposing self-removal directly on n4.
-	require.NoError(t, n4.consensus.RemoveNode(t.Context(), n4Info.ID))
+	require.NoError(t, n4.consensus.RemoveNode(t.Context(), n4Info.ID, false))
 
 	require.Eventually(t, func() bool {
 		info, err := n4.consensus.Node()
@@ -424,6 +424,31 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 	waiting := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
 	err = waiting.consensus.Promote(t.Context(), n1Info.ID)
 	assert.Equal(t, dsserr.PreconditionFailed, stacktrace.GetCode(err))
+}
+
+func TestConsensusReplaceNode(t *testing.T) {
+	l3, url3 := startTestListener(t)
+	n1 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n2 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n3 := openTestNodeOnListener(t, l3, url3, t.TempDir(), defaultTestSnapshotInterval)
+	bootstrapCluster(t, n1, n2, n3)
+	n3Info, err := n3.consensus.Node()
+	require.NoError(t, err)
+	n1.put(t, "before", "ok")
+
+	// n3 lost its data directory: without force, removing it would leave fewer than three voters.
+	require.NoError(t, n3.shutdown(t.Context()))
+	err = n1.consensus.RemoveNode(t.Context(), n3Info.ID, false)
+	assert.Equal(t, dsserr.BadRequest, stacktrace.GetCode(err))
+	require.NoError(t, n1.consensus.RemoveNode(t.Context(), n3Info.ID, true))
+
+	// Restarted at the same URL with an empty data directory, n3 is added back with a new ID and promotes itself.
+	replacement := openTestNodeOnListener(t, l3, url3, t.TempDir(), defaultTestSnapshotInterval)
+	added, err := n1.consensus.AddNode(t.Context(), url3, true, true)
+	require.NoError(t, err)
+	replacement.waitReady(t)
+	requireRole(t, []*testNode{n1, n2, replacement}, added.ID, false)
+	assert.Equal(t, "ok", replacement.readAll(t)["before"])
 }
 
 func TestConsensusLearnerAutoPromotion(t *testing.T) {

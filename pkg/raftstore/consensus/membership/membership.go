@@ -186,12 +186,13 @@ func (m *Membership) Restore(members Members, removed Members) error {
 // ValidateConfChange checks that applying change keeps the membership valid.
 // nodeURL is the URL of the node added by change, and is empty for a change to an existing node (a promotion, a demotion or a removal).
 // autoPromote is only allowed when adding a new learner.
+// force allows removing a voter below the minimum of voters, but not the last one.
 // NB: This method must remain deterministic as it is called by every node when the change is applied.
 // It uses members and not the ConfState, which can be more recent than the members after restoring
 // a snapshot received from the leader (see updateSnapshotConfState).
 // A rejected change is reported as a dsserr.BadRequest error, or a dsserr.AlreadyExists error if the URL of the node
 // is already used by a member.
-func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL string, autoPromote bool) error {
+func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL string, autoPromote, force bool) error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -241,7 +242,12 @@ func (m *Membership) ValidateConfChange(change *raftpb.ConfChangeSingle, nodeURL
 			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is not a member of the group", change.GetNodeId())
 		}
 		if !existing.Learner && voters-1 < minVoters {
-			return stacktrace.NewErrorWithCode(dsserr.BadRequest, "removing node %d would leave %d voters, below the minimum of %d", change.GetNodeId(), voters-1, minVoters)
+			if !force {
+				return stacktrace.NewErrorWithCode(dsserr.BadRequest, "removing node %d would leave %d voters, below the minimum of %d", change.GetNodeId(), voters-1, minVoters)
+			}
+			if voters-1 < 1 {
+				return stacktrace.NewErrorWithCode(dsserr.BadRequest, "node %d is the last voter of the group and cannot be removed", change.GetNodeId())
+			}
 		}
 
 	default:
