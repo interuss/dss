@@ -14,8 +14,9 @@ import (
 
 type MemRepo[R any] interface {
 	GetRepo() R
-	// GetSnapshot returns a snapshot with only the application snapshot of the repo set.
-	GetSnapshot() (*raftpb.Snapshot, error)
+	// GetSnapshot captures the current state and returns a function building a snapshot of it with only the
+	// application snapshot of the repo set. The returned function may be called while the repo is modified.
+	GetSnapshot() func() (*raftpb.Snapshot, error)
 	RestoreFromSnapshot(*raftpb.Snapshot) error
 
 	// Checkpoint ask the repo to store a quick, internal checkpoint with its current state.

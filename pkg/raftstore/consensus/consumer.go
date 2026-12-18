@@ -3,6 +3,7 @@ package consensus
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -63,7 +64,7 @@ type consumer struct {
 	leader         *leaderRoutines
 	leaderTracker  *leaderTracker
 	metrics        *metrics
-	getAppSnapshot func() (*proposalpb.Snapshot, error)
+	getAppSnapshot func() func() (*proposalpb.Snapshot, error)
 	commitC        chan<- proposal.EntryCommit
 
 	readyOnce sync.Once
@@ -75,6 +76,8 @@ type consumer struct {
 	appliedProposals map[string]time.Time
 	newestProposal   time.Time
 	lastPrune        time.Time
+
+	snapshotDoneC chan error // receives the result of the snapshot in progress, nil if none
 
 	confState     *raftpb.ConfState
 	leaderID      uint64
@@ -97,7 +100,7 @@ func newConsumer(
 	leader *leaderRoutines,
 	leaderTracker *leaderTracker,
 	metrics *metrics,
-	getAppSnapshot func() (*proposalpb.Snapshot, error),
+	getAppSnapshot func() func() (*proposalpb.Snapshot, error), //Double function to build prototypes asynchronously.
 	commitC chan<- proposal.EntryCommit,
 ) (*consumer, error) {
 	c := &consumer{
@@ -175,6 +178,11 @@ func (c *consumer) startRaftUpdatesConsumer() {
 	go func() {
 		defer close(c.doneC)
 		defer c.leader.set(false)
+		defer func() {
+			if err := c.waitSnapshot(); err != nil {
+				c.logger.Error("failed to snapshot", zap.Error(err))
+			}
+		}()
 
 		ticker := time.NewTicker(c.tickInterval)
 		defer ticker.Stop()
@@ -188,6 +196,12 @@ func (c *consumer) startRaftUpdatesConsumer() {
 			case err := <-c.storage.PurgeErrC():
 				c.logger.Error("failed to purge old WAL segments and snapshots", zap.Error(err))
 				return
+			case err := <-c.snapshotDoneC:
+				c.snapshotDoneC = nil
+				if err != nil {
+					c.logger.Error("failed to snapshot", zap.Error(err))
+					return
+				}
 			case raftUpdate, ok := <-raftNode.Ready():
 				if !ok {
 					c.logger.Error("could not read from Ready()")
@@ -198,6 +212,13 @@ func (c *consumer) startRaftUpdatesConsumer() {
 					c.leaderID = softState.Lead
 					c.leader.set(softState.RaftState == raft.StateLeader)
 					c.leaderTracker.set(softState.Lead)
+				}
+
+				if !raft.IsEmptySnap(raftUpdate.Snapshot) {
+					if err := c.waitSnapshot(); err != nil {
+						c.logger.Error("failed to snapshot", zap.Error(err))
+						return
+					}
 				}
 
 				err := c.storage.HandleReceivedState(raftUpdate.Snapshot, raftUpdate.HardState, raftUpdate.Entries)
@@ -229,6 +250,9 @@ func (c *consumer) startRaftUpdatesConsumer() {
 					// TODO: let the store do this through Stop, which needs a signal from here
 					c.transport.StopPeers()
 					raftNode.Stop()
+					if err := c.waitSnapshot(); err != nil {
+						c.logger.Error("failed to snapshot", zap.Error(err))
+					}
 					// to start again as a waiting node
 					if err := c.storage.Archive(c.nodeID); err != nil {
 						c.logger.Error("failed to archive the local state", zap.Error(err))
@@ -294,6 +318,8 @@ func (c *consumer) applySnapshot(snap *raftpb.Snapshot) error {
 	return nil
 }
 
+// publishEntries applies entries and, once enough entries were applied since the last snapshot and none is in progress,
+// starts a background goroutine taking a snapshot at the last applied index. Its result is received from snapshotDoneC.
 func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 	if len(entries) == 0 {
 		return nil
@@ -319,27 +345,50 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 		}
 	}
 
-	// Wait for all entries to be applied before updating the applied index and potentially triggering a snapshot.
+	// Ensure no snapshot is already running and wait for all entries to be applied before updating the applied index and potentially triggering a snapshot.
 	wg.Wait()
 	c.appliedIndex = entries[len(entries)-1].GetIndex()
-	if c.appliedIndex-c.snapshotIndex.Load() < c.snapshotInterval {
+	if c.snapshotDoneC != nil || c.appliedIndex-c.snapshotIndex.Load() < c.snapshotInterval {
 		return nil
 	}
 
 	start := time.Now()
+	index, confState := c.appliedIndex, c.confState
 	members, removed := c.membership.Clone()
-	data, err := encodeSnapshot(members, removed, c.appliedProposals, c.getAppSnapshot)
+	appliedProposals := maps.Clone(c.appliedProposals)
+	getAppSnapshot := c.getAppSnapshot()
+	doneC := make(chan error, 1)
+	c.snapshotDoneC = doneC
+	go func() {
+		doneC <- c.snapshot(start, index, confState, members, removed, appliedProposals, getAppSnapshot)
+	}()
+	return nil
+}
+
+// snapshot encodes and persists the snapshot at index.
+func (c *consumer) snapshot(start time.Time, index uint64, confState *raftpb.ConfState, members, removed membership.Members, appliedProposals map[string]time.Time, getAppSnapshot func() (*proposalpb.Snapshot, error)) error {
+	data, err := encodeSnapshot(members, removed, appliedProposals, getAppSnapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to encode snapshot")
 	}
 
-	if err := c.storage.TriggerSnapshot(c.appliedIndex, c.confState, data); err != nil {
+	if err := c.storage.TriggerSnapshot(index, confState, data); err != nil {
 		return stacktrace.Propagate(err, "failed to trigger snapshot")
 	}
 
 	c.metrics.recordSnapshot(context.Background(), start)
-	c.snapshotIndex.Store(c.appliedIndex)
+	c.snapshotIndex.Store(index)
 	return nil
+}
+
+// waitSnapshot waits for the snapshot in progress, if any, and returns its result.
+func (c *consumer) waitSnapshot() error {
+	if c.snapshotDoneC == nil {
+		return nil
+	}
+	err := <-c.snapshotDoneC
+	c.snapshotDoneC = nil
+	return err
 }
 
 // submitNormalEntryToStorage passes the proposal to the store and waits for the result to be returned before untracking it.

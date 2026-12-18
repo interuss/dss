@@ -7,6 +7,7 @@ import (
 
 	"github.com/golang/geo/s2"
 	"github.com/interuss/dss/pkg/memstore"
+	"github.com/interuss/dss/pkg/memstore/utils"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
@@ -37,6 +38,19 @@ type state struct {
 	LastEviction time.Time
 	// EvictionDisabled holds whether the scheduled cleanup jobs are disabled.
 	EvictionDisabled bool
+}
+
+// clone returns a copy of s with independent tables, whose records are shared.
+func (s state) clone() state {
+	return state{
+		Constraints:        s.Constraints.Clone(),
+		Subscriptions:      s.Subscriptions.Clone(),
+		OperationalIntents: s.OperationalIntents.Clone(),
+		Availabilities:     s.Availabilities.Clone(),
+		EvictionConfig:     utils.ClonePtr(s.EvictionConfig),
+		LastEviction:       s.LastEviction,
+		EvictionDisabled:   s.EvictionDisabled,
+	}
 }
 
 // constraintRecord is the in-memory representation of a Constraint. The

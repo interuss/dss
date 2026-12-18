@@ -10,12 +10,16 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
+func (r *repo) GetSnapshot() func() (*raftpb.Snapshot, error) {
+	return r.state.clone().snapshot
+}
+
+func (s state) snapshot() (*raftpb.Snapshot, error) {
 	snap := &snapshotpb.Snapshot{
-		Isas:          make(map[string]*snapshotpb.ISA, r.state.ISAs.Len()),
-		Subscriptions: make(map[string]*snapshotpb.Subscription, r.state.Subscriptions.Len()),
+		Isas:          make(map[string]*snapshotpb.ISA, s.ISAs.Len()),
+		Subscriptions: make(map[string]*snapshotpb.Subscription, s.Subscriptions.Len()),
 	}
-	for id, rec := range r.state.ISAs.All() {
+	for id, rec := range s.ISAs.All() {
 		snap.Isas[id.String()] = &snapshotpb.ISA{
 			Url:        rec.URL,
 			Owner:      rec.Owner.String(),
@@ -28,7 +32,7 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 			UpdatedAt:  timestamppb.New(rec.UpdatedAt),
 		}
 	}
-	for id, rec := range r.state.Subscriptions.All() {
+	for id, rec := range s.Subscriptions.All() {
 		snap.Subscriptions[id.String()] = &snapshotpb.Subscription{
 			Url:               rec.URL,
 			NotificationIndex: int32(rec.NotificationIndex),
@@ -43,13 +47,13 @@ func (r *repo) GetSnapshot() (*raftpb.Snapshot, error) {
 		}
 	}
 
-	if r.state.EvictionConfig != nil {
-		snap.EvictionConfig = r.state.EvictionConfig.ToProto()
+	if s.EvictionConfig != nil {
+		snap.EvictionConfig = s.EvictionConfig.ToProto()
 	}
-	if !r.state.LastEviction.IsZero() {
-		snap.LastEviction = timestamppb.New(r.state.LastEviction)
+	if !s.LastEviction.IsZero() {
+		snap.LastEviction = timestamppb.New(s.LastEviction)
 	}
-	snap.EvictionDisabled = r.state.EvictionDisabled
+	snap.EvictionDisabled = s.EvictionDisabled
 
 	return &raftpb.Snapshot{AppSnapshot: &raftpb.Snapshot_RidSnapshot{RidSnapshot: snap}}, nil
 }

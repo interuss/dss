@@ -141,10 +141,12 @@ func TestConsensusBootstrapWithPeers(t *testing.T) {
 }
 
 func TestConsensusReplicationAndSnapshotCatchUp(t *testing.T) {
-	nodes := startTestCluster(t, 3, 4)
+	// The interval allows a single snapshot on n1 before n4 joins, and none after.
+	const snapshotInterval = 6
+	nodes := startTestCluster(t, 3, snapshotInterval)
 	n1, n2, n3 := nodes[0], nodes[1], nodes[2]
 
-	// Write enough entries through leader and follower to trigger snapshots and compact the log.
+	// Write enough entries through leader and follower to trigger a snapshot and compact the log.
 	for i := range 6 {
 		target := n1
 		if i%2 == 1 {
@@ -158,8 +160,13 @@ func TestConsensusReplicationAndSnapshotCatchUp(t *testing.T) {
 	assert.Len(t, gotFromFollower, 6)
 	assert.Equal(t, "v5", gotFromFollower["k5"])
 
+	// Snapshots are taken in the background: wait for the log to be compacted.
+	require.Eventually(t, func() bool {
+		return n1.consensus.consumer.snapshotIndex.Load() > 0
+	}, testReadyTimeout, testPollInterval)
+
 	// Add a 4th node after compaction so it catches up via snapshot + log replication.
-	n4 := startTestNode(t, t.TempDir(), 4)
+	n4 := startTestNode(t, t.TempDir(), snapshotInterval)
 	beforeSnapIdx := n4.consensus.consumer.snapshotIndex.Load()
 	n1.addNode(t, n4)
 	afterSnapIdx := n4.consensus.consumer.snapshotIndex.Load()
