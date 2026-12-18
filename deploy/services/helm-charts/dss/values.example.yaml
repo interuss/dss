@@ -1,7 +1,7 @@
 # See values.schema.json for schema description
 
 dss:
-  image: docker.io/interuss/v0.25.0@sha256:b285bf19a61668539b7c4d475ebc426b5da9813a296777d0ec7f368f86f64f84 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
+  image: docker.io/interuss/dss:v0.25.0@sha256:b285bf19a61668539b7c4d475ebc426b5da9813a296777d0ec7f368f86f64f84 # See https://hub.docker.com/r/interuss/dss/tags for official image releases.
   # When running local images in minikube, uncomment the following line
   # imagePullPolicy: Never
   conf:
