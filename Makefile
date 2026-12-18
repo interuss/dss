@@ -88,7 +88,7 @@ go-lint:
 
 .PHONY: terraform-lint
 terraform-lint:
-	docker run --rm -w /opt/dss -v ./deploy:/opt/dss/deploy -v ./release/infrastructure:/opt/dss/release/infrastructure -e TF_LOG=TRACE hashicorp/terraform fmt -recursive -check
+	docker run --rm -w /opt/dss -v ./deploy:/opt/dss/deploy -v ./release/infrastructure:/opt/dss/release/infrastructure -e TF_LOG=TRACE hashicorp/terraform:1.17.3 fmt -recursive -check
 	./deploy/infrastructure/utils/generate_terraform_variables.sh --lint
 
 # This mirrors the hygiene-tests continuous integration workflow job (.github/workflows/ci.yml)
@@ -271,8 +271,8 @@ evaluate-helm:
 
 .PHONY: evaluate-tanka
 evaluate-tanka:
-	docker container run --rm -v $(CURDIR)/deploy/services/tanka:/deploy/services/tanka grafana/tanka show --dangerous-allow-redirect /deploy/services/tanka/examples/minimum
-	docker container run --rm -v $(CURDIR)/deploy/services/tanka:/deploy/services/tanka grafana/tanka show --dangerous-allow-redirect /deploy/services/tanka/examples/schema_manager
+	docker container run --rm -v $(CURDIR)/deploy/services/tanka:/deploy/services/tanka grafana/tanka:0.40.2 show --dangerous-allow-redirect /deploy/services/tanka/examples/minimum
+	docker container run --rm -v $(CURDIR)/deploy/services/tanka:/deploy/services/tanka grafana/tanka:0.40.2 show --dangerous-allow-redirect /deploy/services/tanka/examples/schema_manager
 
 # This reproduces the entire continuous integration workflow (.github/workflows/ci.yml)
 .PHONY: presubmit
