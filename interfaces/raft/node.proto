@@ -26,3 +26,11 @@ message NodeInfo {
     // applied_index is the index of the last entry applied by the node.
     uint64 applied_index = 4;
 }
+
+message DescribeRequest {}
+
+// PeerService is served by every DSS node on its Raft listener to the other nodes.
+service PeerService {
+    // Describe returns the description of this node in the group.
+    rpc Describe(DescribeRequest) returns (NodeInfo);
+}
