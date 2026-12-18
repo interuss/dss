@@ -140,14 +140,17 @@ protos: protoc-go
 		interuss/dss-protoc-go \
 			-I interfaces/raft \
 			--go_out=. --go_opt=module=github.com/interuss/dss \
+			--connect-go_out=. --connect-go_opt=module=github.com/interuss/dss \
 			$(PROTO_FILES)
 
-# The Go version and protoc-gen-go must match the go and google.golang.org/protobuf versions in go.mod.
+# The Go version, protoc-gen-go and protoc-gen-connect-go must match the go, google.golang.org/protobuf and
+# connectrpc.com/connect versions in go.mod.
 # TODO: pass the Go version the same way to the other Docker images building Go code to keep them in sync with go.mod.
 protoc-go:
 	docker image build \
 		--build-arg GO_VERSION=$$(go list -m -f '{{.GoVersion}}') \
 		--build-arg PROTOC_GEN_GO_VERSION=$$(go list -m -f '{{.Version}}' google.golang.org/protobuf) \
+		--build-arg PROTOC_GEN_CONNECT_GO_VERSION=$$(go list -m -f '{{.Version}}' connectrpc.com/connect) \
 		-t interuss/dss-protoc-go ./build/protoc-go
 # ---
 

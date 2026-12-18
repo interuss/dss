@@ -2,20 +2,19 @@ package transport
 
 import (
 	"context"
-	"io"
+	"errors"
 	"net/http"
-	"net/url"
-	"path"
 
+	"connectrpc.com/connect"
 	dsserr "github.com/interuss/dss/pkg/errors"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
+	"github.com/interuss/dss/pkg/pb/raftpb/raftpbconnect"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
 	"github.com/interuss/stacktrace"
 	etcdtransport "go.etcd.io/etcd/client/pkg/v3/transport"
 	"go.etcd.io/etcd/client/pkg/v3/types"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp"
 	"go.uber.org/zap"
-	"google.golang.org/protobuf/proto"
 )
 
 var nodeStatesToProto = map[node.State]proposalpb.NodeState{
@@ -30,17 +29,15 @@ var nodeStatesFromProto = map[proposalpb.NodeState]node.State{
 	proposalpb.NodeState_NODE_STATE_REMOVED: node.Removed,
 }
 
-// nodePath is the path at which a node describes itself in a group on the Raft listener.
-// A member reads it to learn the ID of a node before adding it.
-var nodePath = path.Join(rafthttp.RaftPrefix, "node")
-
-// peerEndpoint is the HTTP interface through which the nodes of a group describe themselves to each other.
+// peerEndpoint serves the PeerService of this node in a group, and calls the PeerService of the other nodes of the group.
 type peerEndpoint struct {
 	logger    *zap.Logger
 	clusterID types.ID
 	// describe returns the description of this node in the group.
 	describe func() (node.Self, error)
 	client   *http.Client
+	// clusterIDHeader sets the cluster ID of the group on the requests, so that the Listener routes them to the group.
+	clusterIDHeader connect.ClientOption
 }
 
 func newPeerEndpoint(logger *zap.Logger, clusterID types.ID, tlsInfo etcdtransport.TLSInfo, describe func() (node.Self, error)) (*peerEndpoint, error) {
@@ -53,35 +50,30 @@ func newPeerEndpoint(logger *zap.Logger, clusterID types.ID, tlsInfo etcdtranspo
 		clusterID: clusterID,
 		describe:  describe,
 		client:    &http.Client{Transport: roundTripper},
+		clusterIDHeader: connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				req.Header().Set("X-Etcd-Cluster-ID", clusterID.String())
+				return next(ctx, req)
+			}
+		})),
 	}, nil
 }
 
-// handler serves the description of this node, and the Raft transport behind raftHandler on every other path.
+// handler serves the PeerService of this node, and the Raft transport behind raftHandler on every other path.
 func (e *peerEndpoint) handler(raftHandler http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+nodePath, e.serve)
+	mux.Handle(raftpbconnect.NewPeerServiceHandler(e))
 	mux.Handle("/", raftHandler)
 	return mux
 }
 
-// serve describes this node in the Raft group.
-func (e *peerEndpoint) serve(w http.ResponseWriter, r *http.Request) {
+// Describe describes this node in the Raft group.
+func (e *peerEndpoint) Describe(context.Context, *connect.Request[proposalpb.DescribeRequest]) (*connect.Response[proposalpb.NodeInfo], error) {
 	self, err := e.describe()
 	if err != nil {
-		http.Error(w, "failed to describe this node", http.StatusInternalServerError)
-		return
+		return nil, connect.NewError(connect.CodeInternal, errors.New("failed to describe this node"))
 	}
-
-	body, err := proto.Marshal(&proposalpb.NodeInfo{Id: self.ID, Url: self.URL, State: nodeStatesToProto[self.State], AppliedIndex: self.AppliedIndex})
-	if err != nil {
-		http.Error(w, "failed to marshal the description of this node", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/x-protobuf")
-	if _, err := w.Write(body); err != nil {
-		e.logger.Warn("failed to send the description of this node", zap.Error(err))
-	}
+	return connect.NewResponse(&proposalpb.NodeInfo{Id: self.ID, Url: self.URL, State: nodeStatesToProto[self.State], AppliedIndex: self.AppliedIndex}), nil
 }
 
 // fetch reads the description in this Raft group of the node at peerURL, from its Raft listener.
@@ -90,44 +82,18 @@ func (e *peerEndpoint) fetch(ctx context.Context, peerURL string) (node.Self, er
 		return node.Self{}, stacktrace.NewErrorWithCode(dsserr.BadRequest, "invalid URL %q: %v", peerURL, err)
 	}
 
-	nodeURL, err := url.JoinPath(peerURL, nodePath)
+	resp, err := raftpbconnect.NewPeerServiceClient(e.client, peerURL, e.clusterIDHeader).Describe(ctx, connect.NewRequest(&proposalpb.DescribeRequest{}))
 	if err != nil {
-		return node.Self{}, stacktrace.NewErrorWithCode(dsserr.BadRequest, "invalid URL %q: %v", peerURL, err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, nodeURL, nil)
-	if err != nil {
-		return node.Self{}, stacktrace.Propagate(err, "failed to create the request to %s", peerURL)
-	}
-	req.Header.Set("X-Etcd-Cluster-ID", e.clusterID.String())
-
-	resp, err := e.client.Do(req)
-	if err != nil {
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			return node.Self{}, stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the node at %s does not run this Raft group in this cluster", peerURL)
+		}
 		return node.Self{}, stacktrace.PropagateWithCode(err, dsserr.Unavailable, "failed to reach the node at %s", peerURL)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusPreconditionFailed:
-		return node.Self{}, stacktrace.NewErrorWithCode(dsserr.AlreadyExists, "the node at %s does not run this Raft group in this cluster", peerURL)
-	default:
-		return node.Self{}, stacktrace.NewErrorWithCode(dsserr.Unavailable, "unexpected status %d from the node at %s", resp.StatusCode, peerURL)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return node.Self{}, stacktrace.PropagateWithCode(err, dsserr.Unavailable, "failed to read the response from the node at %s", peerURL)
-	}
-	var info proposalpb.NodeInfo
-	if err := proto.Unmarshal(body, &info); err != nil {
-		return node.Self{}, stacktrace.PropagateWithCode(err, dsserr.Unavailable, "invalid response from the node at %s", peerURL)
-	}
 	return node.Self{
-		ID:           info.GetId(),
-		URL:          info.GetUrl(),
-		State:        nodeStatesFromProto[info.GetState()],
-		AppliedIndex: info.GetAppliedIndex(),
+		ID:           resp.Msg.GetId(),
+		URL:          resp.Msg.GetUrl(),
+		State:        nodeStatesFromProto[resp.Msg.GetState()],
+		AppliedIndex: resp.Msg.GetAppliedIndex(),
 	}, nil
 }
 
