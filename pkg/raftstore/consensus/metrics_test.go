@@ -226,6 +226,12 @@ func TestMetrics(t *testing.T) {
 	requireInt64Metric(t, waitingMetrics, metricLogEntries, baseAttrs, 3)
 	requireInt64Metric(t, waitingMetrics, metricProposalsPending, map[string]string{"group": group, "url": "http://node-1a", "type": "write"}, 2)
 	requireInt64Metric(t, waitingMetrics, metricProposalsPending, map[string]string{"group": group, "url": "http://node-1a", "type": "read"}, 1)
+	requireInt64Metric(t, waitingMetrics, metricURLMismatch, baseAttrs, 0)
+
+	// The URL recorded in the membership differs from the URL of this node.
+	memberURLs[nodeID] = "http://old-node-1a"
+	requireInt64Metric(t, collectMetricsByName(t, reader), metricURLMismatch, baseAttrs, 1)
+	memberURLs[nodeID] = "http://node-1a"
 	assertNoDataPoints(t, waitingMetrics,
 		metricTerm, metricCommitIndex, metricAppliedIndex, metricLeaderID, metricIsLeader, metricState,
 		metricFollowerLagEntries, metricPeerLatencySeconds, metricPeerSendSuccessTotal, metricPeerSendFailTotal,
@@ -257,7 +263,7 @@ func TestMetrics(t *testing.T) {
 		metricFollowerLagEntries, metricPeerLatencySeconds, metricPeerSendSuccessTotal, metricPeerSendFailTotal,
 	)
 
-	// 3. Leader + histograms: reports all 19 metrics including follower lag, peer stats, and duration histograms.
+	// 3. Leader + histograms: reports all metrics including follower lag, peer stats, and duration histograms.
 	stub.setStatus(raft.Status{
 		ID:        nodeID,
 		HardState: &raftpb.HardState{Term: new(uint64(5)), Commit: new(uint64(10))},

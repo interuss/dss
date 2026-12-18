@@ -27,6 +27,7 @@ const (
 	metricLeaderID                  = "raft_leader_id"
 	metricIsLeader                  = "raft_is_leader"
 	metricIsLearner                 = "raft_is_learner"
+	metricURLMismatch               = "raft_url_mismatch"
 	metricState                     = "raft_state"
 	metricSnapshotIndex             = "raft_snapshot_index"
 	metricLogEntries                = "raft_log_entries"
@@ -80,7 +81,7 @@ func newMetrics(
 	gauges := map[string]metric.Int64ObservableGauge{}
 	for _, name := range []string{
 		metricTerm, metricCommitIndex, metricAppliedIndex, metricLeaderID, metricIsLeader, metricIsLearner, metricState,
-		metricSnapshotIndex, metricLogEntries, metricProposalsPending, metricFollowerLagEntries,
+		metricSnapshotIndex, metricLogEntries, metricProposalsPending, metricFollowerLagEntries, metricURLMismatch,
 	} {
 		gauges[name], err = meter.Int64ObservableGauge(name)
 		if err != nil {
@@ -140,6 +141,12 @@ func newMetrics(
 
 		o.ObserveInt64(gauges[metricProposalsPending], int64(tracker.PendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "write"))...))
 		o.ObserveInt64(gauges[metricProposalsPending], int64(readTracker.PendingCount()), metric.WithAttributes(m.attributes(attribute.String("type", "read"))...))
+
+		urlMismatch := int64(0)
+		if recordedURL := memberURL(nodeID); recordedURL != "" && recordedURL != nodeURL {
+			urlMismatch = 1
+		}
+		o.ObserveInt64(gauges[metricURLMismatch], urlMismatch, attrs)
 
 		raftNode := nodeState.RaftNode()
 		if raftNode == nil {
