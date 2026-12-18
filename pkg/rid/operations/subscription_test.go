@@ -530,3 +530,58 @@ func TestInsertTooManySubscription(t *testing.T) {
 	require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
 	require.Nil(t, ret)
 }
+
+func TestUpdateSubscriptionCountLimit(t *testing.T) {
+	cellA := s2.CellID(12494535901059219456)
+	cellB := s2.CellID(12494535832339742720)
+
+	insert := func(t *testing.T, ctx context.Context, repo repos.Repository, cells s2.CellUnion) *ridmodels.Subscription {
+		sub, err := insertSubscription(ctx, repo, &ridmodels.Subscription{
+			ID:        dssmodels.ID(uuid.New().String()),
+			Owner:     dssmodels.Owner("bob"),
+			StartTime: &startTime,
+			EndTime:   &endTime,
+			Cells:     cells,
+		})
+		require.NoError(t, err)
+		return sub
+	}
+
+	t.Run("update-own-subscription-at-limit", func(t *testing.T) {
+		ctx := newTestContext()
+		repo := newFakeSubscriptionRepo()
+		var sub *ridmodels.Subscription
+		for range maxSubscriptionsPerArea {
+			sub = insert(t, ctx, repo, s2.CellUnion{cellA})
+		}
+
+		_, err := updateSubscription(ctx, repo, sub)
+		require.NoError(t, err)
+	})
+
+	t.Run("move-to-full-area", func(t *testing.T) {
+		ctx := newTestContext()
+		repo := newFakeSubscriptionRepo()
+		for range maxSubscriptionsPerArea {
+			insert(t, ctx, repo, s2.CellUnion{cellA})
+		}
+		sub := insert(t, ctx, repo, s2.CellUnion{cellB})
+
+		sub.Cells = s2.CellUnion{cellA}
+		_, err := updateSubscription(ctx, repo, sub)
+		require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
+	})
+
+	t.Run("extend-to-full-area", func(t *testing.T) {
+		ctx := newTestContext()
+		repo := newFakeSubscriptionRepo()
+		for range maxSubscriptionsPerArea {
+			insert(t, ctx, repo, s2.CellUnion{cellA})
+		}
+		sub := insert(t, ctx, repo, s2.CellUnion{cellB})
+
+		sub.Cells = s2.CellUnion{cellB, cellA}
+		_, err := updateSubscription(ctx, repo, sub)
+		require.Equal(t, dsserr.Exhausted, stacktrace.GetCode(err))
+	})
+}
