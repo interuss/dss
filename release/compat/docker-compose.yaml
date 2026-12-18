@@ -89,10 +89,10 @@ services:
       retries: 10
 
   oauth:
-    image: interuss-local/dummy-oauth
-    command: -private_key_file /var/test-certs/auth2.key
+    image: interuss/monitoring:v0.40.0
+    command: sh /app/monitoring/dummy_oauth/start.sh
     healthcheck:
-      test: wget -O - 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
+      test: curl --fail 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
       interval: 5s
       timeout: 5s
       retries: 20

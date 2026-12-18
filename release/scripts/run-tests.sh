@@ -11,7 +11,6 @@ OUTPUT_DIR="$RELEASE_DIR/uss_qualifier_output"
 CACHE_DIR="$RELEASE_DIR/.templates_cache"
 
 MONITORING_IMAGE="${MONITORING_IMAGE:-interuss/monitoring:latest}"
-DUMMY_OAUTH_IMAGE="${DUMMY_OAUTH_IMAGE:-release-dummy-oauth}"
 TEST_NETWORK="dss-release-test-net"
 OAUTH_CONTAINER="dss-release-dummy-oauth"
 OAUTH_PORT=8085
@@ -45,20 +44,7 @@ for name in "${CLUSTERS[@]}"; do
     printf '  %s•%s  %-32s %s\n' "$DIM" "$RESET" "$name" "$host"
 done
 
-# === 2. Ensure dummy-oauth image exists ===
-section "Pull or build dummy-oauth image (if missing)"
-if docker image inspect "$DUMMY_OAUTH_IMAGE" >/dev/null 2>&1; then
-    ok "$DUMMY_OAUTH_IMAGE already present"
-elif docker pull "$DUMMY_OAUTH_IMAGE" >"$LOG_DIR/dummy-oauth-pull.log" 2>&1; then
-    ok "pulled $DUMMY_OAUTH_IMAGE"
-else
-    info "building from $REPO_ROOT/cmds/dummy-oauth/Dockerfile ..."
-    ( cd "$REPO_ROOT" && docker build -f cmds/dummy-oauth/Dockerfile -t "$DUMMY_OAUTH_IMAGE" . ) \
-        >"$LOG_DIR/dummy-oauth-build.log" 2>&1
-    ok "built $DUMMY_OAUTH_IMAGE"
-fi
-
-# === 3. Start test network + dummy-oauth ===
+# === 2. Start test network + dummy-oauth ===
 section "Start test network + dummy-oauth"
 docker rm -f "$OAUTH_CONTAINER" >/dev/null 2>&1 || true
 docker network create "$TEST_NETWORK" >/dev/null 2>&1 || true
@@ -67,8 +53,8 @@ ok "network $TEST_NETWORK"
 docker run -d --name "$OAUTH_CONTAINER" \
     --network "$TEST_NETWORK" \
     -p "$OAUTH_PORT:$OAUTH_PORT" \
-    "$DUMMY_OAUTH_IMAGE" \
-    -private_key_file /var/test-certs/auth2.key >/dev/null
+    "$MONITORING_IMAGE" \
+    sh /app/monitoring/dummy_oauth/start.sh >/dev/null
 
 # Wait until the token endpoint answers.
 for i in $(seq 1 30); do

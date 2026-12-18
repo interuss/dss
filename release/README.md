@@ -71,7 +71,6 @@ Steps 4 to 6 of the procedure run on an AWS EC2 instance:
     ```shell
     export IMAGE=docker.io/interuss/dss:v0.25.0
     export MONITORING_IMAGE=docker.io/interuss/monitoring:latest
-    export DUMMY_OAUTH_IMAGE=docker.io/interuss/dummy-oauth
     ```
 
 Docker is installed by the scripts if missing.
@@ -180,7 +179,7 @@ For each pair of versions A (older) to B (newer), the script starts a local stac
 
 Each pair is then validated by running the prober against both instances and the USS qualifier against the pool, from `MONITORING_IMAGE`. A pair passes only if the three runs pass.
 
-A local `dummy-oauth` image is built if it is not already present. The docker compose stack and the qualifier configuration are in [compat/](compat).
+The docker compose stack and the qualifier configuration are in [compat/](compat).
 
 Done when it prints a summary matrix in the terminal, followed by a Markdown compatibility matrix to copy into [docs/operations/upgrades.md](../docs/operations/upgrades.md) and the GitHub release notes.
 

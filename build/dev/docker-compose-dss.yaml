@@ -1,5 +1,5 @@
 # Brings up a full stand-alone DSS sandbox environment with locally-built dss
-# and dummy-oauth InterUSS images.
+# InterUSS image and dummy-oauth from the InterUSS monitoring image.
 
 # To bring up this system, see standalone_instance.md.
 
@@ -235,17 +235,14 @@ services:
     profiles: ["with-raft", "with-raft-cluster"]
 
   local-dss-dummy-oauth:
-    build:
-      context: ../..
-      dockerfile: cmds/dummy-oauth/Dockerfile
-    image: interuss-local/dummy-oauth
-    command: -private_key_file /var/test-certs/auth2.key
+    image: interuss/monitoring:v0.40.0
+    command: sh /app/monitoring/dummy_oauth/start.sh
     ports:
       - "8085:8085"
     networks:
       - dss_sandbox_default_network
     healthcheck:
-      test: wget -O - 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
+      test: curl --fail 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
       interval: 3m
       start_period: 30s
       start_interval: 5s

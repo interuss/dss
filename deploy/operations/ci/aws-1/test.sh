@@ -41,10 +41,8 @@ kubectl wait --for=condition=complete --timeout=3m job --all
 
 # Test the deployment of the DSS
 kubectl apply --force -f "$BASEDIR/test-resources.yaml"
-kubectl create secret generic -n tests dummy-oauth-certs --from-file="$BASEDIR/../../../../build/test-certs/auth2.key"
 kubectl wait -n tests --for=condition=complete --timeout=10m job.batch/uss-qualifier
 
-# dummy-oauth-certs secret is deleted with the namespace using the command below
 kubectl delete -f "$BASEDIR/test-resources.yaml"
 
 if [ -n "$DO_NOT_DESTROY" ]; then

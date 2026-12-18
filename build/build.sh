@@ -35,10 +35,7 @@ if [[ -z "${DOCKER_URL}" ]]; then
   echo "DOCKER_URL environment variable is not set; building image to interuss-local/dss..."
   docker image build . -t interuss-local/dss
 
-  echo "Building image to interuss-local/dummy-oauth..."
-  docker image build . --file cmds/dummy-oauth/Dockerfile -t interuss-local/dummy-oauth
-
-  echo "DOCKER_URL environment variable was not set; built images to interuss-local/dss and interuss-local/dummy-oauth"
+  echo "DOCKER_URL environment variable was not set; built image to interuss-local/dss"
 else
   TAG="${DOCKER_URL}/dss:${VERSION}"
 
