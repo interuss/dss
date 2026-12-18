@@ -9,6 +9,7 @@ package raftpb
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -91,7 +92,9 @@ type ConfChangeContext struct {
 	// peer_url is the URL of the node added by the config change.
 	PeerUrl string `protobuf:"bytes,2,opt,name=peer_url,json=peerUrl,proto3" json:"peer_url,omitempty"`
 	// auto_promote is set when the node is added as a learner that promotes itself to voter once it has caught up.
-	AutoPromote   bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
+	AutoPromote bool `protobuf:"varint,3,opt,name=auto_promote,json=autoPromote,proto3" json:"auto_promote,omitempty"`
+	// timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
+	Timestamp     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -147,19 +150,27 @@ func (x *ConfChangeContext) GetAutoPromote() bool {
 	return false
 }
 
+func (x *ConfChangeContext) GetTimestamp() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Timestamp
+	}
+	return nil
+}
+
 var File_group_proto protoreflect.FileDescriptor
 
 const file_group_proto_rawDesc = "" +
 	"\n" +
-	"\vgroup.proto\x12\x17dss.raftstore.consensus\"`\n" +
+	"\vgroup.proto\x12\x17dss.raftstore.consensus\x1a\x1fgoogle/protobuf/timestamp.proto\"`\n" +
 	"\x06Member\x12\x19\n" +
 	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\x12\x18\n" +
 	"\alearner\x18\x02 \x01(\bR\alearner\x12!\n" +
-	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\"a\n" +
+	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\"\x9b\x01\n" +
 	"\x11ConfChangeContext\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bpeer_url\x18\x02 \x01(\tR\apeerUrl\x12!\n" +
-	"\fauto_promote\x18\x03 \x01(\bR\vautoPromoteB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\x128\n" +
+	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestampB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_group_proto_rawDescOnce sync.Once
@@ -175,15 +186,17 @@ func file_group_proto_rawDescGZIP() []byte {
 
 var file_group_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_group_proto_goTypes = []any{
-	(*Member)(nil),            // 0: dss.raftstore.consensus.Member
-	(*ConfChangeContext)(nil), // 1: dss.raftstore.consensus.ConfChangeContext
+	(*Member)(nil),                // 0: dss.raftstore.consensus.Member
+	(*ConfChangeContext)(nil),     // 1: dss.raftstore.consensus.ConfChangeContext
+	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
 }
 var file_group_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: dss.raftstore.consensus.ConfChangeContext.timestamp:type_name -> google.protobuf.Timestamp
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_group_proto_init() }

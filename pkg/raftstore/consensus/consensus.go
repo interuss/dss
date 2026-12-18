@@ -24,6 +24,7 @@ import (
 	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Consensus struct {
@@ -543,9 +544,8 @@ func (c *Consensus) readyNode(ctx context.Context) (raft.Node, error) {
 
 // proposeConfChange proposes a single membership change and blocks until it is applied or ctx is cancelled.
 // Note that Raft only allows one config change in flight: a change proposed while another one is pending
-// is silently dropped by the leader, in which case this blocks until ctx is cancelled.
-// The changes proposed by this node are queued, so that they do not drop each other. A change proposed by
-// another node, or right after a leader election, can still be dropped.
+// is silently dropped by the leader, so the change is proposed again until it is applied (see retry).
+// The changes proposed by this node are queued, so that they do not drop each other.
 func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfChangeSingle, cctx confChangeContext) error {
 	select {
 	case c.confChangeC <- struct{}{}:
@@ -565,8 +565,9 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 	}
 
 	cctx.ID = uuid.New().String()
+	cctx.Timestamp = time.Now().UTC()
 
-	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote})
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote, Timestamp: timestamppb.New(cctx.Timestamp)})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to marshal config change context")
 	}
@@ -578,21 +579,18 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 
 	applied := c.tracker.Track(cctx.ID)
 
-	err = raftNode.ProposeConfChange(ctx, cc)
+	res, err := c.retry[proposal.Result](ctx, cctx.ID, func() error {
+		if err := raftNode.ProposeConfChange(ctx, cc); err != nil {
+			return stacktrace.Propagate(err, "failed to propose config change to Raft")
+		}
+		return nil
+	}, applied)
 	if err != nil {
 		c.tracker.Untrack(cctx.ID, proposal.Result{Error: err})
-		return stacktrace.Propagate(err, "failed to propose config change to Raft")
+		return err
 	}
-
 	// proposal.Result.Result is always nil for config changes (see applyConfigChangeV2), so we only check the error.
-	select {
-	case res := <-applied:
-		return res.Error
-
-	case <-ctx.Done():
-		c.tracker.Untrack(cctx.ID, proposal.Result{Error: ctx.Err()})
-		return ctx.Err()
-	}
+	return res.Error
 }
 
 // Process implements the rafthttp.Raft interface.

@@ -132,7 +132,7 @@ func bootstrapCluster(t *testing.T, leader *testNode, followers ...*testNode) {
 	}
 }
 
-func startTestCluster(t *testing.T, count int, snapshotInterval uint64) []*testNode {
+func startTestCluster(t *testing.T, count int, snapshotInterval uint64) []*testNode { //nolint:unparam
 	t.Helper()
 	require.Positive(t, count)
 
