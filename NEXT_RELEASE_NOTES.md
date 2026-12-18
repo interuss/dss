@@ -60,6 +60,7 @@ The release notes should contain at least the following sections:
 
 * Volumes defined with circles now have the same area limits as volumes defined with polygons (2500 km²).
 * Grafana version deployed by Tanka and Helm has been upgraded to version 13.3. Please ensure your custom configuration is compatible.
+* [helm] The Grafana chart, which moved to the [grafana-community repository](https://github.com/grafana-community/helm-charts), has been upgraded to version 15.0.0 (previously 10.3.1). The Grafana container now runs with a read-only root filesystem and Helm validates the `grafana` values against the schema of the chart. Please ensure your custom configuration is compatible, see the [upgrade notes of the chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana#upgrading).
 * SCD: Operational Intents can now be created with any state.
 * SCD: Constraints results are now filtered by altitudes
 * SCD: Creating or updating a Subscription now requires an outline (polygon or circle) in its extents and returns `400` otherwise (per the OpenAPI specification).
