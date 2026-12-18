@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 
+	"connectrpc.com/connect"
+	"github.com/interuss/dss/pkg/pb/raftpb/raftpbconnect"
 	"github.com/interuss/stacktrace"
 	etcdtransport "go.etcd.io/etcd/client/pkg/v3/transport"
 	"go.etcd.io/etcd/client/pkg/v3/types"
@@ -28,6 +31,8 @@ type Listener struct {
 }
 
 var defaultListener *Listener
+
+var connectErrorWriter = connect.NewErrorWriter()
 
 // StartDefaultListener starts serving the transports of the Raft groups on addr, with mutual TLS unless tlsInfo is empty.
 // It must be called before any Raft group is created.
@@ -125,7 +130,15 @@ func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handler, err := l.route(r)
 	if err != nil {
 		// %#s formats the error on a single line, without the stack.
-		http.Error(w, fmt.Sprintf("%#s", err), http.StatusPreconditionFailed)
+		msg := fmt.Sprintf("%#s", err)
+		// A PeerService client only understands Connect errors.
+		if strings.HasPrefix(r.URL.Path, "/"+raftpbconnect.PeerServiceName+"/") {
+			if err := connectErrorWriter.Write(w, r, connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))); err != nil {
+				l.logger.Warn("failed to send the error to the peer", zap.String("path", r.URL.Path), zap.String("reason", msg), zap.Error(err))
+			}
+			return
+		}
+		http.Error(w, msg, http.StatusPreconditionFailed)
 		return
 	}
 	handler.ServeHTTP(w, r)
