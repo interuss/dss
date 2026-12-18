@@ -4,6 +4,8 @@ package dss.raftstore.consensus;
 
 option go_package = "github.com/interuss/dss/pkg/pb/raftpb";
 
+import "google/protobuf/timestamp.proto";
+
 message Member {
     string peer_url = 1;
     bool learner = 2;
@@ -20,4 +22,6 @@ message ConfChangeContext {
     string peer_url = 2;
     // auto_promote is set when the node is added as a learner that promotes itself to voter once it has caught up.
     bool auto_promote = 3;
+    // timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
+    google.protobuf.Timestamp timestamp = 4;
 }

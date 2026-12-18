@@ -15,6 +15,7 @@ import (
 	"time"
 
 	dsserr "github.com/interuss/dss/pkg/errors"
+	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/assert"
@@ -25,6 +26,7 @@ import (
 	"go.etcd.io/raft/v3/raftpb"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestConsensusSingleNodeLifecycleAndRestart(t *testing.T) {
@@ -451,6 +453,52 @@ func TestConsensusLearnerAutoPromotion(t *testing.T) {
 	next := addLearner(true)
 	requireRole(t, nodes, next.ID, false)
 	requireRole(t, nodes, auto.ID, true)
+}
+
+func TestConsensusConfChangeRetry(t *testing.T) {
+	nodes := startTestCluster(t, 3, defaultTestSnapshotInterval)
+	n1, n2, n3 := nodes[0], nodes[1], nodes[2]
+
+	addLearner := func() node.Info {
+		t.Helper()
+		n := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+		added, err := n1.consensus.AddNode(t.Context(), n.url, true, false)
+		require.NoError(t, err)
+		n.waitReady(t)
+		nodes = append(nodes, n)
+		return added
+	}
+	a, b, dup := addLearner(), addLearner(), addLearner()
+
+	// Changes proposed concurrently by different nodes are all applied, the dropped ones being proposed again.
+	ctx, cancel := context.WithTimeout(t.Context(), testReadyTimeout)
+	defer cancel()
+	errC := make(chan error, 2)
+	go func() { errC <- n2.consensus.Promote(ctx, a.ID) }()
+	go func() { errC <- n3.consensus.Promote(ctx, b.ID) }()
+	require.NoError(t, <-errC)
+	require.NoError(t, <-errC)
+	requireRole(t, nodes, a.ID, false)
+	requireRole(t, nodes, b.ID, false)
+
+	// A copy of a config change committed after another change is not applied again.
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: "promote-dup", Timestamp: timestamppb.New(time.Now().UTC())})
+	require.NoError(t, err)
+	promote := &raftpb.ConfChangeV2{
+		Changes: []*raftpb.ConfChangeSingle{{Type: raftpb.ConfChangeAddNode.Enum(), NodeId: new(dup.ID)}},
+		Context: ctxBuf,
+	}
+	raftNode := n1.consensus.node.RaftNode()
+	n1.put(t, "before-promotion", "ok")
+	require.NoError(t, raftNode.ProposeConfChange(t.Context(), promote))
+	requireRole(t, nodes, dup.ID, false)
+	require.NoError(t, n1.consensus.Demote(t.Context(), dup.ID))
+	n1.put(t, "after-demotion", "ok")
+	require.NoError(t, raftNode.ProposeConfChange(t.Context(), promote))
+	n1.put(t, "after-copy", "ok")
+	members, err := n1.consensus.Members()
+	require.NoError(t, err)
+	assert.True(t, members.Nodes[dup.ID].Learner)
 }
 
 func TestConsensusProcessWhenStoppedOrRemoved(t *testing.T) {
