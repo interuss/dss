@@ -20,7 +20,7 @@ To pool a set of DSS instances with the Raft store:
    the Raft groups with its own nodes; whenever a new node joins the pool, an
    existing node adds it.
 4. [Managing the pool](#managing-the-pool): the day-2 operations on the
-   pool: adding, promoting, demoting, removing and replacing nodes.
+   pool: adding, promoting, demoting, removing, updating and replacing nodes.
 
 ## Prerequisites
 
@@ -460,6 +460,27 @@ Properties of a removal:
 
 Verify the removal with `dssctl raft list`: the node is gone from the members
 and its ID is in the list of removed IDs.
+
+### Changing the URL of a node
+
+To move a node to a new `ENDPOINT`:
+
+1. Deploy the node with its new `ENDPOINT` as `--raft_peer_url`, keeping its
+   `raft-data` persistent volume, so that it keeps its identity.
+
+1. The node updates its URL by itself once it has
+   restarted and knows the leader of each group.
+
+!!! check
+    `dssctl raft list` shows the new URL of the node in the three groups, and
+    `raft_url_mismatch` is 0 for this node (see
+    [monitoring](../../operations/monitoring.md)).
+
+Until the update is applied, the other members still use the previous URL of
+the node: it keeps receiving the log, but not snapshots. If the update is
+rejected, for instance because the new URL is already used by another member,
+the node logs an error and `raft_url_mismatch` stays at 1: restart it with a
+valid `ENDPOINT`.
 
 ### Replacing a node
 

@@ -106,6 +106,10 @@ func (t *Transport) AddPeer(id uint64, peerURL string) {
 	t.transport.AddPeer(types.ID(id), []string{peerURL})
 }
 
+func (t *Transport) UpdatePeer(id uint64, peerURL string) {
+	t.transport.UpdatePeer(types.ID(id), []string{peerURL})
+}
+
 func (t *Transport) RemovePeer(id uint64) {
 	t.transport.RemovePeer(types.ID(id))
 }
