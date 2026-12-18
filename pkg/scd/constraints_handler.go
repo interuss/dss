@@ -211,8 +211,13 @@ func (a *Server) QueryConstraintReferences(ctx context.Context, req *restapi.Que
 
 	response, err := dssstore.TransactWithResult[repos.Repository, *restapi.QueryConstraintReferencesResponse](ctx, a.Store, payload)
 	if err != nil {
+		err = stacktrace.Propagate(err, "Could not query constraints")
+		if stacktrace.GetCode(err) == dsserr.TooManyResults {
+			return restapi.QueryConstraintReferencesResponseSet{Response400: &restapi.ErrorResponse{
+				Message: dsserr.Handle(ctx, err)}}
+		}
 		return restapi.QueryConstraintReferencesResponseSet{Response500: &api.InternalServerErrorBody{
-			ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Got an unexpected error"))}}
+			ErrorMessage: *dsserr.Handle(ctx, err)}}
 	}
 
 	return restapi.QueryConstraintReferencesResponseSet{Response200: response}
