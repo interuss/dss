@@ -97,7 +97,7 @@ hygiene-tests: check-hygiene
 
 # This mirrors the infra-hygiene-tests continuous integration workflow job (.github/workflows/ci.yml)
 .PHONY: hygiene-infrastructure-tests
-hygiene-infrastructure-tests: terraform-lint evaluate-helm evaluate-tanka
+hygiene-infrastructure-tests: terraform-lint evaluate-helm evaluate-tanka check-tanka-dependencies
 
 # --- Targets to autogenerate Go code for OpenAPI-defined interfaces ---
 .PHONY: apis
@@ -264,6 +264,11 @@ evaluate-helm:
 evaluate-tanka:
 	docker container run --rm -v $(CURDIR)/deploy/services/tanka:/deploy/services/tanka grafana/tanka:0.40.2 show --dangerous-allow-redirect /deploy/services/tanka/examples/minimum
 	docker container run --rm -v $(CURDIR)/deploy/services/tanka:/deploy/services/tanka grafana/tanka:0.40.2 show --dangerous-allow-redirect /deploy/services/tanka/examples/schema_manager
+
+# Check that the Tanka images are the same as the Helm chart ones
+.PHONY: check-tanka-dependencies
+check-tanka-dependencies:
+	test/tanka/check_dependencies.sh
 
 # This reproduces the entire continuous integration workflow (.github/workflows/ci.yml)
 .PHONY: presubmit

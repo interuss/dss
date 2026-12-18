@@ -18,6 +18,8 @@ Before a pull request can be merged into the master branch, it must pass all aut
 
 ### Evaluate tanka (`make evaluate-tanka`)
 
+### Check Tanka dependencies (`make check-tanka-dependencies`)
+
 ### Evaluate Helm (`make evaluate-helm`)
 
 ## DSS tests (`make check-dss`)

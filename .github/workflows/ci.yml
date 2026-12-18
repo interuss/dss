@@ -65,6 +65,8 @@ jobs:
       run: make terraform-lint
     - name: Lint and render Tanka
       run: make evaluate-tanka
+    - name: Check Tanka dependencies
+      run: make check-tanka-dependencies
     - name: Lint and render Helm
       run: make evaluate-helm
 
