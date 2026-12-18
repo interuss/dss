@@ -15,7 +15,7 @@ dependencies:
     condition: yugabyte.enabled
   - name: prometheus
     repository: https://prometheus-community.github.io/helm-charts
-    version: 27.51.0
+    version: 29.49.0
     condition: monitoring.enabled
   - name: grafana
     repository: https://grafana.github.io/helm-charts

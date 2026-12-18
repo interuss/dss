@@ -141,6 +141,8 @@ prometheus:
   kube-state-metrics:
     enabled: false
 
+  scrapeConfigs: null
+
   alertmanager:
     enabled: false
     persistence:
