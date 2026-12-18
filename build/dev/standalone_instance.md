@@ -18,7 +18,7 @@ sandbox environment consisting of:
     * Validate access tokens with [the auth2.pem public
       key](../test-certs/auth2.pem)
     * Expect access tokens to specify an `aud` of `localhost`
-* A [Dummy OAuth server](../../cmds/dummy-oauth) exposing an endpoint at
+* A [Dummy OAuth server](https://github.com/interuss/monitoring/tree/main/monitoring/dummy_oauth) exposing an endpoint at
   http://localhost:8085/token externally to generate dummy JWT access tokens
   that validate against [the auth2.pem public key](../test-certs/auth2.pem)
 

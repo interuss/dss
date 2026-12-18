@@ -33,7 +33,7 @@ To disable key caching entirely, set `jwks_key_ttl` to `0`.
 For local development, the repository includes a pre-configured key pair in [`build/test-certs`](https://github.com/interuss/dss/blob/master/build/test-certs):
 
 * `auth2.pem`: Passed to `public_key_files`
-* `auth2.key`: Used by [dummy-oauth](https://github.com/interuss/dss/blob/master/cmds/dummy-oauth) to sign test tokens
+* `auth2.key`: Used by [dummy-oauth](https://github.com/interuss/monitoring/tree/main/monitoring/dummy_oauth) to sign test tokens
 
 dummy-oauth also publishes the public key of `auth2.key` as a [JWKS](#jwks-endpoint) at `/.well-known/jwks.json`.
 
