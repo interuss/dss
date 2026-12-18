@@ -27,7 +27,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	_, err = src.SetEvictionConfig(ctx, config)
 	require.NoError(t, err)
 
-	data, err := src.GetSnapshot()
+	data, err := src.GetSnapshot()()
 	require.NoError(t, err)
 
 	dst := setUpStore(t)
@@ -62,7 +62,7 @@ func TestRestoreFromSnapshotReplacesState(t *testing.T) {
 	src := setUpStore(t)
 	_, err := src.InsertISA(ctx, serviceArea)
 	require.NoError(t, err)
-	data, err := src.GetSnapshot()
+	data, err := src.GetSnapshot()()
 	require.NoError(t, err)
 
 	dst := setUpStore(t)
@@ -114,7 +114,7 @@ func TestSnapshotPreservesAltitudes(t *testing.T) {
 			_, err = src.InsertSubscription(ctx, &sub)
 			require.NoError(t, err)
 
-			snap, err := src.GetSnapshot()
+			snap, err := src.GetSnapshot()()
 			require.NoError(t, err)
 			dst := setUpStore(t)
 			require.NoError(t, dst.RestoreFromSnapshot(encodeDecode(t, snap)))

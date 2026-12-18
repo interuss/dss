@@ -36,6 +36,17 @@ type state struct {
 	EvictionDisabled bool
 }
 
+// clone returns a copy of s with independent tables, whose records are shared.
+func (s state) clone() state {
+	return state{
+		ISAs:             s.ISAs.Clone(),
+		Subscriptions:    s.Subscriptions.Clone(),
+		EvictionConfig:   utils.ClonePtr(s.EvictionConfig),
+		LastEviction:     s.LastEviction,
+		EvictionDisabled: s.EvictionDisabled,
+	}
+}
+
 // isaRecord is the in-memory representation of an ISA. It intentionally
 // stores only primitive fields: the model's Version is never persisted, it is
 // derived from UpdatedAt on read.

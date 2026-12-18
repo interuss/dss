@@ -191,7 +191,7 @@ func (n *testNode) shutdown(ctx context.Context) error {
 	return n.shutdownErr
 }
 
-func (n *testNode) snapshot() (*proposalpb.Snapshot, error) {
+func (n *testNode) snapshot() func() (*proposalpb.Snapshot, error) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 
@@ -202,11 +202,13 @@ func (n *testNode) snapshot() (*proposalpb.Snapshot, error) {
 			PublicEndpoint: v,
 		})
 	}
-	return &proposalpb.Snapshot{
-		AppSnapshot: &proposalpb.Snapshot_AuxSnapshot{
-			AuxSnapshot: &auxsnapshotpb.Snapshot{Participants: participants},
-		},
-	}, nil
+	return func() (*proposalpb.Snapshot, error) {
+		return &proposalpb.Snapshot{
+			AppSnapshot: &proposalpb.Snapshot_AuxSnapshot{
+				AuxSnapshot: &auxsnapshotpb.Snapshot{Participants: participants},
+			},
+		}, nil
+	}
 }
 
 func (n *testNode) consumeCommits(ctx context.Context, commitC <-chan proposal.EntryCommit) {

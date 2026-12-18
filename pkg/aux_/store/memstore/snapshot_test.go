@@ -24,7 +24,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	ts := time.Now().UTC()
 	require.NoError(t, src.RecordHeartbeat(ctx, auxmodels.Heartbeat{Locality: "dss-1", Source: "source-1", Timestamp: &ts, Reporter: "uss-1"}))
 
-	data, err := src.GetSnapshot()
+	data, err := src.GetSnapshot()()
 	require.NoError(t, err)
 
 	dst := newRepo()
@@ -44,7 +44,7 @@ func TestRestoreFromSnapshotReplacesState(t *testing.T) {
 	ctx = timestamp.NewContext(ctx, fakeClock.Now())
 	src := newRepo()
 	require.NoError(t, src.SaveOwnMetadata(ctx, "dss-1", "https://example.com"))
-	data, err := src.GetSnapshot()
+	data, err := src.GetSnapshot()()
 	require.NoError(t, err)
 
 	dst := newRepo()
