@@ -49,6 +49,10 @@ const (
 	// PreconditionFailed is used when a precondition for an operation is not met
 	// (e.g., a USS marked as Down attempting a disallowed operational intent mutation).
 	PreconditionFailed
+
+	// TooManyResults is used when a search matches more than the maximum
+	// number of results it may return. See models.MaxResultLimit.
+	TooManyResults
 )
 
 func init() {

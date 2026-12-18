@@ -61,15 +61,12 @@ func (a *Server) CreateSubscription(ctx context.Context, req *restapi.CreateSubs
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not put subscription")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
-		if errors.Is(err, dssmodels.ErrTooManyResults) {
-			return restapi.CreateSubscriptionResponseSet{Response400: errResp}
-		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.CreateSubscriptionResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
 		case dsserr.AlreadyExists, dsserr.VersionMismatch:
 			return restapi.CreateSubscriptionResponseSet{Response409: errResp}
-		case dsserr.BadRequest, dsserr.NotFound:
+		case dsserr.BadRequest, dsserr.NotFound, dsserr.TooManyResults:
 			return restapi.CreateSubscriptionResponseSet{Response400: errResp}
 		default:
 			return restapi.CreateSubscriptionResponseSet{Response500: &api.InternalServerErrorBody{
@@ -104,15 +101,12 @@ func (a *Server) UpdateSubscription(ctx context.Context, req *restapi.UpdateSubs
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not put subscription")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
-		if errors.Is(err, dssmodels.ErrTooManyResults) {
-			return restapi.UpdateSubscriptionResponseSet{Response400: errResp}
-		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.UpdateSubscriptionResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
 		case dsserr.AlreadyExists, dsserr.VersionMismatch:
 			return restapi.UpdateSubscriptionResponseSet{Response409: errResp}
-		case dsserr.BadRequest, dsserr.NotFound:
+		case dsserr.BadRequest, dsserr.NotFound, dsserr.TooManyResults:
 			return restapi.UpdateSubscriptionResponseSet{Response400: errResp}
 		default:
 			return restapi.UpdateSubscriptionResponseSet{Response500: &api.InternalServerErrorBody{
@@ -201,11 +195,8 @@ func (a *Server) QuerySubscriptions(ctx context.Context, req *restapi.QuerySubsc
 	if err != nil {
 
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
-		if errors.Is(err, dssmodels.ErrTooManyResults) {
-			return restapi.QuerySubscriptionsResponseSet{Response400: errResp}
-		}
 		switch stacktrace.GetCode(err) {
-		case dsserr.BadRequest:
+		case dsserr.BadRequest, dsserr.TooManyResults:
 			return restapi.QuerySubscriptionsResponseSet{Response400: errResp}
 		case dsserr.PermissionDenied:
 			return restapi.QuerySubscriptionsResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}

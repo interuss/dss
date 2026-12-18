@@ -279,7 +279,7 @@ func (s *Server) SearchIdentificationServiceAreas(ctx context.Context, req *rest
 	isas, err := repo.SearchISAs(ctx, cu, &earliestOrNow, latest)
 	if err != nil {
 		err = stacktrace.Propagate(err, "Unable to search ISAs")
-		if stacktrace.GetCode(err) == dsserr.BadRequest || errors.Is(err, dssmodels.ErrTooManyResults) {
+		if code := stacktrace.GetCode(err); code == dsserr.BadRequest || code == dsserr.TooManyResults {
 			return restapi.SearchIdentificationServiceAreasResponseSet{Response400: &restapi.ErrorResponse{
 				Message: dsserr.Handle(ctx, err)}}
 		}

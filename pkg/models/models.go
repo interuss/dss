@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	dsserr "github.com/interuss/dss/pkg/errors"
 	"github.com/interuss/stacktrace"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -57,8 +58,8 @@ const (
 )
 
 // ErrTooManyResults is returned by a search matching more than MaxResultLimit
-// entries. It carries no error code: the caller chooses how to report it.
-var ErrTooManyResults = stacktrace.NewError("More than %d results match", MaxResultLimit)
+// entries. It carries the dsserr.TooManyResults code, which handlers map to 400.
+var ErrTooManyResults = stacktrace.NewErrorWithCode(dsserr.TooManyResults, "More than %d results match", MaxResultLimit)
 
 // PgUUID converts an ID to a pgtype.UUID.
 // If the ID this is called on is nil, nil will be returned

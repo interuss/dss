@@ -97,7 +97,7 @@ func (s *Server) SearchSubscriptions(ctx context.Context, req *restapi.SearchSub
 	subscriptions, err := repo.SearchSubscriptionsByOwner(ctx, cu, dssmodels.Owner(*req.Auth.ClientID))
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not search Subscriptions")
-		if stacktrace.GetCode(err) == dsserr.BadRequest || errors.Is(err, dssmodels.ErrTooManyResults) {
+		if code := stacktrace.GetCode(err); code == dsserr.BadRequest || code == dsserr.TooManyResults {
 			return restapi.SearchSubscriptionsResponseSet{Response400: &restapi.ErrorResponse{
 				Message: dsserr.Handle(ctx, err)}}
 		}
@@ -184,13 +184,10 @@ func (s *Server) CreateSubscription(ctx context.Context, req *restapi.CreateSubs
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not insert Subscription")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
-		if errors.Is(err, dssmodels.ErrTooManyResults) {
-			return restapi.CreateSubscriptionResponseSet{Response400: errResp}
-		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.AlreadyExists:
 			return restapi.CreateSubscriptionResponseSet{Response409: errResp}
-		case dsserr.BadRequest:
+		case dsserr.BadRequest, dsserr.TooManyResults:
 			return restapi.CreateSubscriptionResponseSet{Response400: errResp}
 		case dsserr.Exhausted:
 			return restapi.CreateSubscriptionResponseSet{Response429: errResp}
@@ -258,15 +255,12 @@ func (s *Server) UpdateSubscription(ctx context.Context, req *restapi.UpdateSubs
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not update Subscription")
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}
-		if errors.Is(err, dssmodels.ErrTooManyResults) {
-			return restapi.UpdateSubscriptionResponseSet{Response400: errResp}
-		}
 		switch stacktrace.GetCode(err) {
 		case dsserr.PermissionDenied:
 			return restapi.UpdateSubscriptionResponseSet{Response403: &api.ClientErrorBody{Message: errResp.Message}}
 		case dsserr.VersionMismatch:
 			return restapi.UpdateSubscriptionResponseSet{Response409: errResp}
-		case dsserr.BadRequest, dsserr.NotFound:
+		case dsserr.BadRequest, dsserr.NotFound, dsserr.TooManyResults:
 			return restapi.UpdateSubscriptionResponseSet{Response400: errResp}
 		case dsserr.Exhausted:
 			return restapi.UpdateSubscriptionResponseSet{Response429: errResp}
