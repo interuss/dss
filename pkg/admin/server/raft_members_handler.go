@@ -99,7 +99,11 @@ func (s *Server) CreateRaftGroupMember(ctx context.Context, req *restapi.CreateR
 			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
 	}
 
-	added, err := group.AddNode(ctx, req.Body.Url, req.Body.Learner == nil || *req.Body.Learner, req.Body.AutoPromote != nil && *req.Body.AutoPromote)
+	added, err := group.AddNode(ctx, req.Body.Url, consensus.AddNodeOptions{
+		Learner:     req.Body.Learner == nil || *req.Body.Learner,
+		AutoPromote: req.Body.AutoPromote != nil && *req.Body.AutoPromote,
+		Replace:     req.Body.Replace != nil && *req.Body.Replace,
+	})
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not add node %s to the %s raft group", req.Body.Url, req.GroupName)
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}

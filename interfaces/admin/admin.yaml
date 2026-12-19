@@ -110,6 +110,13 @@ components:
             Requires `learner`.
           type: boolean
           default: false
+        replace:
+          description: >-
+            Whether the node replaces the member of the group at the same URL, typically after the node lost its data
+            directory and restarted with a new ID. The node is added with the requested role, and removes the replaced
+            member once the group keeps at least 3 voters without it.
+          type: boolean
+          default: false
 
     CreateRaftGroupParameters:
       description: >-

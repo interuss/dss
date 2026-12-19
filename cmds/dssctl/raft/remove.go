@@ -3,6 +3,7 @@ package raft
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/interuss/dss/cmds/dssctl/raft/raftgroup"
 	"github.com/interuss/stacktrace"
@@ -61,16 +62,25 @@ func remove(cmd *cobra.Command, _ []string) error {
 }
 
 // memberID returns the ID of the member of g at url.
+// It fails if several members are at url, which happens while a member is replaced.
 func memberID(ctx context.Context, g raftgroup.Group, url string) (string, error) {
 	membership, err := g.Members(ctx)
 	if err != nil {
 		return "", err
 	}
 
+	var ids []string
 	for _, node := range membership.Nodes {
 		if node.State == stateMember && node.Url == url {
-			return node.Id, nil
+			ids = append(ids, node.Id)
 		}
 	}
-	return "", stacktrace.NewError("no member has the URL %q", url)
+	switch len(ids) {
+	case 0:
+		return "", stacktrace.NewError("no member has the URL %q", url)
+	case 1:
+		return ids[0], nil
+	default:
+		return "", stacktrace.NewError("members %s have the URL %q, select one with --node_id and --groups", strings.Join(ids, ", "), url)
+	}
 }

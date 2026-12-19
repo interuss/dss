@@ -44,6 +44,8 @@ type confChangeContext struct {
 	AutoPromote bool
 	// Timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
 	Timestamp time.Time
+	// Replaces is the ID of the member at URL that the added node replaces, 0 if none.
+	Replaces uint64
 }
 
 // consumer drives the Raft Ready loop and applies committed entries and snapshots
@@ -478,7 +480,7 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if err := proto.Unmarshal(cc.GetContext(), &pbCtx); err != nil {
 			return stacktrace.Propagate(err, "failed to unmarshal config change context")
 		}
-		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote(), Timestamp: pbCtx.GetTimestamp().AsTime()}
+		cctx = confChangeContext{ID: pbCtx.GetId(), URL: pbCtx.GetPeerUrl(), AutoPromote: pbCtx.GetAutoPromote(), Timestamp: pbCtx.GetTimestamp().AsTime(), Replaces: pbCtx.GetReplaces()}
 	}
 
 	if c.skipProposal(cctx.ID, cctx.Timestamp) {
@@ -488,7 +490,7 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 	if len(cc.GetChanges()) != 1 {
 		err = stacktrace.NewErrorWithCode(dsserr.BadRequest, "expected exactly one change, got %d", len(cc.GetChanges()))
 	} else {
-		err = c.membership.ValidateConfChange(cc.GetChanges()[0], cctx.URL, cctx.AutoPromote)
+		err = c.membership.ValidateConfChange(cc.GetChanges()[0], cctx.URL, cctx.AutoPromote, cctx.Replaces)
 	}
 	if err != nil {
 		c.logger.Warn("rejecting config change", zap.String("id", cctx.ID), zap.Error(err))
@@ -507,7 +509,7 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 		if c.membership.IsMember(change.GetNodeId()) {
 			c.membership.SetLearner(change.GetNodeId(), learner)
 		} else {
-			c.membership.AddNode(change.GetNodeId(), membership.Member{URL: cctx.URL, Learner: learner, AutoPromote: cctx.AutoPromote})
+			c.membership.AddNode(change.GetNodeId(), membership.Member{URL: cctx.URL, Learner: learner, AutoPromote: cctx.AutoPromote, Replaces: cctx.Replaces})
 		}
 
 	case raftpb.ConfChangeRemoveNode:

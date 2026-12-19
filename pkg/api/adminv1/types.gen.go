@@ -48,6 +48,9 @@ type CreateRaftGroupMemberParameters struct {
 
 	// Whether the node, added as a learner, promotes itself to voter once it has caught up with the leader. Requires `learner`.
 	AutoPromote *bool `json:"auto_promote,omitempty"`
+
+	// Whether the node replaces the member of the group at the same URL, typically after the node lost its data directory and restarted with a new ID. The node is added with the requested role, and removes the replaced member once the group keeps at least 3 voters without it.
+	Replace *bool `json:"replace,omitempty"`
 }
 
 // Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members. Used for bootstrapping a new Raft group.
