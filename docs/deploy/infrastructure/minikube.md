@@ -58,4 +58,4 @@ You can also use any other tool as needed. You can switch to the cluster's conte
 
 ## Next steps
 
-Proceed to [pooling configuration](../pooling/index.md).
+Proceed to [pooling configuration](../../coordinate/index.md).

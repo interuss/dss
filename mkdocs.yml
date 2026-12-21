@@ -70,6 +70,28 @@ plugins:
   - git-revision-date-localized: # displays last update date
       fallback_to_build_date: true
   - glightbox
+  - redirects: 
+      redirect_maps:
+        "decommissioning/depooling-crdb.md": "decommission/depooling-crdb.md"
+        "decommissioning/depooling-raft.md": "decommission/depooling-raft.md"
+        "decommissioning/depooling-yugabyte.md": "decommission/depooling-yugabyte.md"
+        "decommissioning/index.md": "decommission/index.md"
+        "decommissioning/minikube.md": "decommission/minikube.md"
+        "decommissioning/terraform.md": "decommission/terraform.md"
+        "deployment/index.md": "deploy/index.md"
+        "deployment/infrastructure/aws.md": "deploy/infrastructure/aws.md"
+        "deployment/infrastructure/google.md": "deploy/infrastructure/google.md"
+        "deployment/infrastructure/index.md": "deploy/infrastructure/index.md"
+        "deployment/infrastructure/minikube.md": "deploy/infrastructure/minikube.md"
+        "deployment/pooling/crdb.md": "coordinate/crdb.md"
+        "deployment/pooling/index.md": "coordinate/index.md"
+        "deployment/pooling/raft.md": "coordinate/raft.md"
+        "deployment/pooling/yugabyte.md": "coordinate/yugabyte.md"
+        "deployment/services/after-terraform.md": "deploy/services/after-terraform.md"
+        "deployment/services/index.md": "deploy/services/index.md"
+        "deployment/services/support.md": "deploy/services/support.md"
+        "deployment/services/to-minikube.md": "deploy/services/to-minikube.md"
+        "deployment/verification/index.md": "deploy/verification/index.md"
 
 hooks:
   - mkdocs_hooks.py

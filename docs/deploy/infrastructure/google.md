@@ -97,4 +97,4 @@ This guide will help you deploy a DSS instance to Google Cloud Platform with ter
 
 ## Next steps
 
-Proceed to [pooling configuration](../pooling/index.md).
+Proceed to [pooling configuration](../../coordinate/index.md).

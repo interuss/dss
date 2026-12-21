@@ -153,7 +153,7 @@ proposing it, and every node of the pool deletes the same entities.
 
 The cleanup is managed with the `dssctl raft evict` commands, run against any
 node of the pool as described in
-[running dssctl](../deployment/pooling/raft.md#running-dssctl).
+[running dssctl](../reference/raft-membership.md#running-dssctl).
 
 The commands act on both `rid` and `scd` groups, unless restricted with
 `--groups` (e.g. `--groups scd`), except `config set`, which ignores

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Some of these [tools](../deployment/services/index.md#prerequisites) are required to interact with monitoring services.
+Some of these [tools](../deploy/services/index.md#prerequisites) are required to interact with monitoring services.
 
 ## Grafana / Prometheus stack
 
@@ -162,7 +162,7 @@ This will also automatically enable collection by Prometheus if used.
 #### Raft store
 
 When the DSS instance runs the
-[Raft store](../deployment/pooling/raft.md), the core-service exposes
+[Raft store](../coordinate/raft.md), the core-service exposes
 additional `raft_*` metrics on the same metrics endpoint, describing the state
 of the three Raft groups (`aux`, `rid`, `scd`) of the node.
 
@@ -191,9 +191,9 @@ The metrics below are the ones worth alerting on:
 | Metric | Description | Alert criteria |
 | :--- | :--- | :--- |
 | `raft_peer_tls_handshake_failures_total{reason}` | Connections from Raft peers rejected during the TLS handshake, per node. | Sustained growth: a participant's CA is not (or no longer) trusted by the pool; the possible reasons are listed below. |
-| `raft_trusted_ca_not_after_seconds{subject, serial}` | Expiry (seconds since the Unix epoch) of each CA of the trusted bundle, per node. | A CA is close to its expiry: rotate it before it expires (see [certificates](../deployment/pooling/raft.md#certificates)). |
+| `raft_trusted_ca_not_after_seconds{subject, serial}` | Expiry (seconds since the Unix epoch) of each CA of the trusted bundle, per node. | A CA is close to its expiry: rotate it before it expires (see [certificates](../coordinate/raft.md#certificates)). |
 | `raft_is_leader{group, url}` / `raft_state{group, url, state}` | Leadership and state of each group, per node. | A group with no leader on any node, or frequent state transitions (elections). |
-| `raft_is_learner{group, url}` | Whether the node is a learner (1) or a voter (0) of each group. | A node added with `--auto-promote` that stays a learner: it is not catching up with the pool (see [adding a node](../deployment/pooling/raft.md#adding-a-node)). |
+| `raft_is_learner{group, url}` | Whether the node is a learner (1) or a voter (0) of each group. | A node added with `--auto-promote` that stays a learner: it is not catching up with the pool (see [adding a node](../reference/raft-membership.md#adding-a-node)). |
 | `raft_url_mismatch{group, url}` | Whether the URL of the node recorded in each group differs from its `--raft_peer_url` (1) or not (0). | Any 1 that persists: the other nodes still reach the node at its previous URL and cannot send it snapshots, so it gets stuck once it falls behind. |
 | `raft_follower_lag_entries{group, url, peer_url}` | Number of committed entries a follower has not received yet (commit index minus its match index), reported by the leader. | A follower that is not catching up. |
 | `raft_proposals_pending{group, url, type}` | Number of pending write (or read) proposals of the node. | A persistent backlog: the node is not keeping up with the traffic of the pool. |

@@ -4,7 +4,7 @@ local schemaManager = import '../schema-manager.libsonnet';
 local metadataBase = import '../metadata_base.libsonnet';
 
 // All VAR_* values below must be replaced with appropriate values; see
-// https://interuss.github.io/dss/dev/deployment/services/ for more information.
+// https://interuss.github.io/dss/dev/deploy/services/ for more information.
 
 local metadata = metadataBase {
   namespace: 'VAR_NAMESPACE',

@@ -1,37 +1,4 @@
-# Deploying DSS services
-
-## Prerequisites
-
-Before beginning services deployment:
-
-- Deploy appropriate [infrastructure](../infrastructure/index.md) (Kubernetes cluster is available)
-- Complete appropriate [pooling configuration](../pooling/index.md)
-- Download & install the following tools to your workstation:
-    - [Install kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) to
-      interact with kubernetes
-        - Confirm successful installation with `kubectl version --client` (should
-          succeed from any working directory).
-        - Note that kubectl can alternatively be installed via the Google Cloud SDK
-        `gcloud` shell if using Google Cloud.
-    - [Install tanka](https://tanka.dev/install)
-        - On Linux, after downloading the binary per instructions, run
-          `sudo chmod +x /usr/local/bin/tk`
-        - Confirm successful installation with `tk --version`
-    - [Install Docker](https://docs.docker.com/get-docker/).
-        - Confirm successful installation with `docker --version`
-
-## Services deployment
-
-This section describes how to deploy services for a DSS instance once the
-prerequisites have been satisfied.
-
-Depending on [infrastructure deployment](../infrastructure/index.md) method, deploy services:
-
-- [After using terraform for infrastructure deployment](./after-terraform.md)
-  (including the local Minikube deployment with Terraform)
-- [To a local Minikube cluster without Terraform](./to-minikube.md)
-
-Then, deploy any necessary [support services](./support.md).
+# DSS Docker images
 
 ## Docker images
 
@@ -86,9 +53,9 @@ To build these images locally and, optionally, push them to a docker registry:
 
 ### Access to private repository
 
-See the description of `VAR_DOCKER_IMAGE_PULL_SECRET` in TFVARS.gen.md to configure authentication when using terraform to deploy [infrastructure](../infrastructure/index.md).
+See the description of `VAR_DOCKER_IMAGE_PULL_SECRET` in TFVARS.gen.md to configure authentication when using terraform to deploy [infrastructure](../deploy/infrastructure/index.md).
 When using the helm chart directly, set `dss.imagePullSecret` to the name of the secret.
-To change it on an existing deployment, see [Modifying a deployment](../../operations/modifying-deployment.md).
+To change it on an existing deployment, see [Modifying a deployment](../operations/modifying-deployment.md).
 
 ### Verify signature of prebuilt InterUSS Docker images
 

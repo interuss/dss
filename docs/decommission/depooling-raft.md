@@ -5,26 +5,26 @@
     the procedures in this page may change.
 
 In an event that requires removing the nodes of a DSS instance from a pool
-running the [Raft store](../deployment/pooling/raft.md), the nodes must be
+running the [Raft store](../coordinate/raft.md), the nodes must be
 properly removed from the Raft groups before the resources are destroyed, to
 reduce the risks of outages.
 
 The removal of a node is a change of the membership of the pool, agreed and
 recorded by the other nodes: it is done with
-[dssctl raft remove](../deployment/pooling/raft.md#removing-a-node), from
+[dssctl raft remove](../reference/raft-membership.md#removing-a-node), from
 any member of the pool.  As with any membership change, it is done one node
 at a time, and a voter cannot be removed if a Raft group would be left with
 fewer than three voters.  Only voters count toward this minimum: the learners
 of the departing participant can always be removed.  If removing its voters
 would leave fewer than three, the other participants must first promote one
 of their learners or add a node
-([promoting and demoting a node](../deployment/pooling/raft.md#promoting-and-demoting-a-node)),
+([promoting and demoting a node](../reference/raft-membership.md#promoting-and-demoting-a-node)),
 otherwise the departing participant cannot leave the pool.
 
 ## Removing the nodes of the instance
 
 1. Check the membership of the pool from a member of another participant:
-   [dssctl raft list](../deployment/pooling/raft.md#inspecting-the-membership).
+   [dssctl raft list](../reference/raft-membership.md#inspecting-the-membership).
 
 1. For each node of the instance to leave, remove it from the pool:
 
@@ -48,7 +48,7 @@ nodes come back as new nodes, with fresh data directories and new IDs.
 
 Once the participant has no node left in the pool, the remaining participants
 should remove its CA from their pool of CAs, with the
-[`dss-certs.py` script](../deployment/pooling/raft.md#prerequisites):
+[`dss-certs.py` script](../coordinate/raft.md#prerequisites):
 
 ```shell
 ./dss-certs.py --name <NAME> --cluster-context $CLUSTER_CONTEXT --namespace $NAMESPACE remove-pool-ca --ca-serial=<CA_SERIAL>
@@ -61,7 +61,7 @@ the bundle of the pool while it still holds a node in it: dropping it before
 the last node is removed cuts the remaining nodes off from the pool, which
 the pool reads as a failure rather than as a departure.  The nodes read the
 CA bundle at startup, so they must be
-[restarted](../deployment/pooling/raft.md#restarting-the-nodes) after the
+[restarted](../coordinate/raft.md#restarting-the-nodes) after the
 secret is updated.
 
 ## Destroying the instance

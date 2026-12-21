@@ -11,7 +11,7 @@ With the Raft store, there is no separate database cluster. The core-service
 nodes of the DSS instances are the "database nodes" of the pool.  Each node is a
 member of three Raft groups (`aux`, `rid` and `scd`), each replicating the data
 of one service.  For pooling operational instructions, see
-[pooling with the Raft store](../deployment/pooling/raft.md).
+[pooling with the Raft store](../coordinate/raft.md).
 
 ## How the Raft store meets pooling requirements
 
