@@ -259,6 +259,68 @@ func (c *Client) PutRaftGroupMemberLearner(ctx context.Context, groupName RaftGr
 	return response, err
 }
 
+// Retrieve the parameters of a Raft group, as known by this DSS node
+func (c *Client) GetRaftGroupParameters(ctx context.Context, groupName RaftGroupName) (GetRaftGroupParametersResponseSet, error) {
+	var response GetRaftGroupParametersResponseSet
+
+	path := "/admin/v1/raft/groups/" + url.PathEscape(fmt.Sprint(groupName)) + "/parameters"
+
+	resp, err := c.do(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return response, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	switch resp.StatusCode {
+	case 200:
+		response.Response200 = new(RaftGroupParameters)
+		err = json.NewDecoder(resp.Body).Decode(response.Response200)
+	case 404:
+		response.Response404 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response404)
+	case 500:
+		response.Response500 = new(api.InternalServerErrorBody)
+		err = json.NewDecoder(resp.Body).Decode(response.Response500)
+	default:
+		err = fmt.Errorf("unexpected response status %s", resp.Status)
+	}
+	return response, err
+}
+
+// Replace the parameters of a Raft group
+func (c *Client) PutRaftGroupParameters(ctx context.Context, groupName RaftGroupName, body *RaftGroupParameters) (PutRaftGroupParametersResponseSet, error) {
+	var response PutRaftGroupParametersResponseSet
+
+	path := "/admin/v1/raft/groups/" + url.PathEscape(fmt.Sprint(groupName)) + "/parameters"
+
+	var requestBody any
+	if body != nil {
+		requestBody = body
+	}
+	resp, err := c.do(ctx, http.MethodPut, path, requestBody)
+	if err != nil {
+		return response, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	switch resp.StatusCode {
+	case 204:
+		response.Response204 = &api.EmptyResponseBody{}
+	case 400:
+		response.Response400 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response400)
+	case 404:
+		response.Response404 = new(ErrorResponse)
+		err = json.NewDecoder(resp.Body).Decode(response.Response404)
+	case 500:
+		response.Response500 = new(api.InternalServerErrorBody)
+		err = json.NewDecoder(resp.Body).Decode(response.Response500)
+	default:
+		err = fmt.Errorf("unexpected response status %s", resp.Status)
+	}
+	return response, err
+}
+
 // Retrieve the eviction settings of a Raft group and the last run of its cleanup jobs
 func (c *Client) GetEvictionState(ctx context.Context, groupName RaftGroupName) (GetEvictionStateResponseSet, error) {
 	var response GetEvictionStateResponseSet

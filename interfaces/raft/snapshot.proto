@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package dss.raftstore.consensus;
 
+import "google/protobuf/timestamp.proto";
 import "aux_/snapshot/snapshot.proto";
 import "group.proto";
 import "rid/snapshot/snapshot.proto";
@@ -22,6 +23,11 @@ message Snapshot {
 
     // Proposals applied within the deduplication window.
     repeated AppliedProposal applied_proposals = 6;
+
+    // Parameters of the group, the default ones when absent.
+    Parameters parameters = 7;
+    // Proposals older than dedup_floor are refused whatever the deduplication window.
+    google.protobuf.Timestamp dedup_floor = 8;
 }
 
 message AppliedProposal {

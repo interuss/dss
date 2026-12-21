@@ -22,11 +22,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// dedupWindow covers 5 min of clock drift between nodes plus 1 min of commit delay.
-// Larger values tolerate more drift but require more memory, smaller values may refuse legitimate proposals sooner.
-// Monitoring test suite allows for 5 seconds of drift, 5 minutes has been chosen to increase margin while keeping memory requirement low
-const dedupWindow = 6 * time.Minute
-
 // dedupPruneInterval is how much newestProposal must advance between two prunings of the applied proposals.
 const dedupPruneInterval = time.Second
 
@@ -72,10 +67,16 @@ type consumer struct {
 	stopC     chan struct{} // when closed, signals shutdown to the raft updates consumer goroutine
 	doneC     chan struct{} // closed when the raft updates consumer exits
 
-	// appliedProposals maps the ID of the proposals applied within dedupWindow of newestProposal to their timestamp.
+	// appliedProposals maps the ID of the proposals applied within the deduplication window of newestProposal to their timestamp.
 	appliedProposals map[string]time.Time
 	newestProposal   time.Time
 	lastPrune        time.Time
+	// dedupFloor is the timestamp before which proposals are refused whatever the deduplication window, so that the
+	// proposals pruned with a shorter window are not applied again once it is lengthened.
+	dedupFloor time.Time
+
+	// parameters are the parameters of the group, also read by Consensus.Parameters.
+	parameters atomic.Pointer[Parameters]
 
 	snapshotDoneC chan error // receives the result of the snapshot in progress, nil if none
 
@@ -125,6 +126,7 @@ func newConsumer(
 		doneC:            make(chan struct{}),
 		appliedProposals: map[string]time.Time{},
 	}
+	c.parameters.Store(&Parameters{DedupWindow: defaultDedupWindow})
 
 	snap, err := storage.Snapshot()
 	if err != nil {
@@ -141,6 +143,8 @@ func newConsumer(
 			return nil, stacktrace.Propagate(err, "failed to restore membership")
 		}
 		c.appliedProposals, c.newestProposal, c.lastPrune = initSnapshot.AppliedProposals, initSnapshot.NewestProposal, initSnapshot.NewestProposal
+		c.parameters.Store(&initSnapshot.Parameters)
+		c.dedupFloor = initSnapshot.DedupFloor
 		commitC <- proposal.EntryCommit{Snapshot: initSnapshot.AppSnapshot}
 	}
 
@@ -307,6 +311,8 @@ func (c *consumer) applySnapshot(snap *raftpb.Snapshot) error {
 		return stacktrace.Propagate(err, "failed to restore membership")
 	}
 	c.appliedProposals, c.newestProposal, c.lastPrune = env.AppliedProposals, env.NewestProposal, env.NewestProposal
+	c.parameters.Store(&env.Parameters)
+	c.dedupFloor = env.DedupFloor
 	for id := range env.AppliedProposals {
 		c.tracker.Untrack(id, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s was applied through a snapshot", id)})
 	}
@@ -356,18 +362,19 @@ func (c *consumer) publishEntries(entries []*raftpb.Entry) error {
 	index, confState := c.appliedIndex, c.confState
 	members, removed := c.membership.Clone()
 	appliedProposals := maps.Clone(c.appliedProposals)
+	parameters, dedupFloor := *c.parameters.Load(), c.dedupFloor
 	getAppSnapshot := c.getAppSnapshot()
 	doneC := make(chan error, 1)
 	c.snapshotDoneC = doneC
 	go func() {
-		doneC <- c.snapshot(start, index, confState, members, removed, appliedProposals, getAppSnapshot)
+		doneC <- c.snapshot(start, index, confState, members, removed, appliedProposals, parameters, dedupFloor, getAppSnapshot)
 	}()
 	return nil
 }
 
 // snapshot encodes and persists the snapshot at index.
-func (c *consumer) snapshot(start time.Time, index uint64, confState *raftpb.ConfState, members, removed membership.Members, appliedProposals map[string]time.Time, getAppSnapshot func() (*proposalpb.Snapshot, error)) error {
-	data, err := encodeSnapshot(members, removed, appliedProposals, getAppSnapshot)
+func (c *consumer) snapshot(start time.Time, index uint64, confState *raftpb.ConfState, members, removed membership.Members, appliedProposals map[string]time.Time, parameters Parameters, dedupFloor time.Time, getAppSnapshot func() (*proposalpb.Snapshot, error)) error {
+	data, err := encodeSnapshot(members, removed, appliedProposals, parameters, dedupFloor, getAppSnapshot)
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to encode snapshot")
 	}
@@ -406,6 +413,15 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 		return nil
 	}
 
+	if set := prop.Payload.GetConsensusPayload().GetSetParameters(); set != nil {
+		parameters := parametersFromProto(set)
+		c.dedupFloor = c.dedupThreshold()
+		c.parameters.Store(&parameters)
+		c.logger.Info("set parameters", zap.Duration("dedup_window", parameters.DedupWindow))
+		c.tracker.Untrack(prop.ID, proposal.Result{})
+		return nil
+	}
+
 	applyDoneC := make(chan proposal.Result, 1)
 	wg.Go(func() {
 		// Ensure that the tracker is cleaned up.
@@ -416,6 +432,15 @@ func (c *consumer) submitNormalEntryToStorage(data []byte, wg *sync.WaitGroup) e
 	return nil
 }
 
+// dedupThreshold returns the timestamp before which proposals are refused.
+func (c *consumer) dedupThreshold() time.Time {
+	threshold := c.newestProposal.Add(-c.parameters.Load().DedupWindow)
+	if threshold.Before(c.dedupFloor) {
+		return c.dedupFloor
+	}
+	return threshold
+}
+
 // skipProposal reports whether the proposal id at timestamp must not be applied, because it was already applied or is
 // older than the deduplication window, in which case it is untracked with an error. Otherwise it records id as applied.
 func (c *consumer) skipProposal(id string, timestamp time.Time) bool {
@@ -423,7 +448,7 @@ func (c *consumer) skipProposal(id string, timestamp time.Time) bool {
 		c.logger.Debug("skipping duplicate proposal", zap.String("proposal_id", id))
 		return true
 	}
-	if timestamp.Before(c.newestProposal.Add(-dedupWindow)) {
+	if timestamp.Before(c.dedupThreshold()) {
 		c.tracker.Untrack(id, proposal.Result{Error: stacktrace.NewErrorWithCode(dsserr.Unavailable, "proposal %s is older than the deduplication window", id)})
 		return true
 	}
@@ -433,8 +458,9 @@ func (c *consumer) skipProposal(id string, timestamp time.Time) bool {
 	}
 	if c.newestProposal.Sub(c.lastPrune) >= dedupPruneInterval {
 		c.lastPrune = c.newestProposal
+		threshold := c.dedupThreshold()
 		for id, ts := range c.appliedProposals {
-			if ts.Before(c.newestProposal.Add(-dedupWindow)) {
+			if ts.Before(threshold) {
 				delete(c.appliedProposals, id)
 			}
 		}

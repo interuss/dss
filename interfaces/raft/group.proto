@@ -4,6 +4,7 @@ package dss.raftstore.consensus;
 
 option go_package = "github.com/interuss/dss/pkg/pb/raftpb";
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
 message Member {
@@ -24,4 +25,11 @@ message ConfChangeContext {
     bool auto_promote = 3;
     // timestamp is the time of the proposal, used to deduplicate the copies of a retried config change.
     google.protobuf.Timestamp timestamp = 4;
+}
+
+// Parameters are the settings of a Raft group, shared by all its nodes.
+message Parameters {
+    // Deduplication window: a proposal is refused once its timestamp is older than this window before the newest
+    // applied proposal. Positive, the default one when absent.
+    google.protobuf.Duration dedup_window = 1;
 }
