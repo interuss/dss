@@ -30,14 +30,16 @@ version B (columns).
 
 The table always assumes a migration to the latest schema of the target version B prior to DSS version upgrade per "Rolling upgrade procedure" below.  Where this cannot be accomplished (e.g., DSS version X cannot function with the latest schema of DSS version X+1), the transition will be indicated as incompatible.
 
-| A \ B | [v0.22.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.22.0) | [v0.23.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.23.0) | [v0.24.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.24.0) | [v0.25.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.25.0) |
+| A \ B | [v0.23.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.23.0) | [v0.24.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.24.0) | [v0.25.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.25.0) | [v0.26.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.26.0) |
 |---|---|---|---|---|
-| **[v0.22.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.22.0)** | ✅ | ✅ | ✅ | ✅ |
-| **[v0.23.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.23.0)** | ⚪ | ✅ | ✅ | ✅ |
-| **[v0.24.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.24.0)** | ⚪ | ⚪ | ✅ | ✅ |
-| **[v0.25.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.25.0)** | ⚪ | ⚪ | ⚪ | ✅ |
+| **[v0.23.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.23.0)** | ✅ | ✅ | ✅ | ⚠¹ |
+| **[v0.24.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.24.0)** | ⚪ | ✅ | ✅ | ✅ |
+| **[v0.25.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.25.0)** | ⚪ | ⚪ | ✅ | ✅ |
+| **[v0.26.0](https://github.com/interuss/dss/releases/tag/interuss%2Fdss%2Fv0.26.0)** | ⚪ | ⚪ | ⚪ | ✅ |
 
 ✅ compatible · ⚠ degraded, see explanation below · ❌ incompatible · ⚪ not evaluated
+
+¹: No interuss/monitoring release is compatible with both versions, but errors observed during runs are as expected.
 
 Based on these results, InterUSS suggests that a rolling upgrade may be performed between any
 of the versions listed above.
