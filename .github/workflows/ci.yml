@@ -7,6 +7,43 @@ on:
 permissions:
   contents: read
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      dss: ${{ steps.filter.outputs.dss }}
+      db: ${{ steps.filter.outputs.db }}
+      infra: ${{ steps.filter.outputs.infra }}
+      certs: ${{ steps.filter.outputs.certs }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+      with:
+        fetch-depth: 2
+        persist-credentials: false
+    - name: Detect changed paths
+      id: filter
+      env:
+        EVENT: ${{ github.event_name }}
+      run: |
+        if [ "$EVENT" = "pull_request" ]; then
+          files=$(git diff --name-only HEAD^1 HEAD)
+        else
+          files=.github/workflows/ci.yml
+        fi
+        common='^(\.github/workflows/ci\.yml|Makefile)$'
+        while read -r name pattern; do
+          if grep -qE "$common|$pattern" <<< "$files"; then v=true; else v=false; fi
+          echo "$name=$v" >> "$GITHUB_OUTPUT"
+        done <<'EOF'
+        dss ^(cmds/|pkg/|interfaces/|build/|test/(evict|security)/|go\.(mod|sum)$|Dockerfile$)
+        db ^(cmds/|pkg/|go\.(mod|sum)$|Dockerfile$|build/db_schemas/|test/migrations/)
+        infra ^(deploy/|release/infrastructure/|test/(helm|tanka)/)
+        certs ^(deploy/operations/certificates-management/|test/certificates-management/)
+        docs ^(docs/|mkdocs|Dockerfile\.docs$|deploy/infrastructure/modules/)
+        EOF
+
   hygiene-tests:
     name: Repository hygiene
     runs-on: ubuntu-latest
@@ -48,6 +85,8 @@ jobs:
 
   infrastructure-hygiene-tests:
     name: Infrastructure hygiene tests
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     steps:
     - name: Job information
@@ -72,6 +111,8 @@ jobs:
 
   dss-tests:
     name: DSS tests
+    needs: changes
+    if: needs.changes.outputs.dss == 'true'
     runs-on: ubuntu-latest
     steps:
     # See https://github.com/golang/go/issues/75031, can be removed when fixed
@@ -124,6 +165,8 @@ jobs:
 
   dss-tests-matrix:
     name: DSS tests (${{ matrix.db }} ${{ matrix.flags }})
+    needs: changes
+    if: needs.changes.outputs.dss == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -203,6 +246,8 @@ jobs:
 
   check-docs:
     name: Documentation build and validation
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
     - name: Job information
@@ -222,6 +267,8 @@ jobs:
 
   certificates-management-tests:
     name: Certificate management tests
+    needs: changes
+    if: needs.changes.outputs.certs == 'true'
     runs-on: ubuntu-latest
     steps:
     - name: Job information
@@ -242,6 +289,8 @@ jobs:
 
   db-tests:
     name: Database tests
+    needs: changes
+    if: needs.changes.outputs.db == 'true'
     runs-on: ubuntu-latest
     steps:
     - name: Job information
