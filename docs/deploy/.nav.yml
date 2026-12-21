@@ -1,5 +1,0 @@
-nav:
-  - "Overview": index.md
-  - "Infrastructure": infrastructure/
-  - "Services": services/
-  - "Verification": verification/

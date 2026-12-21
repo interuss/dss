@@ -1,4 +1,4 @@
-# Raft store pool membership
+# Raftstore pool membership
 
 ## Managing the pool
 

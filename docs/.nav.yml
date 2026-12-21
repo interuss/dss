@@ -1,7 +1,11 @@
 nav:
   - "Getting Started": index.md
-  - "Deploy a DSS instance": deploy/
-  - "Coordinate a pool": coordinate/
+  - "Deploy a DSS instance":
+      - "Overview": deploy/index.md
+      - "Infrastructure": deploy/infrastructure/
+      - "Pooling": coordinate/
+      - "Services": deploy/services/
+      - "Verification": deploy/verification/
   - "Operate a DSS instance": operations/
   - "Decommission a DSS instance": decommission/
   - "Background": background/

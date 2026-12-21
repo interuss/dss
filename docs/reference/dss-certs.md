@@ -20,7 +20,7 @@ To run the script, just run `./dss-certs.py`. The python script don't require an
       `--cluster-context`, `--namespace`, `--nodes-public-address` and
       `--nodes-count` already set, e.g. `./dss-certs.sh init`.
 
-    The [deployment](../coordinate/yugabyte.md#deployment-into-a-yugabytedb-pool) instructions below use
+    The [deployment](../coordinate/yugabyte.md#deployment-into-a-yugabytedb-pool) instructions use
     `./dss-certs.sh`. Without Terraform, use `./dss-certs.py` with the
     [common parameters](#common-parameters) instead.
 
