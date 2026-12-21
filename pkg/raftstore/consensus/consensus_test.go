@@ -17,6 +17,7 @@ import (
 	dsserr "github.com/interuss/dss/pkg/errors"
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
+	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -497,7 +498,11 @@ func TestConsensusConfChangeRetry(t *testing.T) {
 	}
 	raftNode := n1.consensus.node.RaftNode()
 	n1.put(t, "before-promotion", "ok")
-	require.NoError(t, raftNode.ProposeConfChange(t.Context(), promote))
+	res, err := n1.consensus.retry[proposal.Result](t.Context(), "promote-dup", func() error {
+		return raftNode.ProposeConfChange(t.Context(), promote)
+	}, n1.consensus.tracker.Track("promote-dup"))
+	require.NoError(t, err)
+	require.NoError(t, res.Error)
 	requireRole(t, nodes, dup.ID, false)
 	require.NoError(t, n1.consensus.Demote(t.Context(), dup.ID))
 	n1.put(t, "after-demotion", "ok")
