@@ -195,6 +195,44 @@ func (g *RaftGroup) SetLearner(ctx context.Context, nodeID string, learner bool)
 	}
 }
 
+// Parameters returns the parameters of the group.
+func (g *RaftGroup) Parameters(ctx context.Context) (*restapi.RaftGroupParameters, error) {
+	resp, err := g.client.GetRaftGroupParameters(ctx, g.name)
+	if err != nil {
+		return nil, stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
+	}
+	switch {
+	case resp.Response200 != nil:
+		return resp.Response200, nil
+	case resp.Response404 != nil:
+		return nil, responseError(http.StatusNotFound, resp.Response404.Message)
+	case resp.Response500 != nil:
+		return nil, responseError(http.StatusInternalServerError, &resp.Response500.ErrorMessage)
+	default:
+		return nil, stacktrace.NewError("no response received from the admin API")
+	}
+}
+
+// SetParameters replaces the parameters of the group.
+func (g *RaftGroup) SetParameters(ctx context.Context, parameters *restapi.RaftGroupParameters) error {
+	resp, err := g.client.PutRaftGroupParameters(ctx, g.name, parameters)
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
+	}
+	switch {
+	case resp.Response204 != nil:
+		return nil
+	case resp.Response400 != nil:
+		return responseError(http.StatusBadRequest, resp.Response400.Message)
+	case resp.Response404 != nil:
+		return responseError(http.StatusNotFound, resp.Response404.Message)
+	case resp.Response500 != nil:
+		return responseError(http.StatusInternalServerError, &resp.Response500.ErrorMessage)
+	default:
+		return stacktrace.NewError("no response received from the admin API")
+	}
+}
+
 // responseError returns the error described by an error response of the admin API, with the code of statusCodes.
 func responseError(status int, message *string) error {
 	text := http.StatusText(status)

@@ -9,6 +9,7 @@ package raftpb
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -157,11 +158,58 @@ func (x *ConfChangeContext) GetTimestamp() *timestamppb.Timestamp {
 	return nil
 }
 
+// Parameters are the settings of a Raft group, shared by all its nodes.
+type Parameters struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deduplication window: a proposal is refused once its timestamp is older than this window before the newest
+	// applied proposal. Positive, the default one when absent.
+	DedupWindow   *durationpb.Duration `protobuf:"bytes,1,opt,name=dedup_window,json=dedupWindow,proto3" json:"dedup_window,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Parameters) Reset() {
+	*x = Parameters{}
+	mi := &file_group_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Parameters) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Parameters) ProtoMessage() {}
+
+func (x *Parameters) ProtoReflect() protoreflect.Message {
+	mi := &file_group_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Parameters.ProtoReflect.Descriptor instead.
+func (*Parameters) Descriptor() ([]byte, []int) {
+	return file_group_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Parameters) GetDedupWindow() *durationpb.Duration {
+	if x != nil {
+		return x.DedupWindow
+	}
+	return nil
+}
+
 var File_group_proto protoreflect.FileDescriptor
 
 const file_group_proto_rawDesc = "" +
 	"\n" +
-	"\vgroup.proto\x12\x17dss.raftstore.consensus\x1a\x1fgoogle/protobuf/timestamp.proto\"`\n" +
+	"\vgroup.proto\x12\x17dss.raftstore.consensus\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"`\n" +
 	"\x06Member\x12\x19\n" +
 	"\bpeer_url\x18\x01 \x01(\tR\apeerUrl\x12\x18\n" +
 	"\alearner\x18\x02 \x01(\bR\alearner\x12!\n" +
@@ -170,7 +218,10 @@ const file_group_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bpeer_url\x18\x02 \x01(\tR\apeerUrl\x12!\n" +
 	"\fauto_promote\x18\x03 \x01(\bR\vautoPromote\x128\n" +
-	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestampB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\ttimestamp\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"J\n" +
+	"\n" +
+	"Parameters\x12<\n" +
+	"\fdedup_window\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\vdedupWindowB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_group_proto_rawDescOnce sync.Once
@@ -184,19 +235,22 @@ func file_group_proto_rawDescGZIP() []byte {
 	return file_group_proto_rawDescData
 }
 
-var file_group_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_group_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_group_proto_goTypes = []any{
 	(*Member)(nil),                // 0: dss.raftstore.consensus.Member
 	(*ConfChangeContext)(nil),     // 1: dss.raftstore.consensus.ConfChangeContext
-	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
+	(*Parameters)(nil),            // 2: dss.raftstore.consensus.Parameters
+	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 4: google.protobuf.Duration
 }
 var file_group_proto_depIdxs = []int32{
-	2, // 0: dss.raftstore.consensus.ConfChangeContext.timestamp:type_name -> google.protobuf.Timestamp
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	3, // 0: dss.raftstore.consensus.ConfChangeContext.timestamp:type_name -> google.protobuf.Timestamp
+	4, // 1: dss.raftstore.consensus.Parameters.dedup_window:type_name -> google.protobuf.Duration
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_group_proto_init() }
@@ -210,7 +264,7 @@ func file_group_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_group_proto_rawDesc), len(file_group_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
