@@ -412,3 +412,68 @@ func TestOperationalIntentMutationsEnforceUSSAvailability(t *testing.T) {
 		require.Nil(t, deleteNormalResp.Response412)
 	})
 }
+
+func TestExtendedImplicitSubscriptionIsNotified(t *testing.T) {
+	srv, ctx := newOIRTestServer(t)
+	managerA, managerB := "uss_a", "uss_b"
+	scopes := []string{string(restapi.UtmStrategicCoordinationScope)}
+
+	square := func(lat, lng, size float64) []restapi.Volume4D {
+		vol := oirTestVolume4D(timestamp.MustFromContext(ctx))
+		vol.Volume.OutlineCircle = nil
+		vol.Volume.OutlinePolygon = &restapi.Polygon{Vertices: []restapi.LatLngPoint{
+			{Lat: restapi.Latitude(lat), Lng: restapi.Longitude(lng)},
+			{Lat: restapi.Latitude(lat), Lng: restapi.Longitude(lng + size)},
+			{Lat: restapi.Latitude(lat + size), Lng: restapi.Longitude(lng + size)},
+			{Lat: restapi.Latitude(lat + size), Lng: restapi.Longitude(lng)},
+		}}
+		return []restapi.Volume4D{vol}
+	}
+
+	oiID := restapi.EntityID(uuid.NewString())
+	createResp := srv.CreateOperationalIntentReference(ctx, &restapi.CreateOperationalIntentReferenceRequest{
+		Entityid: oiID,
+		Auth:     api.AuthorizationResult{ClientID: &managerA, Scopes: scopes},
+		Body: &restapi.PutOperationalIntentReferenceParameters{
+			Extents:         square(46.5, 6.6, 0.002),
+			State:           restapi.OperationalIntentState_Accepted,
+			UssBaseUrl:      "https://uss-a.example.com/uss",
+			NewSubscription: &restapi.ImplicitSubscriptionParameters{UssBaseUrl: "https://uss-a.example.com/uss"},
+		},
+	})
+	require.NotNil(t, createResp.Response201)
+	created := createResp.Response201.OperationalIntentReference
+	subID := created.SubscriptionId
+	subEntityID := restapi.EntityID(subID)
+
+	// Large enough to contain all the children of level 12 cells.
+	updateResp := srv.UpdateOperationalIntentReference(ctx, &restapi.UpdateOperationalIntentReferenceRequest{
+		Entityid: oiID,
+		Ovn:      *created.Ovn,
+		Auth:     api.AuthorizationResult{ClientID: &managerA, Scopes: scopes},
+		Body: &restapi.PutOperationalIntentReferenceParameters{
+			Extents:        square(46.5, 6.6, 0.1),
+			State:          restapi.OperationalIntentState_Accepted,
+			UssBaseUrl:     "https://uss-a.example.com/uss",
+			SubscriptionId: &subEntityID,
+		},
+	})
+	require.NotNil(t, updateResp.Response200)
+	updated := updateResp.Response200.OperationalIntentReference
+	require.Equal(t, subID, updated.SubscriptionId)
+
+	before := getSubscriptionNotificationIndex(t, srv, ctx, managerA, subID)
+
+	otherResp := srv.CreateOperationalIntentReference(ctx, &restapi.CreateOperationalIntentReferenceRequest{
+		Entityid: restapi.EntityID(uuid.NewString()),
+		Auth:     api.AuthorizationResult{ClientID: &managerB, Scopes: scopes},
+		Body: &restapi.PutOperationalIntentReferenceParameters{
+			Extents:    square(46.55, 6.65, 0.001),
+			State:      restapi.OperationalIntentState_Accepted,
+			UssBaseUrl: "https://uss-b.example.com/uss",
+			Key:        &restapi.Key{*updated.Ovn},
+		},
+	})
+	require.NotNil(t, otherResp.Response201)
+	require.Equal(t, before+1, getSubscriptionNotificationIndex(t, srv, ctx, managerA, subID))
+}
