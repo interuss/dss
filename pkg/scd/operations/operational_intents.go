@@ -13,6 +13,7 @@ import (
 	restapi "github.com/interuss/dss/pkg/api/scdv1"
 	"github.com/interuss/dss/pkg/auth"
 	dsserr "github.com/interuss/dss/pkg/errors"
+	"github.com/interuss/dss/pkg/geo"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	"github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/pb/scdpb"
@@ -890,6 +891,7 @@ func ensureSubscriptionCoversOIR(sub *scdmodels.Subscription, params *validOIRPa
 	if !sub.Cells.Contains(params.Volume.Cells) {
 		if sub.ImplicitSubscription {
 			sub.Cells = s2.CellUnionFromUnion(sub.Cells, params.Volume.Cells)
+			geo.Levelify(&sub.Cells)
 			updateSub = true
 		} else {
 			return false, stacktrace.NewErrorWithCode(dsserr.BadRequest, "Subscription does not cover entire spatial area of the OperationalIntent")
