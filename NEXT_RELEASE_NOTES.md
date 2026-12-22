@@ -69,6 +69,7 @@ The release notes should contain at least the following sections:
 * Dummy OAuth has moved to the [monitoring repository](https://github.com/interuss/monitoring/tree/main/monitoring/dummy_oauth) and has been removed from this repository. Instead of the `interuss/dummy-oauth` image, run the `interuss/monitoring` image (v0.39.0 or later) with `sh /app/monitoring/dummy_oauth/start.sh`. The API and the default signing key are unchanged; the `-private_key_file` flag is replaced by the `DUMMY_OAUTH_PRIVATE_KEY_FILE` environment variable.
 * [helm] The Prometheus chart has been upgraded to version 29.49.0, which deploys Prometheus v3.16.0 (previously v3.8.1). The default scrape configurations of the chart (`prometheus.scrapeConfigs`) are disabled: only the ones defined in `prometheus.serverFiles."prometheus.yml".scrape_configs` are used, as before. Please ensure your custom configuration is compatible.
 * RID and SCD: searches and create/update operations that match more than 10000 entries (ISAs, subscriptions, operational intents, constraints) now return 400 instead of using a truncated list ([#1120](https://github.com/interuss/dss/issues/1120)).
+* Number of vertices in an operational intent is now limited to OiMaxVertices, per ASTM F3548-21
 
 ## Minimal database schema version
 
