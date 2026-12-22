@@ -92,8 +92,9 @@ func validateLoop(points []s2.Point) error {
 		if i == 0 {
 			upperBound = n - 1
 		}
+		crosser := s2.NewChainEdgeCrosser(points[i], points[i+1], points[i+2])
 		for j := i + 2; j < upperBound; j++ {
-			if s2.CrossingSign(points[i], points[i+1], points[j], points[(j+1)%n]) != s2.DoNotCross {
+			if crosser.ChainCrossingSign(points[(j+1)%n]) != s2.DoNotCross {
 				return stacktrace.NewError("Intersection found between polygon edge %d and %d", i, j)
 			}
 		}
