@@ -68,7 +68,7 @@ docker rm -f dummy-oauth-for-testing &> /dev/null || echo "No dummy oauth to cle
 
 echo "Starting mock oauth server on :8085"
 docker run -d --name dummy-oauth-for-testing -p 8085:8085 \
-	interuss/monitoring:v0.40.0 \
+	interuss/monitoring:v0.41.1 \
 	sh /app/monitoring/dummy_oauth/start.sh
 
 sleep 1
@@ -78,7 +78,7 @@ docker run --rm --link dummy-oauth-for-testing:oauth \
 	--link core-service-for-testing:core-service \
 	-v "${RESULTFILE}:/app/test_result" \
 	-w /app/monitoring/prober \
-	interuss/monitoring:v0.40.0 \
+	interuss/monitoring:v0.41.1 \
 	pytest \
 	"${1:-.}" \
 	-rsx \

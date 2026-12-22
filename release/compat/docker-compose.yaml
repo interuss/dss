@@ -89,7 +89,7 @@ services:
       retries: 10
 
   oauth:
-    image: interuss/monitoring:v0.40.0
+    image: interuss/monitoring:v0.41.1
     command: sh /app/monitoring/dummy_oauth/start.sh
     healthcheck:
       test: curl --fail 'http://localhost:8085/token?intended_audience=-&scope=-' || exit 1
