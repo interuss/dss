@@ -5,7 +5,7 @@ dss:
   conf:
     enableRid: true
     enableScd: true
-    dumpRequests: true
+    dumpRequests: false
     evict:
       scd:
           enableCron: false
