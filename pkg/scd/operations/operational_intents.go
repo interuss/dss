@@ -530,6 +530,9 @@ func (v *validOIRParams) newImplicitSubscription(manager dssmodels.Manager) *scd
 	}
 }
 
+// oiMaxVertices is OiMaxVertices in ASTM F3548-21.
+const oiMaxVertices = 10000
+
 // validateAndReturnOIRUpsertParams checks that the parameters for an Operational Intent Reference upsert are valid.
 // Note that this does NOT check for anything related to access controls: any error returned should be labeled
 // as a dsserr.BadRequest.
@@ -593,6 +596,19 @@ func validateAndReturnOIRUpsertParams(
 	valid.State = scdmodels.OperationalIntentState(params.State)
 	if !valid.State.IsValidInDSS() {
 		return nil, stacktrace.NewError("Invalid OperationalIntent state: %s", params.State)
+	}
+
+	nbVertices := 0
+	for _, extent := range params.Extents {
+		if extent.Volume.OutlinePolygon != nil {
+			nbVertices += len(extent.Volume.OutlinePolygon.Vertices)
+		}
+		if extent.Volume.OutlineCircle != nil {
+			nbVertices++
+		}
+	}
+	if nbVertices > oiMaxVertices {
+		return nil, stacktrace.NewError("Too many vertices across extents (%d > %d)", nbVertices, oiMaxVertices)
 	}
 
 	// Start and end times, as well as lower and upper altitudes, are required for each volume
