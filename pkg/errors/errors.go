@@ -2,12 +2,15 @@ package errors
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"os"
 
 	"github.com/google/uuid"
 	"github.com/interuss/dss/pkg/logging"
 	"github.com/interuss/stacktrace"
+	"github.com/jackc/pgx/v5/pgconn"
 	"go.uber.org/zap"
 )
 
@@ -94,6 +97,14 @@ func Handle(ctx context.Context, err error) *string {
 		logger.Error("Uncoded error during unary server call")
 	}
 
-	errMsg := fmt.Sprintf("%s (%s)", rootErr.Error(), errID)
+	msg := rootErr.Error()
+	_, isPgErr := errors.AsType[*pgconn.PgError](rootErr)
+	_, isConnectErr := errors.AsType[*pgconn.ConnectError](rootErr)
+	_, isNetErr := errors.AsType[*net.OpError](rootErr)
+	if code == stacktrace.NoCode && (isPgErr || isConnectErr || isNetErr) {
+		msg = "Datastore error"
+	}
+
+	errMsg := fmt.Sprintf("%s (%s)", msg, errID)
 	return &errMsg
 }
