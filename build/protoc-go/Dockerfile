@@ -1,5 +1,5 @@
 # Set by `make protoc-go` to the Go version in go.mod.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 FROM golang:${GO_VERSION}
 
 ARG PROTOC_VERSION=36.2
