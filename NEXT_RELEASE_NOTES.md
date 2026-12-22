@@ -70,6 +70,7 @@ The release notes should contain at least the following sections:
 * [helm] The Prometheus chart has been upgraded to version 29.49.0, which deploys Prometheus v3.16.0 (previously v3.8.1). The default scrape configurations of the chart (`prometheus.scrapeConfigs`) are disabled: only the ones defined in `prometheus.serverFiles."prometheus.yml".scrape_configs` are used, as before. Please ensure your custom configuration is compatible.
 * RID and SCD: searches and create/update operations that match more than 10000 entries (ISAs, subscriptions, operational intents, constraints) now return 400 instead of using a truncated list ([#1120](https://github.com/interuss/dss/issues/1120)).
 * Number of vertices in an operational intent is now limited to OiMaxVertices, per ASTM F3548-21
+* SCD: Creating or updating an Operational Intent with `notify_for_constraints` set to true in `new_subscription` now requires the `utm.constraint_processing` scope and returns `403` otherwise (per the OpenAPI specification).
 
 ## Minimal database schema version
 
