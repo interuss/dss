@@ -48,6 +48,7 @@ The release notes should contain at least the following sections:
 * `--accepted_jwt_audiences` is now mandatory.
 * SCD: Circle radius/dimension units are now enforced in meters (per the OpenAPI specification).
 * [terraform/tanka] Tanka deployments made with Terraform now set `clusterName` to `cluster_name` instead of the Kubernetes context name, as Helm deployments do. On Google Cloud and AWS, this changes the `k8s_cluster` label of Prometheus metrics and the `cluster-metadata` ConfigMap: review the dashboards, alerts and queries that rely on it.
+* [helm] dumpRequests is now false by default, to be consistent with the tanka and terraform defaults. If you want to keep the previous behaviour, ensure you set the value to true. This only applies if you used the chart directly; if you used it via terraform, the value was always configured from your terraform settings.
 
 ## Optional migration tasks
 
