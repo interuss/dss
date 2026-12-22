@@ -7,4 +7,11 @@ release/uss_qualifier_output
 !release/uss_qualifier_output/.gitignore
 release/output
 !release/output/.gitignore
+release/logs
+!release/logs/.gitignore
+release/tests/benchmarker/output
 raft_data
+**/.venv
+deploy/operations/certificates-management/workspace
+deploy/infrastructure/personal
+!deploy/infrastructure/personal/.gitignore
