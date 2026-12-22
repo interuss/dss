@@ -1037,6 +1037,9 @@ func executePutOperationalIntentReference(ctx context.Context, repo repos.Reposi
 		ussAvailability = old.UssAvailability
 		version = old.Version + 1
 		pastOVNs = append(old.PastOVNs, validParams.OVN)
+		if slices.Contains(pastOVNs, validParams.NewOVN) {
+			return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "Requested OVN %s was already used by OperationalIntent %s", validParams.NewOVN, validParams.ID)
+		}
 
 		// Fetch the previous OIR's subscription if it exists
 		if old.SubscriptionID != nil {
