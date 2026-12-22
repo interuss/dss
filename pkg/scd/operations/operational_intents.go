@@ -355,14 +355,18 @@ func executeQueryOperationalIntentReferences(ctx context.Context, repo repos.Rep
 	return response, nil
 }
 
-// checkUpsertPermissionsAndReturnManager verifies that the client has the necessary permissions to upsert an Operational Intent with the requested state.
-func checkUpsertPermissionsAndReturnManager(authorizedManager *api.AuthorizationResult, requestedState scdmodels.OperationalIntentState) (dssmodels.Manager, error) {
+// checkUpsertPermissionsAndReturnManager verifies that the client has the necessary permissions to upsert an Operational Intent with the requested state
+// and constraint notifications.
+func checkUpsertPermissionsAndReturnManager(authorizedManager *api.AuthorizationResult, requestedState scdmodels.OperationalIntentState, notifyForConstraints bool) (dssmodels.Manager, error) {
 	if authorizedManager.ClientID == nil {
 		return "", stacktrace.NewError("Missing manager")
 	}
 	hasCMSARole := auth.HasScope(authorizedManager.Scopes, restapi.UtmConformanceMonitoringSaScope)
 	if requestedState.RequiresCMSA() && !hasCMSARole {
 		return "", stacktrace.NewError("Missing `%s` Conformance Monitoring for Situational Awareness scope to transition to CMSA state: %s (see SCD0100)", restapi.UtmConformanceMonitoringSaScope, requestedState)
+	}
+	if notifyForConstraints && !auth.HasScope(authorizedManager.Scopes, restapi.UtmConstraintProcessingScope) {
+		return "", stacktrace.NewError("Missing `%s` scope to request constraint notifications", restapi.UtmConstraintProcessingScope)
 	}
 	return dssmodels.Manager(*authorizedManager.ClientID), nil
 }
@@ -772,9 +776,9 @@ func newOIRUpsert(entityid restapi.EntityID, ovn restapi.EntityOVN, params *rest
 		return "", nil, stacktrace.PropagateWithCode(err, dsserr.BadRequest, "Failed to validate Operational Intent Reference upsert parameters")
 	}
 
-	manager, err := checkUpsertPermissionsAndReturnManager(auth, validParams.State)
+	manager, err := checkUpsertPermissionsAndReturnManager(auth, validParams.State, validParams.ImplicitSubscription.ForConstraints)
 	if err != nil {
-		return "", nil, stacktrace.PropagateWithCode(err, dsserr.PermissionDenied, "Caller is not allowed to upsert with the requested state")
+		return "", nil, stacktrace.PropagateWithCode(err, dsserr.PermissionDenied, "Caller is not allowed to upsert with the requested parameters")
 	}
 
 	return manager, validParams, nil
