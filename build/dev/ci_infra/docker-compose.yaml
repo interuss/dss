@@ -36,7 +36,7 @@ services:
       start_interval: 5s
 
   oauth:
-    image: interuss/monitoring:v0.40.0
+    image: interuss/monitoring:v0.41.1
     command: sh /app/monitoring/dummy_oauth/start.sh
     profiles: [oauth]
     hostname: oauth.authority.localutm

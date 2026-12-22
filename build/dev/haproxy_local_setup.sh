@@ -172,7 +172,7 @@ docker rm -f dummy-oauth-for-testing &> /dev/null || echo "No dummy oauth to cle
 echo "Starting mock oauth server on :8085"
 docker run -d --name dummy-oauth-for-testing -p 8085:8085 \
 	--network dss_sandbox-default	\
-	interuss/monitoring:v0.40.0 \
+	interuss/monitoring:v0.41.1 \
 	sh /app/monitoring/dummy_oauth/start.sh
 
 echo "Finished setting up Local dss cluster."

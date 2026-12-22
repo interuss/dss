@@ -237,7 +237,7 @@ services:
     profiles: ["with-raft", "with-raft-cluster"]
 
   local-dss-dummy-oauth:
-    image: interuss/monitoring:v0.40.0
+    image: interuss/monitoring:v0.41.1
     command: sh /app/monitoring/dummy_oauth/start.sh
     ports:
       - "8085:8085"
