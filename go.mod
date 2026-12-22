@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	cloud.google.com/go/profiler v0.7.2
+	connectrpc.com/connect v1.21.1
 	github.com/cockroachdb/cockroach-go/v2 v2.4.3
 	github.com/coreos/go-semver v0.3.1
 	github.com/exaring/otelpgx v0.14.0

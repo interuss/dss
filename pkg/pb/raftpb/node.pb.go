@@ -190,6 +190,42 @@ func (x *NodeInfo) GetAppliedIndex() uint64 {
 	return 0
 }
 
+type DescribeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeRequest) Reset() {
+	*x = DescribeRequest{}
+	mi := &file_node_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeRequest) ProtoMessage() {}
+
+func (x *DescribeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_node_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeRequest.ProtoReflect.Descriptor instead.
+func (*DescribeRequest) Descriptor() ([]byte, []int) {
+	return file_node_proto_rawDescGZIP(), []int{2}
+}
+
 var File_node_proto protoreflect.FileDescriptor
 
 const file_node_proto_rawDesc = "" +
@@ -202,12 +238,15 @@ const file_node_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x128\n" +
 	"\x05state\x18\x03 \x01(\x0e2\".dss.raftstore.consensus.NodeStateR\x05state\x12#\n" +
-	"\rapplied_index\x18\x04 \x01(\x04R\fappliedIndex*n\n" +
+	"\rapplied_index\x18\x04 \x01(\x04R\fappliedIndex\"\x11\n" +
+	"\x0fDescribeRequest*n\n" +
 	"\tNodeState\x12\x1a\n" +
 	"\x16NODE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12NODE_STATE_WAITING\x10\x01\x12\x15\n" +
 	"\x11NODE_STATE_MEMBER\x10\x02\x12\x16\n" +
-	"\x12NODE_STATE_REMOVED\x10\x03B'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
+	"\x12NODE_STATE_REMOVED\x10\x032f\n" +
+	"\vPeerService\x12W\n" +
+	"\bDescribe\x12(.dss.raftstore.consensus.DescribeRequest\x1a!.dss.raftstore.consensus.NodeInfoB'Z%github.com/interuss/dss/pkg/pb/raftpbb\x06proto3"
 
 var (
 	file_node_proto_rawDescOnce sync.Once
@@ -222,16 +261,19 @@ func file_node_proto_rawDescGZIP() []byte {
 }
 
 var file_node_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_node_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_node_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_node_proto_goTypes = []any{
-	(NodeState)(0),   // 0: dss.raftstore.consensus.NodeState
-	(*Identity)(nil), // 1: dss.raftstore.consensus.Identity
-	(*NodeInfo)(nil), // 2: dss.raftstore.consensus.NodeInfo
+	(NodeState)(0),          // 0: dss.raftstore.consensus.NodeState
+	(*Identity)(nil),        // 1: dss.raftstore.consensus.Identity
+	(*NodeInfo)(nil),        // 2: dss.raftstore.consensus.NodeInfo
+	(*DescribeRequest)(nil), // 3: dss.raftstore.consensus.DescribeRequest
 }
 var file_node_proto_depIdxs = []int32{
 	0, // 0: dss.raftstore.consensus.NodeInfo.state:type_name -> dss.raftstore.consensus.NodeState
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
+	3, // 1: dss.raftstore.consensus.PeerService.Describe:input_type -> dss.raftstore.consensus.DescribeRequest
+	2, // 2: dss.raftstore.consensus.PeerService.Describe:output_type -> dss.raftstore.consensus.NodeInfo
+	2, // [2:3] is the sub-list for method output_type
+	1, // [1:2] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -248,9 +290,9 @@ func file_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_node_proto_rawDesc), len(file_node_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
-			NumServices:   0,
+			NumServices:   1,
 		},
 		GoTypes:           file_node_proto_goTypes,
 		DependencyIndexes: file_node_proto_depIdxs,
