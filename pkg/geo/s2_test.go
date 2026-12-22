@@ -1,6 +1,7 @@
 package geo
 
 import (
+	"math"
 	"testing"
 
 	"github.com/golang/geo/s2"
@@ -96,4 +97,5 @@ func TestValidateLatLng(t *testing.T) {
 	require.ErrorIs(t, ValidateLatLng(-90.1, 0), ErrBadCoordSet)
 	require.ErrorIs(t, ValidateLatLng(0, 180.1), ErrBadCoordSet)
 	require.ErrorIs(t, ValidateLatLng(0, -180.1), ErrBadCoordSet)
+	require.ErrorIs(t, ValidateLatLng(90, math.NaN()), ErrBadCoordSet)
 }

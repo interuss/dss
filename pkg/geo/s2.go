@@ -54,7 +54,7 @@ func ValidateCell(cell s2.CellID) error {
 
 // ValidateLatLng returns ErrBadCoordSet if lat/lng do not describe a point.
 func ValidateLatLng(lat, lng float64) error {
-	if lat > maxLat || lat < minLat || lng > maxLng || lng < minLng {
+	if math.IsNaN(lat) || math.IsNaN(lng) || lat > maxLat || lat < minLat || lng > maxLng || lng < minLng {
 		return ErrBadCoordSet
 	}
 	return nil
