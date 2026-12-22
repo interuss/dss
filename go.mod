@@ -1,6 +1,6 @@
 module github.com/interuss/dss
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cloud.google.com/go/profiler v0.7.2

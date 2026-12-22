@@ -1,6 +1,6 @@
 FROM astral/uv:0.13.15-python3.14-alpine@sha256:939f6e694d1d2e8c753d0b141c360aa626ebff2d1de977479b4648a0fec1dca7
 
-COPY --from=golang:1.27.4-alpine /usr/local/go/ /usr/local/go/
+COPY --from=golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa /usr/local/go/ /usr/local/go/
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 ADD . /app

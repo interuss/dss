@@ -1,6 +1,6 @@
 module example
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/interuss/dss v0.0.0-20260821201512-af0648f519df // interuss/dss/v0.23.0
