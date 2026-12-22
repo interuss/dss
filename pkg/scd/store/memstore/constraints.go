@@ -5,7 +5,6 @@ import (
 	"context"
 	"slices"
 
-	dsserr "github.com/interuss/dss/pkg/errors"
 	dssmodels "github.com/interuss/dss/pkg/models"
 	scdmodels "github.com/interuss/dss/pkg/scd/models"
 	"github.com/interuss/dss/pkg/scd/repos"
@@ -50,7 +49,7 @@ func (r *repo) SearchConstraints(_ context.Context, cellsVolume dssmodels.CellsV
 		matched = append(matched, rec)
 	}
 	if len(matched) > dssmodels.MaxResultLimit {
-		return nil, stacktrace.NewErrorWithCode(dsserr.BadRequest, "More than %d constraints match", dssmodels.MaxResultLimit)
+		return nil, stacktrace.Propagate(dssmodels.ErrTooManyResults, "Too many constraints match")
 	}
 	slices.SortFunc(matched, func(a, b *constraintRecord) int { return cmp.Compare(a.ID, b.ID) })
 
