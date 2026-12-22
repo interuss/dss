@@ -34,17 +34,17 @@ func (s *APIRouter) QueryOperationalIntentReferences(exp *regexp.Regexp, w http.
 	var req QueryOperationalIntentReferencesRequest
 	var response QueryOperationalIntentReferencesResponseSet
 
-	// Parse request body
-	req.Body = new(QueryOperationalIntentReferenceParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, QueryOperationalIntentReferencesSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(QueryOperationalIntentReferenceParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -143,17 +143,17 @@ func (s *APIRouter) CreateOperationalIntentReference(exp *regexp.Regexp, w http.
 	pathMatch := exp.FindStringSubmatch(r.URL.Path)
 	req.Entityid = EntityID(pathMatch[1])
 
-	// Parse request body
-	req.Body = new(PutOperationalIntentReferenceParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, CreateOperationalIntentReferenceSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(PutOperationalIntentReferenceParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -209,17 +209,17 @@ func (s *APIRouter) UpdateOperationalIntentReference(exp *regexp.Regexp, w http.
 	req.Entityid = EntityID(pathMatch[1])
 	req.Ovn = EntityOVN(pathMatch[2])
 
-	// Parse request body
-	req.Body = new(PutOperationalIntentReferenceParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, UpdateOperationalIntentReferenceSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(PutOperationalIntentReferenceParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -331,17 +331,17 @@ func (s *APIRouter) QueryConstraintReferences(exp *regexp.Regexp, w http.Respons
 	var req QueryConstraintReferencesRequest
 	var response QueryConstraintReferencesResponseSet
 
-	// Parse request body
-	req.Body = new(QueryConstraintReferenceParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, QueryConstraintReferencesSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(QueryConstraintReferenceParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -440,17 +440,17 @@ func (s *APIRouter) CreateConstraintReference(exp *regexp.Regexp, w http.Respons
 	pathMatch := exp.FindStringSubmatch(r.URL.Path)
 	req.Entityid = EntityID(pathMatch[1])
 
-	// Parse request body
-	req.Body = new(PutConstraintReferenceParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, CreateConstraintReferenceSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(PutConstraintReferenceParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -502,17 +502,17 @@ func (s *APIRouter) UpdateConstraintReference(exp *regexp.Regexp, w http.Respons
 	req.Entityid = EntityID(pathMatch[1])
 	req.Ovn = EntityOVN(pathMatch[2])
 
-	// Parse request body
-	req.Body = new(PutConstraintReferenceParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, UpdateConstraintReferenceSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(PutConstraintReferenceParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -616,17 +616,17 @@ func (s *APIRouter) QuerySubscriptions(exp *regexp.Regexp, w http.ResponseWriter
 	var req QuerySubscriptionsRequest
 	var response QuerySubscriptionsResponseSet
 
-	// Parse request body
-	req.Body = new(QuerySubscriptionParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, QuerySubscriptionsSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(QuerySubscriptionParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -725,17 +725,17 @@ func (s *APIRouter) CreateSubscription(exp *regexp.Regexp, w http.ResponseWriter
 	pathMatch := exp.FindStringSubmatch(r.URL.Path)
 	req.Subscriptionid = SubscriptionID(pathMatch[1])
 
-	// Parse request body
-	req.Body = new(PutSubscriptionParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, CreateSubscriptionSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(PutSubscriptionParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -783,17 +783,17 @@ func (s *APIRouter) UpdateSubscription(exp *regexp.Regexp, w http.ResponseWriter
 	req.Subscriptionid = SubscriptionID(pathMatch[1])
 	req.Version = pathMatch[2]
 
-	// Parse request body
-	req.Body = new(PutSubscriptionParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, UpdateSubscriptionSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(PutSubscriptionParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -893,17 +893,17 @@ func (s *APIRouter) MakeDssReport(exp *regexp.Regexp, w http.ResponseWriter, r *
 	var req MakeDssReportRequest
 	var response MakeDssReportResponseSet
 
-	// Parse request body
-	req.Body = new(ErrorReport)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, MakeDssReportSecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(ErrorReport)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -994,17 +994,17 @@ func (s *APIRouter) SetUssAvailability(exp *regexp.Regexp, w http.ResponseWriter
 	pathMatch := exp.FindStringSubmatch(r.URL.Path)
 	req.UssId = pathMatch[1]
 
-	// Parse request body
-	req.Body = new(SetUssAvailabilityStatusParameters)
-	defer r.Body.Close()
-	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
-
 	// Authorize request
 	req.Auth = s.Authorizer.Authorize(w, r, SetUssAvailabilitySecurity)
 	// Verify authorization
 	if req.Auth.Error != nil {
 		setAuthError(r.Context(), stacktrace.Propagate(req.Auth.Error, "Auth failed"), &response.Response401, &response.Response403, &response.Response500)
 	} else {
+		// Parse request body
+		req.Body = new(SetUssAvailabilityStatusParameters)
+		defer r.Body.Close()
+		req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 		// Call implementation
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()

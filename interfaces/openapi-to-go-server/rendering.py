@@ -397,21 +397,23 @@ def routes(
                 body.append("}")
             body.append("")
 
-        # Attempt to parse the request body JSON, if defined
-        if operation.json_request_body_type:
-            imports.add("encoding/json")
-            body.extend(comment(["Parse request body"]))
-            body.append(f"req.Body = new({operation.json_request_body_type})")
-            body.append("defer r.Body.Close()")
-            body.append("req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)")
-            body.append("")
-
         # Actually invoke the API Implementation with the processed request to obtain the response
         imports.add("context")
 
         body.append("")
 
         call_block = []
+
+        # Attempt to parse the request body JSON, if defined, once the request is authorized
+        if operation.json_request_body_type:
+            imports.add("encoding/json")
+            call_block.extend(comment(["Parse request body"]))
+            call_block.append(f"req.Body = new({operation.json_request_body_type})")
+            call_block.append("defer r.Body.Close()")
+            call_block.append(
+                "req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)"
+            )
+            call_block.append("")
 
         call_block.extend(comment(["Call implementation"]))
         call_block.append("ctx, cancel := context.WithCancel(r.Context())")
