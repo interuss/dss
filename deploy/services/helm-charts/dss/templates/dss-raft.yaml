@@ -53,6 +53,7 @@ spec:
         prometheus.io/scrape: 'true'
       {{ end }}
     spec:
+      automountServiceAccountToken: false
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

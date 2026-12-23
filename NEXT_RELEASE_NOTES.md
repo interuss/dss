@@ -56,6 +56,7 @@ The release notes should contain at least the following sections:
   * On Google Cloud, set it to `620s` (backend keepalive timeout of the load balancer: 600s).
   * On AWS, set it to `360s` (idle timeout of the Network Load Balancer TLS listener: 350s).
 * [terraform/helm] Helm deployments made with Terraform must be installed in the namespace set by `kubernetes_namespace` (`helm install --namespace`), where the certificates and the Tanka deployments already are. The deployment documentation has been updated accordingly.
+* [tanka] Some old resources have been removed; we suggest that you run `tk prune` to clean up resources that are no longer present.
 
 ## Important information
 

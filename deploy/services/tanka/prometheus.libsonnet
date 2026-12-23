@@ -55,6 +55,7 @@ local externalLB(metadata, name, ip) =
 
 {
   all(metadata) : {
+    serviceAccount: base.ServiceAccount(metadata, 'prometheus'),
     clusterRole: base.ClusterRole(metadata, 'prometheus') {
       rules: [
         {
@@ -62,8 +63,6 @@ local externalLB(metadata, name, ip) =
             '',
           ],
           resources: [
-            'nodes',
-            'nodes/proxy',
             'services',
             'endpoints',
             'pods',
@@ -72,29 +71,6 @@ local externalLB(metadata, name, ip) =
             'get',
             'list',
             'watch',
-            'create',
-          ],
-        },
-        {
-          apiGroups: [
-            'extensions',
-          ],
-          resources: [
-            'ingresses',
-          ],
-          verbs: [
-            'get',
-            'list',
-            'watch',
-          ],
-        },
-        {
-          nonResourceURLs: [
-            '/metrics',
-            '/_status/vars',
-          ],
-          verbs: [
-            'get',
           ],
         },
       ],
@@ -108,7 +84,7 @@ local externalLB(metadata, name, ip) =
       subjects: [
         {
           kind: 'ServiceAccount',
-          name: 'default',
+          name: 'prometheus',
           namespace: metadata.namespace,
         },
       ],
@@ -142,6 +118,8 @@ local externalLB(metadata, name, ip) =
             },
           },
           spec+: {
+            serviceAccountName: 'prometheus',
+            automountServiceAccountToken: true,
             volumes: [
               {
                 name: 'prometheus-config-volume',

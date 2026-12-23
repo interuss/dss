@@ -15,6 +15,7 @@ local util = import 'util.libsonnet';
           spec: {
             template: {
               spec: {
+                automountServiceAccountToken: false,
                 volumes: volumes.all(metadata).backendVolumes,
                 restartPolicy: "Never",
                 initContainers: [
@@ -53,6 +54,7 @@ local util = import 'util.libsonnet';
           spec: {
             template: {
               spec: {
+                automountServiceAccountToken: false,
                 volumes: volumes.all(metadata).backendVolumes,
                 restartPolicy: "Never",
                 initContainers: [

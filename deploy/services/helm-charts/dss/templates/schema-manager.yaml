@@ -45,6 +45,7 @@ spec:
       labels:
         name: {{ $serviceClean }}-schema-manager-{{$jobVersion}}
     spec:
+      automountServiceAccountToken: false
       initContainers:
         {{- $waitForDatastore | nindent 8 }}
       containers:

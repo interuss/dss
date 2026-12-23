@@ -34,6 +34,7 @@ spec:
     spec:
       template:
         spec:
+          automountServiceAccountToken: false
           initContainers:
             {{- $waitForDatastore | nindent 12 }}
             {{- $waitForSCDSchema | nindent 12 }}
@@ -103,6 +104,7 @@ spec:
     spec:
       template:
         spec:
+          automountServiceAccountToken: false
           initContainers:
             {{- $waitForDatastore | nindent 12 }}
             {{- $waitForRIDSchema | nindent 12 }}
