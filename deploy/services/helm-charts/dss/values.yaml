@@ -44,6 +44,9 @@ cockroachdb:
       clientRootSecret: cockroachdb.client.root
       selfSigner:
         enabled: false
+    serviceAccount:
+      create: false
+      name: cockroachdb
   ingress:
     enabled: false
 
@@ -77,6 +80,12 @@ yugabyte:
     clientToServer: true
     insecure: false
     provided: true
+
+  master:
+    serviceAccount: yugabyte
+
+  tserver:
+    serviceAccount: yugabyte
 
   gflags:
     master:
@@ -411,6 +420,7 @@ prometheus:
             "record": "raft_process_commandcommit_latency:rate1m:quantile_99"
 
 grafana:
+  automountServiceAccountToken: false
 
   image:
     repository: grafana/grafana

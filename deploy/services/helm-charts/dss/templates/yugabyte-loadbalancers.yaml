@@ -73,6 +73,7 @@ spec:
       annotations:
         release: {{$.Release.Name}}/{{$.Release.Revision}}
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: yugabyte-proxy
           image: "{{ $.Values.yugabyteProxy.image.repository }}:{{ $.Values.yugabyteProxy.image.tag }}"

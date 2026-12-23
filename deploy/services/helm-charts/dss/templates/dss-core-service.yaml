@@ -43,6 +43,7 @@ spec:
         prometheus.io/scrape: 'true'
 {{ end }}
     spec:
+      automountServiceAccountToken: false
       initContainers:
         {{- $waitForDatastore | nindent 8 }}
         {{- if ne (toString $dss.conf.enableRid) "false" }}

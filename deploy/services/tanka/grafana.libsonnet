@@ -105,6 +105,7 @@ local alertingConfig(metadata) = {
             },
           },
           spec: {
+            automountServiceAccountToken: false,
             containers: [
               {
                 name: 'grafana',

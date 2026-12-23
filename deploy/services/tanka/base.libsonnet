@@ -234,6 +234,7 @@ local volumes = import 'volumes.libsonnet';
     volumes: util.mapToList(self.volumes_),
 
     terminationGracePeriodSeconds: 30,
+    automountServiceAccountToken: false,
 
     assert std.length(self.containers) > 0 : 'must have at least one container',
 
