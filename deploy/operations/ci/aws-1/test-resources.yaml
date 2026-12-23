@@ -232,7 +232,7 @@ spec:
           emptyDir: {}
       initContainers:
         - name: wait-for-dss-public
-          image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+          image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
           command: [ 'sh', '-c', "until wget -nv https://dss.ci.aws-interuss.uspace.dev/healthy; do echo waiting for dss to be available from the public internet; sleep 2; done" ]
       containers:
         - image: interuss/monitoring:v0.40.0@sha256:99cb1bdf04ed8b0d27c483c1ce68c247ef0aa4957f7e8d57b5605fbf334f958f
