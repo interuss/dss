@@ -2,7 +2,7 @@
 
 This page provides background information on what pooling is and how it is
 accomplished.  For pooling operational instructions, see
-[deployment](../deployment/index.md).
+[deployment](../deploy/index.md).
 
 ## Introduction
 
@@ -69,8 +69,8 @@ pool must ran then.
 
 ### Establishing a pool with the first instance
 The USSs owning the first DSS instances should follow
-[the deployment instructions](../deployment/index.md).
+[the deployment instructions](../deploy/index.md).
 
 ### Joining an existing pool with new instance
 A USS wishing to join an existing pool (of perhaps just one instance following
-the prior section) should follow [the deployment instructions](../deployment/pooling/index.md).
+the prior section) should follow [the deployment instructions](../coordinate/index.md).

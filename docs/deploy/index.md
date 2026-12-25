@@ -7,7 +7,7 @@ The deployment of a DSS instance involves four stages:
 
 1. Provisioning the required cloud resources, in particular a Kubernetes cluster: [**Infrastructure**](./infrastructure/index.md).
 
-1. Coordinating with other pool members (if any):  [**Pooling**](./pooling/index.md).
+1. Coordinating with other pool members (if any):  [**Pooling**](../coordinate/index.md).
 
 1. Deploying the DSS applications under the form of Kubernetes resources: [**Services**](./services/index.md).
 
@@ -26,7 +26,7 @@ flowchart
     DeployedInstance["Deployed DSS instance"]
 
     click Infrastructure "./infrastructure" "Go to infrastructure overview"
-    click Pooling "./pooling" "Go to pooling overview"
+    click Pooling "../coordinate" "Go to pooling overview"
     click Services "./services" "Go to services overview"
     click Verification "./verification" "Go to verification overview"
 ```
@@ -51,7 +51,7 @@ This checklist outlines the major decisions and steps required to deploy a non-l
 ### Deployment
 
 * [ ] Deploy the [infrastructure](./infrastructure/index.md) by following the guides based on your previous infrastructure choice.
-* [ ] Define the [pool](./pooling/index.md) in which your DSS will operate.
+* [ ] Define the [pool](../coordinate/index.md) in which your DSS will operate.
 * [ ] Deploy the [services](./services/index.md) by following the guides based on your previous services choice.
 * [ ] [Verify](./verification/index.md) the DSS instance was deployed successfully and is fit for purpose.
 

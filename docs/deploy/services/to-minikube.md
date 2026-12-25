@@ -6,7 +6,7 @@ follow [Deploying services onto terraformed infrastructure](./after-terraform.md
 
 ## Upload or update local image
 
-Should you want to run the local docker image that you [built](./index.md#docker-images), run the following commands to upload / update your image
+Should you want to run the local docker image that you [built](../../reference/docker-images.md#docker-images), run the following commands to upload / update your image
 
 1. `minikube image -p dss-local-cluster load interuss-local/dss`
 
@@ -34,4 +34,4 @@ Then find the external IP using the `kubectl get services dss-dss-gateway` (Helm
 
 ## Next steps
 
-[Decommission the Minikube instance](../../decommissioning/minikube.md) when it is no longer needed.
+[Decommission the Minikube instance](../../decommission/minikube.md) when it is no longer needed.

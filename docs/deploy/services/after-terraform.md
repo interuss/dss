@@ -1,7 +1,7 @@
 # Deploying services onto terraformed infrastructure
 
 Before following these instructions, ensure that a suitable docker image
-[has been built and is available in an appropriate location](./index.md#docker-images).
+[has been built and is available in an appropriate location](../../reference/docker-images.md#docker-images).
 
 ## Deployment of the DSS services
 

@@ -98,4 +98,4 @@ Download & install the following tools to your workstation:
 
 ## Next steps
 
-Proceed to [pooling configuration](../pooling/index.md).
+Proceed to [pooling configuration](../../coordinate/index.md).
