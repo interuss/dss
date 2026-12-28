@@ -76,21 +76,43 @@ func (c *Client) CheckSubscription(ctx context.Context, node int, id string, sta
 	return nil
 }
 
-// CheckRefused returns an error unless a node answers with a server error to a read and to a write.
-func (c *Client) CheckRefused(ctx context.Context, node int) error {
-	status, response, err := c.get(ctx, node, scdSubscription, uuid.NewString())
-	if err != nil {
-		return err
+// WaitWritable waits until each of nodes acknowledges a write.
+func (c *Client) WaitWritable(ctx context.Context, nodes ...int) error {
+	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+	defer cancel()
+	for _, node := range nodes {
+		for {
+			_, err := c.CreateSubscription(ctx, node)
+			if err == nil {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return err
+			case <-time.After(pause):
+			}
+		}
 	}
-	if status < 500 {
-		return fmt.Errorf("node %d answered %d to a read: %s", node, status, response)
-	}
-	status, response, err = c.put(ctx, node, scdSubscription, uuid.NewString(), "")
-	if err != nil {
-		return err
-	}
-	if status < 500 {
-		return fmt.Errorf("node %d answered %d to a write: %s", node, status, response)
+	return nil
+}
+
+// CheckRefused returns an error unless each of nodes answers with a server error to a read and to a write.
+func (c *Client) CheckRefused(ctx context.Context, nodes ...int) error {
+	for _, node := range nodes {
+		status, response, err := c.get(ctx, node, scdSubscription, uuid.NewString())
+		if err != nil {
+			return err
+		}
+		if status < 500 {
+			return fmt.Errorf("node %d answered %d to a read: %s", node, status, response)
+		}
+		status, response, err = c.put(ctx, node, scdSubscription, uuid.NewString(), "")
+		if err != nil {
+			return err
+		}
+		if status < 500 {
+			return fmt.Errorf("node %d answered %d to a write: %s", node, status, response)
+		}
 	}
 	return nil
 }

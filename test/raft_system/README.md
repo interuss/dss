@@ -12,7 +12,7 @@ Docker and Go are required. From the root of the repository:
 make test-raft-system
 ```
 
-This builds the `interuss-local/dss` image, then runs all the scenarios. To run a single feature:
+This builds the `interuss-local/dss` and `interuss-local/raft-system-firewall` images, then runs all the scenarios. To run a single feature:
 
 ```shell
 go test -count=1 -v ./test/raft_system -feature tls.feature
@@ -32,6 +32,7 @@ go test -count=1 -v ./test/raft_system -run 'TestRaftSystem/A_new_cluster_elects
 | [`steps/`](steps)                  | The link between each sentence of the scenarios and the Go code.                        |
 | [`cluster/`](cluster)              | The actions on the cluster: start the nodes, check their health, find the leaders, etc. |
 | [`workload/`](workload)            | The clients writing and reading data through the DSS API of the nodes.                  |
+| [`firewall/`](firewall)            | The image cutting the network between the nodes.                                        |
 | [`system_test.go`](system_test.go) | The entry point, which runs godog on `features/`.                                       |
 
 ## How a scenario runs
