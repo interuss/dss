@@ -18,6 +18,9 @@ func Initialize(sc *godog.ScenarioContext) {
 	registerBootstrap(sc, c)
 	registerHealth(sc, c)
 	registerMembership(sc, c)
+	registerTLS(sc, c)
+	registerFailures(sc, c)
+	registerWorkload(sc, c)
 
 	registerKnownBug(sc)
 	sc.After(func(ctx context.Context, _ *godog.Scenario, _ error) (context.Context, error) {

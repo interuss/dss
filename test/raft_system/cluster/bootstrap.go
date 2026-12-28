@@ -20,7 +20,7 @@ type bootstrap struct {
 func (c *Cluster) StartBootstrap(ctx context.Context, node int, peers ...int) {
 	var urls []string
 	for _, peer := range peers {
-		urls = append(urls, peerURL(c.nodes[peer-1]))
+		urls = append(urls, c.urls[peer-1])
 	}
 	c.startBootstrap(ctx, node, "--peers", strings.Join(urls, ","))
 }
@@ -31,7 +31,7 @@ func (c *Cluster) StartBootstrapWithIP(ctx context.Context, node, peer int) erro
 	if err != nil {
 		return err
 	}
-	c.startBootstrap(ctx, node, "--peers", peerURL(strings.TrimSpace(ip)))
+	c.startBootstrap(ctx, node, "--peers", peerURL("http", strings.TrimSpace(ip)))
 	return nil
 }
 

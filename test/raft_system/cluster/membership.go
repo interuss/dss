@@ -74,21 +74,17 @@ func (c *Cluster) CheckVoters(ctx context.Context, count int, nodes ...int) erro
 // CheckSameLeader returns an error unless, in each Raft group, all the nodes know the same leader.
 func (c *Cluster) CheckSameLeader(ctx context.Context) error {
 	for _, group := range raftGroups {
-		var leader string
+		first := 0
 		for _, node := range c.Nodes() {
-			members, err := c.dssctl(ctx, node, "list", "--groups", group)
+			leader, err := c.knownLeader(ctx, node, group)
 			if err != nil {
 				return err
 			}
-			row := leaderRow.FindStringSubmatch(members)
-			if row == nil {
-				return fmt.Errorf("%s knows no leader in the %s group:\n%s", c.nodes[node-1], group, members)
+			if first == 0 {
+				first = leader
 			}
-			if leader == "" {
-				leader = row[1]
-			}
-			if row[1] != leader {
-				return fmt.Errorf("the leader of the %s group is %s for %s, but %s for %s", group, leader, c.nodes[0], row[1], c.nodes[node-1])
+			if leader != first {
+				return fmt.Errorf("the leader of the %s group is %s for %s, but %s for %s", group, c.nodes[first-1], c.nodes[0], c.nodes[leader-1], c.nodes[node-1])
 			}
 		}
 	}
