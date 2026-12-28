@@ -12,7 +12,13 @@ Docker and Go are required. From the root of the repository:
 make test-raft-system
 ```
 
-This builds the `interuss-local/dss` image, then runs all the scenarios. To run a single one, use its name with underscores instead of spaces:
+This builds the `interuss-local/dss` image, then runs all the scenarios. To run a single feature:
+
+```shell
+go test -count=1 -v ./test/raft_system -feature bootstrap.feature
+```
+
+To run a single scenario, use its name with underscores instead of spaces:
 
 ```shell
 go test -count=1 -v ./test/raft_system -run 'TestRaftSystem/A_new_cluster_elects_a_single_leader'
