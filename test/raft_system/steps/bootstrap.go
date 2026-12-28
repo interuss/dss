@@ -11,15 +11,24 @@ import (
 
 var number = regexp.MustCompile(`\d+`)
 
+// numbers returns the numbers of a list such as 1, 2 and 3.
+func numbers(list string) ([]int, error) {
+	var result []int
+	for _, s := range number.FindAllString(list, -1) {
+		n, err := strconv.Atoi(s)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, n)
+	}
+	return result, nil
+}
+
 func registerBootstrap(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	sc.When(`^node (\d+) starts bootstrapping the Raft groups(?: with nodes? (\d.*))?$`, func(ctx context.Context, node int, list string) error {
-		var peers []int
-		for _, s := range number.FindAllString(list, -1) {
-			peer, err := strconv.Atoi(s)
-			if err != nil {
-				return err
-			}
-			peers = append(peers, peer)
+		peers, err := numbers(list)
+		if err != nil {
+			return err
 		}
 		c.StartBootstrap(ctx, node, peers...)
 		return nil

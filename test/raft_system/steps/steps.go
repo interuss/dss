@@ -20,6 +20,7 @@ func Initialize(sc *godog.ScenarioContext) {
 	registerMembership(sc, c)
 	registerTLS(sc, c)
 	registerFailures(sc, c)
+	registerPartition(sc, c)
 	registerWorkload(sc, c)
 
 	registerKnownBug(sc)

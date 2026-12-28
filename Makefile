@@ -189,6 +189,7 @@ test-e2e: down-locally build-dss start-locally probe-locally evict-locally secur
 
 .PHONY: test-raft-system
 test-raft-system: build-dss
+	docker build -t interuss-local/raft-system-firewall ./test/raft_system/firewall
 	go test -count=1 -v ./test/raft_system
 
 tag:
