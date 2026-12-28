@@ -187,6 +187,11 @@ build-dss:
 
 test-e2e: down-locally build-dss start-locally probe-locally evict-locally security-locally collect-local-logs down-locally
 
+.PHONY: test-raft-system
+test-raft-system: build-dss
+	docker build -t interuss-local/raft-system-firewall ./test/raft_system/firewall
+	go test -count=1 -v ./test/raft_system
+
 tag:
 	scripts/tag.sh $(UPSTREAM_OWNER)/dss/v$(VERSION)
 
