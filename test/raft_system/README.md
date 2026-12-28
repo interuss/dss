@@ -25,6 +25,7 @@ go test -count=1 -v ./test/raft_system -run 'TestRaftSystem/A_new_cluster_elects
 | [`features/`](features)            | The scenarios, one file per topic.                                                      |
 | [`steps/`](steps)                  | The link between each sentence of the scenarios and the Go code.                        |
 | [`cluster/`](cluster)              | The actions on the cluster: start the nodes, check their health, find the leaders, etc. |
+| [`workload/`](workload)            | The clients writing and reading data through the DSS API of the nodes.                  |
 | [`system_test.go`](system_test.go) | The entry point, which runs godog on `features/`.                                       |
 
 ## How a scenario runs
@@ -39,7 +40,7 @@ Each scenario gets its own cluster, and scenarios run one after the other. If a 
 ## Adding a scenario
 
 1. Write it in the file of its topic in `features/`, reusing the existing sentences where possible.
-2. Register each new sentence in `steps/`. A step only calls `cluster/`, it holds no logic.
-3. Implement the new actions and checks in `cluster/`.
+2. Register each new sentence in `steps/`. A step only calls `cluster/` or `workload/`, it holds no logic.
+3. Implement the new actions and checks in `cluster/` or `workload/`.
 
 A sentence without a matching step fails the test.
