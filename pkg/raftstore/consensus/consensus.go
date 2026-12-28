@@ -167,7 +167,7 @@ func newConsensus(ctx context.Context, logger *zap.Logger, connectParams params.
 	default:
 		consensus.logger.Info("waiting to be added to a Raft group or to bootstrap one", zap.String("address", nodeUrl.String()))
 	}
-	consensus.startAutoPromote(ctx, consensus.logger.With(zap.String("component", "autopromote")))
+	consensus.newReconciler(consensus.logger.With(zap.String("component", "reconcile"))).start(ctx)
 
 	return consensus, nil
 }
@@ -503,6 +503,12 @@ func (c *Consensus) Bootstrap(ctx context.Context, peerURLs []string) (Membershi
 // fn must return once its context is done, otherwise it keeps running after this node stops being the leader.
 func (c *Consensus) RunAsLeader(ctx context.Context, fn func(ctx context.Context)) {
 	c.leader.add(ctx, fn)
+}
+
+// URLApplied returns whether the URL of this node in the Raft group is its --raft_peer_url, false if it is not a member.
+func (c *Consensus) URLApplied() bool {
+	mem, ok := c.membership.Member(c.nodeID)
+	return ok && mem.URL == c.publicURL
 }
 
 // Ready returns whether this node can serve requests, i.e. it is a member of the Raft group, currently knows its leader

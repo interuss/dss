@@ -88,11 +88,13 @@ A Raft group is formed through the [admin API](../../interfaces/admin/admin.yaml
 - **Startup:** A node with Raft state restarts as a member. A node without Raft state waits (`GET /admin/v1/raft/groups/{group_name}/this_node` reports its state) to be added to a running group or to bootstrap a new one. A waiting or removed node rejects the requests to the group.
 - **Bootstrapping:** `POST /admin/v1/raft/groups` on a waiting node creates a new group with this node and the waiting nodes at the listed URLs as its initial voters. Other nodes can then be added to it. Bootstrapping should only be done on one node. Attempting this action on multiple nodes will create independent Raft groups.
 - **Joining:** A node is started, then added with `POST /admin/v1/raft/groups/{group_name}/members` sent to a member, with the URL of the node. The member reads the ID of the node from the node itself, on its Raft listener, and rejects a node that is unreachable, not waiting, or not running this group in this cluster. The node learns the configuration and the application state of the group from the leader.
+- **Updating:** A member restarted with its data directory and a new `--raft_peer_url` updates its URL in the group by itself.
 - **Replacing:** Replacing a node at the same URL is not supported yet. A node that lost its data directory starts with a new ID, and its old ID still uses its URL. With 4 voters or more, its old ID is removed, then the node is added. A group of 3 voters cannot go below the minimum: the node must be restarted with a different `--raft_peer_url` and added before its old ID is removed.
 - **Validation:** A configuration change is validated when it is proposed, to fail fast, and again by every node when it is applied. The following changes are rejected:
   - adding a node that is already a member, with an invalid peer URL, or with the peer URL of another member.
   - removing a node that is not a member, or a voter if the group would be left with fewer than 3 voters.
   - adding or removing a node ID that was previously removed from the group.
+  - updating the URL of a node that is not a member, to an invalid peer URL, to the peer URL of another member, or to a URL with another scheme than the other members.
 - **Removal:** A node stops when it applies its own removal, and its state becomes `removed`.
 - **Persistence:** The peer URLs of the members and of the removed nodes are replicated state: they are rebuilt from the configuration changes of the log and stored in snapshots alongside the application state.
 

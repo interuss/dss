@@ -23,6 +23,9 @@ func TestValidateConfChange(t *testing.T) {
 	remove := func(id uint64) *raftpb.ConfChangeSingle {
 		return &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(id)}
 	}
+	update := func(id uint64) *raftpb.ConfChangeSingle {
+		return &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeUpdateNode.Enum(), NodeId: new(id)}
+	}
 
 	node6 := "http://node6:9011"
 
@@ -63,6 +66,14 @@ func TestValidateConfChange(t *testing.T) {
 		{name: "demote below minimum voters", change: addLearner(3), voters: []uint64{1, 2, 3}, learners: []uint64{6}, wantErr: true},
 		{name: "add learner with auto promote", change: addLearner(6), url: node6, autoPromote: true, voters: voters},
 		{name: "add voter with auto promote", change: add(6), url: node6, autoPromote: true, voters: voters, wantErr: true},
+		{name: "update member", change: update(4), url: "http://node4-new:9011", voters: voters},
+		{name: "update member to its URL", change: update(4), url: "http://node4:9011", voters: voters},
+		{name: "update removed ID", change: update(5), url: node6, voters: voters, wantErr: true},
+		{name: "update non member", change: update(6), url: node6, voters: voters, wantErr: true},
+		{name: "update without URL", change: update(4), voters: voters, wantErr: true},
+		{name: "update with the URL of a member", change: update(4), url: "http://node2:9011", voters: voters, wantErr: true, wantCode: dsserr.AlreadyExists},
+		{name: "update with another scheme than the members", change: update(4), url: "https://node6:9011", voters: voters, wantErr: true},
+		{name: "update single member to another scheme", change: update(1), url: "https://node1:9011", voters: []uint64{1}},
 	}
 
 	for _, tt := range tests {

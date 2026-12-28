@@ -177,6 +177,7 @@ func TestConsensusReplicationAndSnapshotCatchUp(t *testing.T) {
 }
 
 func TestConsensusSelfRemovalAndDataDirReuse(t *testing.T) {
+	// TODO: when un-skipping, remove the nolint:unparam on startTestCluster.
 	t.Skipf("skipping test as it is flaky due to race condition in consensus, it either hangs or panics: \n%s", `
 	=== RUN   TestConsensusSelfRemovalAndDataDirReuse
 	2026/12/03 12:13:36 http: panic serving 127.0.0.1:36664: raft: stopped
@@ -425,6 +426,62 @@ func TestConsensusLearnerPromotionAndDemotion(t *testing.T) {
 	waiting := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
 	err = waiting.consensus.Promote(t.Context(), n1Info.ID)
 	assert.Equal(t, dsserr.PreconditionFailed, stacktrace.GetCode(err))
+}
+
+func TestConsensusUpdateNodeURL(t *testing.T) {
+	const snapshotInterval = 5
+	nodes := startTestCluster(t, 3, snapshotInterval)
+	n1, n2, n3 := nodes[0], nodes[1], nodes[2]
+	n3Info, err := n3.consensus.Node()
+	require.NoError(t, err)
+
+	// While n3 is down, the leader compacts its log: n3 needs a snapshot to catch up.
+	require.NoError(t, n3.shutdown(t.Context()))
+	for i := range 4 * snapshotInterval {
+		n1.put(t, fmt.Sprintf("key-%d", i), "ok")
+	}
+	lastKey := fmt.Sprintf("key-%d", 4*snapshotInterval-1)
+	hasLastKey := func(n *testNode) bool {
+		n.mu.RLock()
+		defer n.mu.RUnlock()
+		_, ok := n.kv[lastKey]
+		return ok
+	}
+
+	// Restarted at a new URL with its data directory, n3 keeps its ID, updates its URL in the group and receives the snapshot.
+	l, newURL := startTestListener(t)
+	moved := openTestNodeOnListener(t, l, newURL, n3.dataDir, snapshotInterval)
+	require.Eventually(t, func() bool {
+		for _, n := range []*testNode{n1, n2, moved} {
+			members, err := n.consensus.Members()
+			if err != nil || members.Nodes[n3Info.ID].URL != newURL {
+				return false
+			}
+		}
+		return hasLastKey(moved) && moved.consensus.URLApplied()
+	}, testReadyTimeout, testPollInterval)
+}
+
+func TestConsensusUpdateNodeURLRejected(t *testing.T) {
+	l2, url2 := startTestListener(t)
+	n1 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n2 := openTestNodeOnListener(t, l2, url2, t.TempDir(), defaultTestSnapshotInterval)
+	n3 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	n4 := startTestNode(t, t.TempDir(), defaultTestSnapshotInterval)
+	bootstrapCluster(t, n1, n2, n3, n4)
+	n3Info, err := n3.consensus.Node()
+	require.NoError(t, err)
+
+	// Restarted at the URL of n2, which is down but still a member, n3 has its update rejected.
+	require.NoError(t, n2.shutdown(t.Context()))
+	require.NoError(t, n3.shutdown(t.Context()))
+	moved := openTestNodeOnListener(t, l2, url2, n3.dataDir, defaultTestSnapshotInterval)
+	moved.waitReady(t)
+	require.Never(t, func() bool {
+		members, err := n1.consensus.Members()
+		return err != nil || members.Nodes[n3Info.ID].URL != n3.url
+	}, time.Second, testPollInterval)
+	assert.False(t, moved.consensus.URLApplied())
 }
 
 func TestConsensusLearnerAutoPromotion(t *testing.T) {

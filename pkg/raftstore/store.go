@@ -64,6 +64,13 @@ func Init[R any](ctx context.Context, logger *zap.Logger, params raftparams.Conn
 	return store, nil
 }
 
+// Ready reports whether this node can serve requests and its URL update, if any, is applied.
+// Until then, the node cannot receive snapshots, and the nodes of an instance restarted at new URLs one at a time
+// wait for it before the next one moves.
+func (s *Store[R]) Ready() bool {
+	return s.Consensus.Ready() && s.URLApplied()
+}
+
 // StartListener starts the listener shared by the Raft groups of this node.
 // It must be called before any Raft store is initialized and lives as long as the core-service process.
 // It is stopped by StopListener.

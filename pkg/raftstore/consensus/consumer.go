@@ -38,7 +38,7 @@ var errSelfRemoved = stacktrace.NewError("this node was removed from the Raft gr
 type confChangeContext struct {
 	// ID is used to track the proposal until it is applied.
 	ID string
-	// URL is the URL of the node added by the config change.
+	// URL is the URL of the node added or updated by the config change.
 	URL string
 	// AutoPromote is set when the node is added as a learner that promotes itself to voter once it has caught up.
 	AutoPromote bool
@@ -513,6 +513,9 @@ func (c *consumer) applyConfigChangeV2(data []byte) error {
 	case raftpb.ConfChangeRemoveNode:
 		c.membership.RemoveNode(change.GetNodeId())
 		selfRemoved = change.GetNodeId() == c.nodeID
+
+	case raftpb.ConfChangeUpdateNode:
+		c.membership.UpdateNode(change.GetNodeId(), cctx.URL)
 	}
 
 	c.logger.Info("applied config change", zap.String("id", cctx.ID), zap.Stringer("type", change.GetType()), zap.Uint64("nodeID", change.GetNodeId()))
