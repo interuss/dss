@@ -111,6 +111,18 @@ components:
           type: boolean
           default: false
 
+    DeleteRaftGroupMemberParameters:
+      description: Request to remove a node from a Raft group.
+      type: object
+      properties:
+        force:
+          description: >-
+            Whether a voter is removed even if the group is left with fewer than 3 voters, but not with none, e.g. to
+            add back a node that lost its data directory in a group of 3 voters. With 2 voters, the group cannot lose
+            another node without losing its quorum.
+          type: boolean
+          default: false
+
     CreateRaftGroupParameters:
       description: >-
         Request to create a Raft group with this DSS node and the waiting nodes at `peers` as its initial members.
@@ -419,10 +431,16 @@ paths:
       summary: Remove a node from a Raft group
       description: >-
         The ID of the removed node is retired permanently: it can never be added again to the group.
-        A voter cannot be removed if the group would be left with fewer than 3 voters.
+        A voter cannot be removed if the group would be left with fewer than 3 voters, unless `force` is set.
         The request returns once the change is adopted by the group.
       operationId: deleteRaftGroupMember
       tags: [ group ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteRaftGroupMemberParameters'
       responses:
         '204':
           description: The node was removed.

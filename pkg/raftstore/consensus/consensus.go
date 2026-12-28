@@ -387,10 +387,11 @@ func (c *Consensus) Demote(ctx context.Context, nodeID uint64) error {
 }
 
 // RemoveNode proposes removing nodeID from the Raft group. Its ID is retired and can never be reused.
+// With force, a voter is removed even if the group is left with fewer than the minimum of voters, but not with none.
 // It blocks until the change is applied or ctx is cancelled.
 // It returns a dsserr.PreconditionFailed error if this node is not a member of the group.
-func (c *Consensus) RemoveNode(ctx context.Context, nodeID uint64) error {
-	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(nodeID)}, confChangeContext{})
+func (c *Consensus) RemoveNode(ctx context.Context, nodeID uint64, force bool) error {
+	return c.proposeConfChange(ctx, &raftpb.ConfChangeSingle{Type: raftpb.ConfChangeRemoveNode.Enum(), NodeId: new(nodeID)}, confChangeContext{Force: force})
 }
 
 // Membership describes a Raft group.
@@ -559,7 +560,7 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 		return stacktrace.PropagateWithCode(err, dsserr.PreconditionFailed, "only a member of the Raft group can change its membership")
 	}
 
-	err = c.membership.ValidateConfChange(change, cctx.URL, cctx.AutoPromote)
+	err = c.membership.ValidateConfChange(change, cctx.URL, cctx.AutoPromote, cctx.Force)
 	if err != nil {
 		return err
 	}
@@ -567,7 +568,7 @@ func (c *Consensus) proposeConfChange(ctx context.Context, change *raftpb.ConfCh
 	cctx.ID = uuid.New().String()
 	cctx.Timestamp = time.Now().UTC()
 
-	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote, Timestamp: timestamppb.New(cctx.Timestamp)})
+	ctxBuf, err := proto.Marshal(&proposalpb.ConfChangeContext{Id: cctx.ID, PeerUrl: cctx.URL, AutoPromote: cctx.AutoPromote, Timestamp: timestamppb.New(cctx.Timestamp), Force: cctx.Force})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to marshal config change context")
 	}

@@ -187,6 +187,11 @@ func (s *APIRouter) DeleteRaftGroupMember(exp *regexp.Regexp, w http.ResponseWri
 	req.GroupName = RaftGroupName(pathMatch[1])
 	req.NodeId = pathMatch[2]
 
+	// Parse request body
+	req.Body = new(DeleteRaftGroupMemberParameters)
+	defer r.Body.Close()
+	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
 	// Call implementation
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()

@@ -190,12 +190,16 @@ func (c *Client) CreateRaftGroupMember(ctx context.Context, groupName RaftGroupN
 }
 
 // Remove a node from a Raft group
-func (c *Client) DeleteRaftGroupMember(ctx context.Context, groupName RaftGroupName, nodeId string) (DeleteRaftGroupMemberResponseSet, error) {
+func (c *Client) DeleteRaftGroupMember(ctx context.Context, groupName RaftGroupName, nodeId string, body *DeleteRaftGroupMemberParameters) (DeleteRaftGroupMemberResponseSet, error) {
 	var response DeleteRaftGroupMemberResponseSet
 
 	path := "/admin/v1/raft/groups/" + url.PathEscape(fmt.Sprint(groupName)) + "/members/" + url.PathEscape(nodeId)
 
-	resp, err := c.do(ctx, http.MethodDelete, path, nil)
+	var requestBody any
+	if body != nil {
+		requestBody = body
+	}
+	resp, err := c.do(ctx, http.MethodDelete, path, requestBody)
 	if err != nil {
 		return response, err
 	}

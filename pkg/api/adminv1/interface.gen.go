@@ -150,6 +150,12 @@ type DeleteRaftGroupMemberRequest struct {
 	// ID of the node in the Raft group.
 	NodeId string
 
+	// The data contained in the body of this request, if it parsed correctly
+	Body *DeleteRaftGroupMemberParameters
+
+	// The error encountered when attempting to parse the body of this request
+	BodyParseError error
+
 	// The result of attempting to authorize this request
 	Auth api.AuthorizationResult
 }
@@ -359,7 +365,7 @@ type Implementation interface {
 
 	// Remove a node from a Raft group
 	// ---
-	// The ID of the removed node is retired permanently: it can never be added again to the group. A voter cannot be removed if the group would be left with fewer than 3 voters. The request returns once the change is adopted by the group.
+	// The ID of the removed node is retired permanently: it can never be added again to the group. A voter cannot be removed if the group would be left with fewer than 3 voters, unless `force` is set. The request returns once the change is adopted by the group.
 	DeleteRaftGroupMember(ctx context.Context, req *DeleteRaftGroupMemberRequest) DeleteRaftGroupMemberResponseSet
 
 	// Promote a learner to voter, or demote a voter to learner

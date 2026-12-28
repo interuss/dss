@@ -135,8 +135,12 @@ func (s *Server) DeleteRaftGroupMember(ctx context.Context, req *restapi.DeleteR
 		return restapi.DeleteRaftGroupMemberResponseSet{Response400: &restapi.ErrorResponse{
 			Message: dsserr.Handle(ctx, err)}}
 	}
+	if req.BodyParseError != nil {
+		return restapi.DeleteRaftGroupMemberResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
+	}
 
-	err = group.RemoveNode(ctx, nodeID)
+	err = group.RemoveNode(ctx, nodeID, req.Body.Force != nil && *req.Body.Force)
 	if err != nil {
 		err = stacktrace.Propagate(err, "Could not remove node %d from the %s raft group", nodeID, req.GroupName)
 		errResp := &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}

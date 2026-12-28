@@ -31,6 +31,7 @@ func TestValidateConfChange(t *testing.T) {
 		change      *raftpb.ConfChangeSingle
 		url         string
 		autoPromote bool
+		force       bool
 		voters      []uint64
 		learners    []uint64
 		wantErr     bool
@@ -53,6 +54,8 @@ func TestValidateConfChange(t *testing.T) {
 		{name: "remove below minimum voters", change: remove(3), voters: []uint64{1, 2, 3}, wantErr: true},
 		{name: "remove voter below minimum voters with learners", change: remove(3), voters: []uint64{1, 2, 3}, learners: []uint64{6}, wantErr: true},
 		{name: "remove learner", change: remove(6), voters: []uint64{1, 2, 3}, learners: []uint64{6}},
+		{name: "force remove below minimum voters", change: remove(3), force: true, voters: []uint64{1, 2, 3}},
+		{name: "force remove last voter", change: remove(1), force: true, voters: []uint64{1}, learners: []uint64{6}, wantErr: true},
 		{name: "add learner", change: addLearner(6), url: node6, voters: voters},
 		{name: "promote learner", change: add(6), voters: voters, learners: []uint64{6}},
 		{name: "promote voter", change: add(2), voters: voters},
@@ -75,7 +78,7 @@ func TestValidateConfChange(t *testing.T) {
 				members[id] = Member{URL: fmt.Sprintf("http://node%d:9011", id), Learner: true}
 			}
 			m := &Membership{members: members, removed: removed}
-			err := m.ValidateConfChange(tt.change, tt.url, tt.autoPromote)
+			err := m.ValidateConfChange(tt.change, tt.url, tt.autoPromote, tt.force)
 			if !tt.wantErr {
 				require.NoError(t, err)
 				return

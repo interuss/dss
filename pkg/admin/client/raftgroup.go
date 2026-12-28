@@ -154,8 +154,8 @@ func (g *RaftGroup) AddNode(ctx context.Context, peerURL string, learner, autoPr
 	}
 }
 
-func (g *RaftGroup) RemoveNode(ctx context.Context, nodeID string) error {
-	resp, err := g.client.DeleteRaftGroupMember(ctx, g.name, nodeID)
+func (g *RaftGroup) RemoveNode(ctx context.Context, nodeID string, force bool) error {
+	resp, err := g.client.DeleteRaftGroupMember(ctx, g.name, nodeID, &restapi.DeleteRaftGroupMemberParameters{Force: &force})
 	if err != nil {
 		return stacktrace.Propagate(err, "failed to call the admin API at %s", g.socketPath)
 	}
