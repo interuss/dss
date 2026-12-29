@@ -2953,8 +2953,7 @@ and its ID is in the list of removed IDs.</p>
 <p>If the node is a learner, or with four voters or more in each group: remove
    the node (<code>dssctl raft remove --url https://&lt;ENDPOINT&gt;</code>), delete the data
    directory of the pod (the <code>raft-data</code> persistent volume), restart the pod
-   (it generates new IDs and waits) and add it back (<code>dssctl raft add --url
-   https://&lt;ENDPOINT&gt; --auto-promote</code>).</p>
+   (it generates new IDs and waits) and add it back (<code>dssctl raft add --url https://&lt;ENDPOINT&gt; --auto-promote</code>).</p>
 </li>
 <li>
 <p>If the node is one of exactly three voters in a group, the group cannot go

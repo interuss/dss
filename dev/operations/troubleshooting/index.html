@@ -2203,10 +2203,10 @@ your local machine using kubectl:</p>
 <h3 id="create-a-user-account">Create a user account<a class="headerlink" href="#create-a-user-account" title="Permanent link">¶</a></h3>
 <p>Pick a username and create an account:</p>
 <p>Access the <a href="#accessing-a-cockroachdb-sql-terminal">CockrachDB SQL terminal</a> then create user with sql command</p>
-<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code>root@:26257/rid&gt; CREATE USER foo WITH PASSWORD 'foobar';
+<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1"></a>root@:26257/rid&gt; CREATE USER foo WITH PASSWORD 'foobar';
 </code></pre></div></td></tr></tbody></table></div>
 <h3 id="access-the-web-ui">Access the web UI<a class="headerlink" href="#access-the-web-ui" title="Permanent link">¶</a></h3>
-<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code>kubectl -n $NAMESPACE port-forward cockroachdb-0 8080
+<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1"></a>kubectl -n $NAMESPACE port-forward cockroachdb-0 8080
 </code></pre></div></td></tr></tbody></table></div>
 <p>Then go to https://localhost:8080. You'll have to ignore the HTTPS certificate
 warning.</p>

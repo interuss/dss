@@ -2308,7 +2308,7 @@
 <p>If this DSS instance will be the first and/or only DSS instance in the pool, follow the instructions in this section.</p>
 <p>Use <a href="https://github.com/interuss/dss/blob/master/build/make-certs.py"><code>make-certs.py</code> script</a> to create certificates for
 the CockroachDB nodes in this DSS instance:</p>
-<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code>./make-certs.py --cluster-context $CLUSTER_CONTEXT --namespace $NAMESPACE --node-address &lt;ADDRESS&gt; &lt;ADDRESS&gt; &lt;ADDRESS&gt; ...
+<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1"></a>./make-certs.py --cluster-context $CLUSTER_CONTEXT --namespace $NAMESPACE --node-address &lt;ADDRESS&gt; &lt;ADDRESS&gt; &lt;ADDRESS&gt; ...
 </code></pre></div></td></tr></tbody></table></div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -2329,7 +2329,7 @@ instances.</p>
 <h3 id="generate-certs">Generate certs<a class="headerlink" href="#generate-certs" title="Permanent link">¶</a></h3>
 <p>Use <a href="https://github.com/interuss/dss/blob/master/build/make-certs.py"><code>make-certs.py</code> script</a> to create certificates for
 the CockroachDB nodes in this DSS instance:</p>
-<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code>./make-certs.py --cluster-context $CLUSTER_CONTEXT --namespace $NAMESPACE --node-address &lt;ADDRESS&gt; &lt;ADDRESS&gt; &lt;ADDRESS&gt; ... --ca-cert-to-join &lt;CA_CERT_FILE&gt;
+<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1"></a>./make-certs.py --cluster-context $CLUSTER_CONTEXT --namespace $NAMESPACE --node-address &lt;ADDRESS&gt; &lt;ADDRESS&gt; &lt;ADDRESS&gt; ... --ca-cert-to-join &lt;CA_CERT_FILE&gt;
 </code></pre></div></td></tr></tbody></table></div>
 <h3 id="adopt-certs">Adopt certs<a class="headerlink" href="#adopt-certs" title="Permanent link">¶</a></h3>
 <p>Before services are deployed to this DSS instance, all existing participants in the pool must update their DSS instances to accept the certificates of this DSS instance (just generated).</p>
@@ -2355,7 +2355,7 @@ the CockroachDB nodes in this DSS instance:</p>
 <a href="https://github.com/interuss/dss/blob/master/build/apply-certs.sh"><code>apply-certs.sh</code> script</a>
 to create secrets on the Kubernetes cluster containing the certificates and
 keys generated in the previous step.</p>
-<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code>./apply-certs.sh $CLUSTER_CONTEXT $NAMESPACE
+<div class="language-text highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1"></a>./apply-certs.sh $CLUSTER_CONTEXT $NAMESPACE
 </code></pre></div></td></tr></tbody></table></div>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">¶</a></h2>
 <p>Proceed to <a href="../../services/">services deployment</a>.</p>

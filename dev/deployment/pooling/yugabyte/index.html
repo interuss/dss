@@ -2772,8 +2772,7 @@ the pool is currently using (any one member of the pool may provide it). The
 joining USS will also need a list of Yugabyte node addresses.</p>
 <p>The joining USS must create its own CA with <code>./dss-certs.sh init</code> and retrieve
 it with <code>./dss-certs.sh get-ca</code>. This certificate must be provided to each
-existing DSS instance in the pool that will import it with <code>./dss-certs.sh
-add-pool-ca</code> and <code>./dss-certs.sh apply</code>.</p>
+existing DSS instance in the pool that will import it with <code>./dss-certs.sh add-pool-ca</code> and <code>./dss-certs.sh apply</code>.</p>
 <p>One of existing DSS instance shall provide to the joining USS all existing
 certificate, using <code>./dss-certs.sh get-pool-ca</code>. The joining USS can import them
 with <code>./dss-certs.sh add-pool-ca</code> and finally apply certificates with
@@ -2806,8 +2805,7 @@ public addresses.</p>
 </li>
 </ol>
 <p>The last command can be repeated as needed, however a small delay is needed for
-the cluster to settle when adding a new node. If you get <code>Leader is not ready
-for Config Change, can try again</code>, just try again.</p>
+the cluster to settle when adding a new node. If you get <code>Leader is not ready for Config Change, can try again</code>, just try again.</p>
 <p>You should have all masters listed in the web ui or using the
 <code>yb-admin -certs_dir_name /opt/certs/yugabyte/ -client_node_name=`hostname -f` -master_addresses yb-master-0.yb-masters.default.svc.cluster.local:7100,yb-master-1.yb-masters.default.svc.cluster.local:7100,yb-master-2.yb-masters.default.svc.cluster.local:7100 list_all_masters</code>
 command.</p>
