@@ -3,9 +3,11 @@ package workload
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -115,6 +117,27 @@ func (c *Client) CheckRefused(ctx context.Context, nodes ...int) error {
 		}
 	}
 	return nil
+}
+
+// CheckAnswerTime writes on nodes at the same time and returns an error unless each of them answers within limit, whatever the answer.
+func (c *Client) CheckAnswerTime(ctx context.Context, limit time.Duration, nodes ...int) error {
+	errs := make([]error, len(nodes))
+	var writes sync.WaitGroup
+	for i, node := range nodes {
+		writes.Go(func() {
+			start := time.Now()
+			_, _, err := c.put(ctx, node, scdSubscription, uuid.NewString(), "")
+			elapsed := time.Since(start)
+			switch {
+			case err != nil:
+				errs[i] = fmt.Errorf("node %d did not answer a write: %w", node, err)
+			case elapsed > limit:
+				errs[i] = fmt.Errorf("node %d answered a write after %s", node, elapsed)
+			}
+		})
+	}
+	writes.Wait()
+	return errors.Join(errs...)
 }
 
 // put creates an object on a node, or updates it if version is not empty, at a random location.

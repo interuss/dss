@@ -3,6 +3,7 @@ package steps
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/cucumber/godog"
 	"github.com/interuss/dss/test/raft_system/cluster"
@@ -30,7 +31,27 @@ func registerWorkload(sc *godog.ScenarioContext, c *cluster.Cluster) {
 		if err != nil {
 			return err
 		}
-		traffic = client.StartTraffic(ctx)
+		traffic = client.StartTraffic(ctx, 4, c.Nodes())
+		return nil
+	})
+	sc.When(`^(\d+) clients start writing and reading$`, func(ctx context.Context, count int) (err error) {
+		client, err = workload.NewClient(c)
+		if err != nil {
+			return err
+		}
+		traffic = client.StartTraffic(ctx, count, c.Nodes())
+		return nil
+	})
+	sc.When(`^clients start writing and reading on the followers of the (aux|rid|scd) group$`, func(ctx context.Context, group string) error {
+		leader, err := c.Leader(ctx, group)
+		if err != nil {
+			return err
+		}
+		client, err = workload.NewClient(c)
+		if err != nil {
+			return err
+		}
+		traffic = client.StartTraffic(ctx, 4, slices.DeleteFunc(c.Nodes(), func(node int) bool { return node == leader }))
 		return nil
 	})
 	sc.When(`^the clients stop$`, func() {
@@ -45,6 +66,12 @@ func registerWorkload(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	})
 	sc.Then(`^the clients can write$`, func(ctx context.Context) error {
 		return traffic.WaitWrites(ctx)
+	})
+	sc.Then(`^the clients write (\d+) times$`, func(ctx context.Context, count int) error {
+		return traffic.WaitWriteCount(ctx, count)
+	})
+	sc.Then(`^no write failed$`, func() error {
+		return traffic.CheckNoFailedWrite()
 	})
 	sc.Then(`^every acknowledged write is on every node$`, func(ctx context.Context) error {
 		return traffic.CheckAcknowledged(ctx)

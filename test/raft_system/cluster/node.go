@@ -80,6 +80,27 @@ func (c *Cluster) StopNode(ctx context.Context, node int) error {
 	return err
 }
 
+// LaunchNode starts a stopped node, without waiting for it to be started.
+func (c *Cluster) LaunchNode(ctx context.Context, node int) error {
+	_, err := docker(ctx, "start", c.nodes[node-1])
+	return err
+}
+
+// NodesInState returns the nodes whose container is in state: running, paused or exited.
+func (c *Cluster) NodesInState(ctx context.Context, state string) ([]int, error) {
+	var nodes []int
+	for _, node := range c.Nodes() {
+		status, err := docker(ctx, "inspect", "-f", "{{.State.Status}}", c.nodes[node-1])
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(status) == state {
+			nodes = append(nodes, node)
+		}
+	}
+	return nodes, nil
+}
+
 // RestartNode restarts a node, which can be stopped.
 func (c *Cluster) RestartNode(ctx context.Context, node int) error {
 	if _, err := docker(ctx, "restart", c.nodes[node-1]); err != nil {

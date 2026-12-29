@@ -23,6 +23,6 @@ func registerMembership(sc *godog.ScenarioContext, c *cluster.Cluster) {
 		return c.CheckVoters(ctx, count, healthy...)
 	})
 	sc.Then(`^every node sees the same leader in each Raft group$`, func(ctx context.Context) error {
-		return c.CheckSameLeader(ctx)
+		return c.WaitSameLeader(ctx)
 	})
 }

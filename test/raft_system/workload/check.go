@@ -125,6 +125,16 @@ func (t *Traffic) CheckNoStaleRead() error {
 	return nil
 }
 
+// CheckNoFailedWrite returns an error if a write was neither acknowledged nor rejected because of its content.
+func (t *Traffic) CheckNoFailedWrite() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.failedWrites) > 0 {
+		return fmt.Errorf("%d failed writes:\n%s", len(t.failedWrites), strings.Join(t.failedWrites[:min(len(t.failedWrites), maxErrors)], "\n"))
+	}
+	return nil
+}
+
 // readObjects reads every object on a node.
 func (t *Traffic) readObjects(ctx context.Context, node int) ([]int, []string, error) {
 	var paths []string

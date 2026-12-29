@@ -15,7 +15,7 @@ make test-raft-system
 This builds the `interuss-local/dss` and `interuss-local/raft-system-firewall` images, then runs all the scenarios. To run a single feature:
 
 ```shell
-go test -count=1 -v ./test/raft_system -feature tls.feature
+go test -count=1 -timeout 2h -v ./test/raft_system -feature tls.feature
 ```
 
 To run a single scenario, use its name with underscores instead of spaces:

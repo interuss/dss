@@ -41,6 +41,12 @@ func (c *Cluster) Reconnect(ctx context.Context, node int) error {
 	return err
 }
 
+// Demote demotes a node to learner in each Raft group.
+func (c *Cluster) Demote(ctx context.Context, node int) error {
+	_, err := c.dssctl(ctx, node, "demote", "--url", c.urls[node-1])
+	return err
+}
+
 // Leader returns the leader of a Raft group.
 func (c *Cluster) Leader(ctx context.Context, group string) (int, error) {
 	var errs []error
@@ -54,17 +60,20 @@ func (c *Cluster) Leader(ctx context.Context, group string) (int, error) {
 	return 0, errors.Join(errs...)
 }
 
-// Leaderships returns the leadership of each Raft group.
+// Leaderships waits until each Raft group has a leader and returns their leaderships.
 func (c *Cluster) Leaderships(ctx context.Context) (map[string]Leadership, error) {
 	leaderships := map[string]Leadership{}
-	for _, group := range raftGroups {
-		leadership, err := c.leadership(ctx, group)
-		if err != nil {
-			return nil, err
+	err := waitFor(ctx, func(ctx context.Context) error {
+		for _, group := range raftGroups {
+			leadership, err := c.leadership(ctx, group)
+			if err != nil {
+				return err
+			}
+			leaderships[group] = leadership
 		}
-		leaderships[group] = leadership
-	}
-	return leaderships, nil
+		return nil
+	})
+	return leaderships, err
 }
 
 func (c *Cluster) leadership(ctx context.Context, group string) (Leadership, error) {
@@ -95,22 +104,22 @@ func (c *Cluster) CheckLeadershipsKept(ctx context.Context, before map[string]Le
 	return nil
 }
 
-// WaitOtherLeaders waits until the nodes other than node know a leader other than node in each Raft group, for timeout at most.
-func (c *Cluster) WaitOtherLeaders(ctx context.Context, node int, timeout time.Duration) error {
+// WaitOtherLeaders waits until the nodes other than failed know a leader other than failed in each Raft group, for timeout at most.
+func (c *Cluster) WaitOtherLeaders(ctx context.Context, failed []int, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	return waitFor(ctx, func(ctx context.Context) error {
 		for _, group := range raftGroups {
-			for _, other := range c.Nodes() {
-				if other == node {
+			for _, node := range c.Nodes() {
+				if slices.Contains(failed, node) {
 					continue
 				}
-				leader, err := c.knownLeader(ctx, other, group)
+				leader, err := c.knownLeader(ctx, node, group)
 				if err != nil {
 					return err
 				}
-				if leader == node {
-					return fmt.Errorf("%s is still the leader of the %s group for %s", c.nodes[node-1], group, c.nodes[other-1])
+				if slices.Contains(failed, leader) {
+					return fmt.Errorf("%s is still the leader of the %s group for %s", c.nodes[leader-1], group, c.nodes[node-1])
 				}
 			}
 		}

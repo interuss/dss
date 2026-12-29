@@ -2,6 +2,7 @@ package steps
 
 import (
 	"context"
+	"strings"
 
 	"github.com/cucumber/godog"
 	"github.com/interuss/dss/test/raft_system/cluster"
@@ -16,6 +17,9 @@ func registerNodes(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	})
 	sc.Given(`^a waiting node with cluster ID (\d+)$`, func(ctx context.Context, clusterID string) error {
 		return c.StartNode(ctx, "-raft_cluster_id", clusterID)
+	})
+	sc.Given(`^a waiting node with the flags "([^"]+)"$`, func(ctx context.Context, flags string) error {
+		return c.StartNode(ctx, strings.Fields(flags)...)
 	})
 
 	sc.When(`^node (\d+) is stopped$`, func(ctx context.Context, node int) error {

@@ -75,6 +75,11 @@ func (c *Cluster) term(ctx context.Context, node int, group string) (int, error)
 	if err != nil {
 		return 0, err
 	}
+	return findTerm(metrics, group)
+}
+
+// findTerm returns the term of a Raft group in the metrics of a node.
+func findTerm(metrics, group string) (int, error) {
 	for _, match := range termMetric.FindAllStringSubmatch(metrics, -1) {
 		if match[1] != group {
 			continue
@@ -82,7 +87,7 @@ func (c *Cluster) term(ctx context.Context, node int, group string) (int, error)
 		term, err := strconv.ParseFloat(match[2], 64)
 		return int(term), err
 	}
-	return 0, fmt.Errorf("%s does not report the term of the %s group", c.nodes[node-1], group)
+	return 0, fmt.Errorf("no term of the %s group in the metrics", group)
 }
 
 func (c *Cluster) metrics(ctx context.Context, node int) (string, error) {

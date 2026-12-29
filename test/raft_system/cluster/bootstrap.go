@@ -18,11 +18,7 @@ type bootstrap struct {
 
 // StartBootstrap makes a node start bootstrapping the Raft groups, with peers as the other initial voters.
 func (c *Cluster) StartBootstrap(ctx context.Context, node int, peers ...int) {
-	var urls []string
-	for _, peer := range peers {
-		urls = append(urls, c.urls[peer-1])
-	}
-	c.startBootstrap(ctx, node, "--peers", strings.Join(urls, ","))
+	c.startBootstrap(ctx, node, "--peers", c.peerURLs(peers))
 }
 
 // StartBootstrapWithIP makes a node start bootstrapping the Raft groups with peer, designated by its IP address instead of its name.
@@ -35,9 +31,18 @@ func (c *Cluster) StartBootstrapWithIP(ctx context.Context, node, peer int) erro
 	return nil
 }
 
-// StartGroupBootstrap makes a node start bootstrapping a single Raft group.
-func (c *Cluster) StartGroupBootstrap(ctx context.Context, node int, group string) {
-	c.startBootstrap(ctx, node, "--groups", group)
+// StartGroupBootstrap makes a node start bootstrapping a single Raft group, with peers as the other initial voters.
+func (c *Cluster) StartGroupBootstrap(ctx context.Context, node int, group string, peers ...int) {
+	c.startBootstrap(ctx, node, "--groups", group, "--peers", c.peerURLs(peers))
+}
+
+// peerURLs returns the value of --peers for nodes.
+func (c *Cluster) peerURLs(nodes []int) string {
+	var urls []string
+	for _, node := range nodes {
+		urls = append(urls, c.urls[node-1])
+	}
+	return strings.Join(urls, ",")
 }
 
 func (c *Cluster) startBootstrap(ctx context.Context, node int, args ...string) {

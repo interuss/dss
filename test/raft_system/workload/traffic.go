@@ -15,12 +15,11 @@ import (
 )
 
 const (
-	// writers is the number of clients writing objects at the same time.
-	writers = 4
 	// pause is the time between two operations of a client.
 	pause = 200 * time.Millisecond
 
-	writeTimeout = 30 * time.Second
+	writeTimeout      = 30 * time.Second
+	writeCountTimeout = 5 * time.Minute
 
 	heartbeat = "heartbeat"
 )
@@ -49,7 +48,9 @@ func (o *object) String() string {
 
 // Traffic is a set of clients writing and reading objects on random nodes until they are stopped.
 type Traffic struct {
-	client   *Client
+	client *Client
+	// nodes are the nodes to which the clients send their requests.
+	nodes    []int
 	stop     chan struct{}
 	stopOnce sync.Once
 	clients  sync.WaitGroup
@@ -59,15 +60,19 @@ type Traffic struct {
 	objects []*object
 	// created is the number of acknowledged creations, by kind of object, and of acknowledged heartbeats.
 	created map[string]int
+	// writes is the number of acknowledged writes.
+	writes int
+	// failedWrites describes the writes that were neither acknowledged nor rejected because of their content.
+	failedWrites []string
 	// updates is the rank of each acknowledged version of the object updated by startUpdates.
 	updates map[string]int
 	// staleReads describes the reads older than an acknowledged write or than a previous read.
 	staleReads []string
 }
 
-// StartTraffic starts clients writing and reading objects on random nodes.
-func (c *Client) StartTraffic(ctx context.Context) *Traffic {
-	t := &Traffic{client: c, stop: make(chan struct{}), created: map[string]int{}, updates: map[string]int{}}
+// StartTraffic starts clients writing and reading objects on random nodes among nodes. writers is the number of clients writing different objects.
+func (c *Client) StartTraffic(ctx context.Context, writers int, nodes []int) *Traffic {
+	t := &Traffic{client: c, nodes: nodes, stop: make(chan struct{}), created: map[string]int{}, updates: map[string]int{}}
 	for range writers {
 		t.startWriter(ctx)
 	}
@@ -108,12 +113,34 @@ func (t *Traffic) WaitWrites(ctx context.Context) error {
 	}
 }
 
+// WaitWriteCount waits until count more writes are acknowledged.
+func (t *Traffic) WaitWriteCount(ctx context.Context, count int) error {
+	t.mu.Lock()
+	target := t.writes + count
+	t.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(ctx, writeCountTimeout)
+	defer cancel()
+	for {
+		t.mu.Lock()
+		missing := target - t.writes
+		t.mu.Unlock()
+		if missing <= 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%d writes are missing out of %d", missing, count)
+		case <-time.After(pause):
+		}
+	}
+}
+
 // startClient starts a client calling operation with a random node until the traffic is stopped.
 func (t *Traffic) startClient(operation func(node int)) {
-	nodes := t.client.cluster.Nodes()
 	t.clients.Go(func() {
 		for {
-			operation(nodes[rand.IntN(len(nodes))])
+			operation(t.nodes[rand.IntN(len(t.nodes))])
 			select {
 			case <-t.stop:
 				return
@@ -152,7 +179,8 @@ func (t *Traffic) startWriter(ctx context.Context) {
 
 func (t *Traffic) sendHeartbeat(ctx context.Context, node int) {
 	path := "/aux/v1/pool/dss_instances/heartbeat?source=raft_system&timestamp=" + url.QueryEscape(time.Now().UTC().Format(time.RFC3339Nano))
-	status, _, err := t.client.cluster.Do(ctx, node, http.MethodPut, path, t.client.token, nil)
+	status, response, err := t.client.cluster.Do(ctx, node, http.MethodPut, path, t.client.token, nil)
+	t.recordWrite(node, status, response, err)
 	if err == nil && acknowledged(status) {
 		t.mu.Lock()
 		t.created[heartbeat]++
@@ -163,6 +191,7 @@ func (t *Traffic) sendHeartbeat(ctx context.Context, node int) {
 func (t *Traffic) create(ctx context.Context, node int) *object {
 	o := &object{kind: kinds[rand.IntN(len(kinds))], id: uuid.NewString()}
 	status, response, err := t.client.put(ctx, node, o.kind, o.id, "")
+	t.recordWrite(node, status, response, err)
 	switch {
 	case err == nil && acknowledged(status):
 		o.state = present
@@ -186,6 +215,7 @@ func (t *Traffic) create(ctx context.Context, node int) *object {
 
 func (t *Traffic) update(ctx context.Context, node int, o *object) {
 	status, response, err := t.client.put(ctx, node, o.kind, o.id, o.version)
+	t.recordWrite(node, status, response, err)
 	switch {
 	case err == nil && acknowledged(status):
 		o.version, _ = o.kind.version(response)
@@ -195,7 +225,8 @@ func (t *Traffic) update(ctx context.Context, node int, o *object) {
 }
 
 func (t *Traffic) delete(ctx context.Context, node int, o *object) {
-	status, _, err := t.client.delete(ctx, node, o.kind, o.id, o.version)
+	status, response, err := t.client.delete(ctx, node, o.kind, o.id, o.version)
+	t.recordWrite(node, status, response, err)
 	switch {
 	case err == nil && acknowledged(status):
 		o.state, o.version = absent, ""
@@ -207,7 +238,7 @@ func (t *Traffic) delete(ctx context.Context, node int, o *object) {
 
 // readBack reads an object on another node than the one that acknowledged its last write. The read is stale if its status is stale.
 func (t *Traffic) readBack(ctx context.Context, writer int, o *object, stale int) {
-	nodes := slices.DeleteFunc(t.client.cluster.Nodes(), func(node int) bool { return node == writer })
+	nodes := slices.DeleteFunc(slices.Clone(t.nodes), func(node int) bool { return node == writer })
 	if len(nodes) == 0 {
 		return
 	}
@@ -230,6 +261,7 @@ func (t *Traffic) startUpdates(ctx context.Context) {
 			}
 		}
 		status, response, err := t.client.put(ctx, node, scdSubscription, id, version)
+		t.recordWrite(node, status, response, err)
 		version = ""
 		if err != nil || !acknowledged(status) {
 			return
@@ -259,6 +291,20 @@ func (t *Traffic) startUpdates(ctx context.Context) {
 		}
 		latest = update
 	})
+}
+
+// recordWrite counts a write if it was acknowledged, and records it as failed unless it was rejected because of its content.
+func (t *Traffic) recordWrite(node, status int, response []byte, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case err != nil:
+		t.failedWrites = append(t.failedWrites, fmt.Sprintf("node %d: %s", node, err))
+	case acknowledged(status):
+		t.writes++
+	case !rejected(status):
+		t.failedWrites = append(t.failedWrites, fmt.Sprintf("node %d answered %d: %s", node, status, response))
+	}
 }
 
 func (t *Traffic) addStaleRead(format string, args ...any) {

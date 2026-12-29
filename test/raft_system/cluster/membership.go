@@ -71,8 +71,12 @@ func (c *Cluster) CheckVoters(ctx context.Context, count int, nodes ...int) erro
 	return nil
 }
 
-// CheckSameLeader returns an error unless, in each Raft group, all the nodes know the same leader.
-func (c *Cluster) CheckSameLeader(ctx context.Context) error {
+// WaitSameLeader waits until, in each Raft group, all the nodes know the same leader.
+func (c *Cluster) WaitSameLeader(ctx context.Context) error {
+	return waitFor(ctx, c.checkSameLeader)
+}
+
+func (c *Cluster) checkSameLeader(ctx context.Context) error {
 	for _, group := range raftGroups {
 		first := 0
 		for _, node := range c.Nodes() {

@@ -36,8 +36,13 @@ func registerBootstrap(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	sc.When(`^node (\d+) starts bootstrapping the Raft groups with the IP address of node (\d+)$`, func(ctx context.Context, node, peer int) error {
 		return c.StartBootstrapWithIP(ctx, node, peer)
 	})
-	sc.When(`^node (\d+) starts bootstrapping the (aux|rid|scd) group$`, func(ctx context.Context, node int, group string) {
-		c.StartGroupBootstrap(ctx, node, group)
+	sc.When(`^node (\d+) starts bootstrapping the (aux|rid|scd) group(?: with nodes? (\d.*))?$`, func(ctx context.Context, node int, group, list string) error {
+		peers, err := numbers(list)
+		if err != nil {
+			return err
+		}
+		c.StartGroupBootstrap(ctx, node, group, peers...)
+		return nil
 	})
 
 	sc.Then(`^the bootstrap of node (\d+) succeeds$`, func(node int) error {
