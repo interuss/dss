@@ -3,7 +3,6 @@ package workload
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -18,7 +17,9 @@ const (
 	// tokenKeyFile is the private key of the public key accepted by the nodes.
 	tokenKeyFile = "../../build/test-certs/auth2.key"
 
-	subscriptionsPath = "/dss/v1/subscriptions/"
+	tokenScopes = "utm.strategic_coordination utm.constraint_management utm.constraint_processing " +
+		"rid.display_provider rid.service_provider " +
+		"interuss.pool_status.read interuss.pool_status.heartbeat.write"
 )
 
 // Client is a client of the DSS API of the nodes.
@@ -41,7 +42,7 @@ func NewClient(c *cluster.Cluster) (*Client, error) {
 		"iss":   "raft_system",
 		"sub":   "raft_system",
 		"aud":   "localhost",
-		"scope": "utm.strategic_coordination",
+		"scope": tokenScopes,
 		"exp":   time.Now().Add(50 * time.Minute).Unix(),
 	}).SignedString(key)
 	if err != nil {
@@ -52,26 +53,8 @@ func NewClient(c *cluster.Cluster) (*Client, error) {
 
 // CreateSubscription creates an SCD subscription on a node and returns its ID.
 func (c *Client) CreateSubscription(ctx context.Context, node int) (string, error) {
-	body, err := json.Marshal(map[string]any{
-		"uss_base_url":                   "https://raft-system.example.com",
-		"notify_for_operational_intents": true,
-		"extents": map[string]any{
-			"volume": map[string]any{
-				"outline_circle": map[string]any{
-					"center": map[string]any{"lat": 46.5, "lng": 7.5},
-					"radius": map[string]any{"value": 50, "units": "M"},
-				},
-				"altitude_lower": map[string]any{"value": 0, "reference": "W84", "units": "M"},
-				"altitude_upper": map[string]any{"value": 300, "reference": "W84", "units": "M"},
-			},
-			"time_end": map[string]any{"value": time.Now().Add(time.Hour).UTC().Format(time.RFC3339), "format": "RFC3339"},
-		},
-	})
-	if err != nil {
-		return "", err
-	}
 	id := uuid.NewString()
-	status, response, err := c.cluster.Do(ctx, node, http.MethodPut, subscriptionsPath+id, c.token, body)
+	status, response, err := c.put(ctx, node, scdSubscription, id, "")
 	if err != nil {
 		return "", err
 	}
@@ -83,7 +66,7 @@ func (c *Client) CreateSubscription(ctx context.Context, node int) (string, erro
 
 // CheckSubscription returns an error unless a node answers with status to the request of an SCD subscription.
 func (c *Client) CheckSubscription(ctx context.Context, node int, id string, status int) error {
-	got, response, err := c.cluster.Do(ctx, node, http.MethodGet, subscriptionsPath+id, c.token, nil)
+	got, response, err := c.cluster.Do(ctx, node, http.MethodGet, scdSubscription.path+id, c.token, nil)
 	if err != nil {
 		return err
 	}
@@ -91,4 +74,40 @@ func (c *Client) CheckSubscription(ctx context.Context, node int, id string, sta
 		return fmt.Errorf("node %d answered %d instead of %d to the request of subscription %s: %s", node, got, status, id, response)
 	}
 	return nil
+}
+
+// CheckRefused returns an error unless a node answers with a server error to a read and to a write.
+func (c *Client) CheckRefused(ctx context.Context, node int) error {
+	status, response, err := c.get(ctx, node, scdSubscription, uuid.NewString())
+	if err != nil {
+		return err
+	}
+	if status < 500 {
+		return fmt.Errorf("node %d answered %d to a read: %s", node, status, response)
+	}
+	status, response, err = c.put(ctx, node, scdSubscription, uuid.NewString(), "")
+	if err != nil {
+		return err
+	}
+	if status < 500 {
+		return fmt.Errorf("node %d answered %d to a write: %s", node, status, response)
+	}
+	return nil
+}
+
+// put creates an object on a node, or updates it if version is not empty, at a random location.
+func (c *Client) put(ctx context.Context, node int, k *kind, id, version string) (int, []byte, error) {
+	body, err := k.body()
+	if err != nil {
+		return 0, nil, err
+	}
+	return c.cluster.Do(ctx, node, http.MethodPut, k.objectPath(id, version), c.token, body)
+}
+
+func (c *Client) delete(ctx context.Context, node int, k *kind, id, version string) (int, []byte, error) {
+	return c.cluster.Do(ctx, node, http.MethodDelete, k.objectPath(id, version), c.token, nil)
+}
+
+func (c *Client) get(ctx context.Context, node int, k *kind, id string) (int, []byte, error) {
+	return c.cluster.Do(ctx, node, http.MethodGet, k.objectPath(id, ""), c.token, nil)
 }

@@ -24,6 +24,9 @@ func registerNodes(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	sc.When(`^node (\d+) is restarted$`, func(ctx context.Context, node int) error {
 		return c.RestartNode(ctx, node)
 	})
+	sc.When(`^the nodes are restarted one at a time$`, func(ctx context.Context) error {
+		return c.RestartNodes(ctx)
+	})
 	sc.When(`^node (\d+) cannot reach node (\d+)$`, func(ctx context.Context, node, target int) error {
 		return c.Block(ctx, node, target)
 	})
@@ -33,5 +36,8 @@ func registerNodes(sc *godog.ScenarioContext, c *cluster.Cluster) {
 
 	sc.Then(`^node (\d+) has its initial IDs$`, func(ctx context.Context, node int) error {
 		return c.CheckInitialIDs(ctx, node)
+	})
+	sc.Then(`^node (\d+) exits with "([^"]+)"$`, func(ctx context.Context, node int, reason string) error {
+		return c.CheckExited(ctx, node, reason)
 	})
 }

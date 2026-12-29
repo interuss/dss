@@ -21,10 +21,16 @@ var raftGroups = []string{"aux", "rid", "scd"}
 type Cluster struct {
 	// nodes are the names of the containers.
 	nodes []string
+	// urls are the values of --raft_peer_url of the nodes.
+	urls []string
 	// initialIDs are the IDs of each node when it was started for the first time, by node and by Raft group.
 	initialIDs map[int]map[string]string
 	// bootstraps are the last bootstraps started by the nodes, by node.
 	bootstraps map[int]*bootstrap
+	// cas are the CAs, by name.
+	cas map[string]*authority
+	// expiries are the expiries of the certificates of the nodes, by node.
+	expiries map[int]time.Time
 }
 
 // New returns a cluster without any node.
@@ -32,6 +38,8 @@ func New() *Cluster {
 	return &Cluster{
 		initialIDs: map[int]map[string]string{},
 		bootstraps: map[int]*bootstrap{},
+		cas:        map[string]*authority{},
+		expiries:   map[int]time.Time{},
 	}
 }
 
@@ -46,7 +54,7 @@ func CreateNetwork(ctx context.Context) error {
 
 // Remove deletes the containers and the network of the cluster, if any.
 func Remove(ctx context.Context) error {
-	containers, err := docker(ctx, "ps", "-aq", "--filter", "network="+network)
+	containers, err := docker(ctx, "ps", "-aq", "--filter", "name=^/?raft-system-")
 	if err != nil {
 		return err
 	}

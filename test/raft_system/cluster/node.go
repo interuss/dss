@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"strings"
 )
 
 // nodeID matches the line of a Raft group in the output of dssctl raft node and captures the group and the ID of the node.
@@ -29,15 +30,27 @@ func (c *Cluster) StartNodes(ctx context.Context, count int) error {
 	return nil
 }
 
-// StartNode starts an additional waiting node, with flags added to the ones of core-service.
+// StartNode starts an additional waiting node without TLS, with flags added to the ones of core-service.
 func (c *Cluster) StartNode(ctx context.Context, flags ...string) error {
+	if err := c.createNode(ctx, "http", append([]string{"-raft_insecure"}, flags...)...); err != nil {
+		return err
+	}
+	if _, err := docker(ctx, "start", c.nodes[len(c.nodes)-1]); err != nil {
+		return err
+	}
+	return c.waitStarted(ctx, len(c.nodes))
+}
+
+// createNode creates the container of an additional node, with flags added to the ones of core-service.
+func (c *Cluster) createNode(ctx context.Context, scheme string, flags ...string) error {
 	name := fmt.Sprintf("raft-system-%d", len(c.nodes)+1)
-	args := []string{"run", "-d", "--name", name, "--network", network, image,
+	url := peerURL(scheme, name)
+	args := []string{"create", "--name", name, "--network", network, image,
 		"core-service",
 		"-store_type", "raft",
-		"-raft_peer_url", peerURL(name),
-		"-raft_insecure",
+		"-raft_peer_url", url,
 		"-enable_scd",
+		"-enable_metrics",
 		"-public_key_files", "/test-certs/auth2.pem",
 		"-accepted_jwt_audiences", "localhost",
 		"-locality", name,
@@ -47,11 +60,17 @@ func (c *Cluster) StartNode(ctx context.Context, flags ...string) error {
 		return err
 	}
 	c.nodes = append(c.nodes, name)
-	if err := waitAdmin(ctx, name); err != nil {
+	c.urls = append(c.urls, url)
+	return nil
+}
+
+// waitStarted waits until a node launched for the first time is started, and records its IDs.
+func (c *Cluster) waitStarted(ctx context.Context, node int) error {
+	if err := waitAdmin(ctx, c.nodes[node-1]); err != nil {
 		return err
 	}
-	ids, err := c.ids(ctx, len(c.nodes))
-	c.initialIDs[len(c.nodes)] = ids
+	ids, err := c.ids(ctx, node)
+	c.initialIDs[node] = ids
 	return err
 }
 
@@ -67,6 +86,19 @@ func (c *Cluster) RestartNode(ctx context.Context, node int) error {
 		return err
 	}
 	return waitAdmin(ctx, c.nodes[node-1])
+}
+
+// RestartNodes restarts the nodes one at a time, waiting for all of them to be healthy before restarting the next one.
+func (c *Cluster) RestartNodes(ctx context.Context) error {
+	for _, node := range c.Nodes() {
+		if err := c.RestartNode(ctx, node); err != nil {
+			return err
+		}
+		if err := c.WaitHealthy(ctx, len(c.nodes)); err != nil {
+			return fmt.Errorf("after the restart of %s: %w", c.nodes[node-1], err)
+		}
+	}
+	return nil
 }
 
 // Block prevents node from opening connections to target. It still answers its requests.
@@ -96,6 +128,31 @@ func (c *Cluster) CheckInitialIDs(ctx context.Context, node int) error {
 	return nil
 }
 
+// CheckExited waits until a node exits and returns an error unless its logs contain reason.
+func (c *Cluster) CheckExited(ctx context.Context, node int, reason string) error {
+	err := waitFor(ctx, func(ctx context.Context) error {
+		running, err := docker(ctx, "inspect", "-f", "{{.State.Running}}", c.nodes[node-1])
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(running) != "false" {
+			return fmt.Errorf("%s is still running", c.nodes[node-1])
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	logs, err := docker(ctx, "logs", c.nodes[node-1])
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(logs, reason) {
+		return fmt.Errorf("%s exited without %q in its logs:\n%s", c.nodes[node-1], reason, logs)
+	}
+	return nil
+}
+
 // ids returns the IDs of a node, by Raft group.
 func (c *Cluster) ids(ctx context.Context, node int) (map[string]string, error) {
 	states, err := c.dssctl(ctx, node, "node")
@@ -112,8 +169,8 @@ func (c *Cluster) ids(ctx context.Context, node int) (map[string]string, error) 
 	return ids, nil
 }
 
-func peerURL(host string) string {
-	return fmt.Sprintf("http://%s:9000", host)
+func peerURL(scheme, host string) string {
+	return fmt.Sprintf("%s://%s:9000", scheme, host)
 }
 
 // waitAdmin waits until the admin API of the node running in container is available.
