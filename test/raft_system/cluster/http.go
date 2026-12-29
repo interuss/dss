@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // responseEnd separates the responses in the output of curl.
@@ -12,6 +13,9 @@ const responseEnd = "\x1e"
 
 // Do sends a request to the DSS API of a node, from its container, and returns the status and the body of the response.
 func (c *Cluster) Do(ctx context.Context, node int, method, path, token string, body []byte) (int, []byte, error) {
+	// curl is frozen with its node and does not time out by itself.
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
 	args := []string{"exec", c.nodes[node-1], "curl", "-sS", "--max-time", "15", "-w", "\n%{http_code}",
 		"-X", method, "-H", "Authorization: Bearer " + token, "-H", "Content-Type: application/json", "--data", string(body),
 		"http://localhost:8080" + path}

@@ -8,9 +8,24 @@ import (
 	"time"
 )
 
+// Leadership is the leader of a Raft group and its term.
+type Leadership struct{ Leader, Term int }
+
 // KillNode kills a node, which has no time to stop properly.
 func (c *Cluster) KillNode(ctx context.Context, node int) error {
 	_, err := docker(ctx, "kill", c.nodes[node-1])
+	return err
+}
+
+// Freeze suspends a node, which stops answering without closing its connections.
+func (c *Cluster) Freeze(ctx context.Context, node int) error {
+	_, err := docker(ctx, "pause", c.nodes[node-1])
+	return err
+}
+
+// Unfreeze reverts Freeze.
+func (c *Cluster) Unfreeze(ctx context.Context, node int) error {
+	_, err := docker(ctx, "unpause", c.nodes[node-1])
 	return err
 }
 
@@ -39,13 +54,45 @@ func (c *Cluster) Leader(ctx context.Context, group string) (int, error) {
 	return 0, errors.Join(errs...)
 }
 
-// Follower returns a node that is not the leader of a Raft group.
-func (c *Cluster) Follower(ctx context.Context, group string) (int, error) {
+// Leaderships returns the leadership of each Raft group.
+func (c *Cluster) Leaderships(ctx context.Context) (map[string]Leadership, error) {
+	leaderships := map[string]Leadership{}
+	for _, group := range raftGroups {
+		leadership, err := c.leadership(ctx, group)
+		if err != nil {
+			return nil, err
+		}
+		leaderships[group] = leadership
+	}
+	return leaderships, nil
+}
+
+func (c *Cluster) leadership(ctx context.Context, group string) (Leadership, error) {
 	leader, err := c.Leader(ctx, group)
 	if err != nil {
-		return 0, err
+		return Leadership{}, err
 	}
-	return slices.DeleteFunc(c.Nodes(), func(node int) bool { return node == leader })[0], nil
+	term, err := c.term(ctx, leader, group)
+	return Leadership{Leader: leader, Term: term}, err
+}
+
+// CheckLeadershipsKept waits for duration and returns an error unless the leaderships are the ones before, except those of the failed nodes.
+func (c *Cluster) CheckLeadershipsKept(ctx context.Context, before map[string]Leadership, failed []int, duration time.Duration) error {
+	time.Sleep(duration)
+	for group, expected := range before {
+		if slices.Contains(failed, expected.Leader) {
+			continue
+		}
+		leadership, err := c.leadership(ctx, group)
+		if err != nil {
+			return err
+		}
+		if leadership != expected {
+			return fmt.Errorf("the leader of the %s group is %s in term %d instead of %s in term %d",
+				group, c.nodes[leadership.Leader-1], leadership.Term, c.nodes[expected.Leader-1], expected.Term)
+		}
+	}
+	return nil
 }
 
 // WaitOtherLeaders waits until the nodes other than node know a leader other than node in each Raft group, for timeout at most.
