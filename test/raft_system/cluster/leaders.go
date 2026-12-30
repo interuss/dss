@@ -100,3 +100,17 @@ func (c *Cluster) WaitLeader(ctx context.Context, node int, group string) error 
 		return nil
 	})
 }
+
+// WaitNotLeader waits until a node reports that it leads no Raft group.
+func (c *Cluster) WaitNotLeader(ctx context.Context, node int) error {
+	return waitFor(ctx, func(ctx context.Context) error {
+		metrics, err := c.metrics(ctx, node)
+		if err != nil {
+			return err
+		}
+		if match := leaderMetric.FindStringSubmatch(metrics); match != nil {
+			return fmt.Errorf("%s is still the leader of the %s group", c.nodes[node-1], match[1])
+		}
+		return nil
+	})
+}

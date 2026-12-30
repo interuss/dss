@@ -38,7 +38,22 @@ func (c *Cluster) Split(ctx context.Context, sides ...[]int) error {
 	return nil
 }
 
-// RestoreNetwork reverts Cut and Split on every node.
+// Reject resets every connection between a node and the other nodes.
+func (c *Cluster) Reject(ctx context.Context, node int) error {
+	for _, other := range c.Nodes() {
+		if other == node {
+			continue
+		}
+		for _, pair := range [][2]int{{node, other}, {other, node}} {
+			if err := c.firewall(ctx, pair[0], "iptables", "-A", "OUTPUT", "-d", c.nodes[pair[1]-1], "-p", "tcp", "-j", "REJECT", "--reject-with", "tcp-reset"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// RestoreNetwork reverts Cut, Split and Reject on every node.
 func (c *Cluster) RestoreNetwork(ctx context.Context) error {
 	for _, node := range c.Nodes() {
 		if err := c.firewall(ctx, node, "iptables", "-F"); err != nil {

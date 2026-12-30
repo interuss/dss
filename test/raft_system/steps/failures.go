@@ -88,6 +88,13 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 			return c.Slow(ctx, node, time.Duration(delay)*time.Millisecond)
 		}, followers[:count]...)
 	})
+	sc.When(`^the connections of the leader of the (aux|rid|scd) group are rejected$`, func(ctx context.Context, group string) error {
+		leader, _, err := roles(ctx, group)
+		if err != nil {
+			return err
+		}
+		return fail(ctx, c.Reject, leader)
+	})
 	sc.When(`^the leader of the (aux|rid|scd) group can no longer send to a follower$`, func(ctx context.Context, group string) error {
 		leader, followers, err := roles(ctx, group)
 		if err != nil {
@@ -135,6 +142,9 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 
 	sc.Then(`^another node leads each Raft group within (\d+) seconds$`, func(ctx context.Context, seconds int) error {
 		return c.WaitOtherLeaders(ctx, chosen, time.Duration(seconds)*time.Second)
+	})
+	sc.Then(`^that node leads no Raft group$`, func(ctx context.Context) error {
+		return c.WaitNotLeader(ctx, chosen[0])
 	})
 	sc.Then(`^the Raft groups led by the other nodes keep their leader and term for (\d+) seconds$`, func(ctx context.Context, seconds int) error {
 		return c.CheckLeadershipsKept(ctx, before, chosen, time.Duration(seconds)*time.Second)
