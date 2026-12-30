@@ -119,6 +119,20 @@ func (c *Client) CheckRefused(ctx context.Context, nodes ...int) error {
 	return nil
 }
 
+// CheckFreshReads writes count times on writer and returns an error unless node returns each write once it is acknowledged.
+func (c *Client) CheckFreshReads(ctx context.Context, node, writer, count int) error {
+	for range count {
+		id, err := c.CreateSubscription(ctx, writer)
+		if err != nil {
+			return err
+		}
+		if err := c.CheckSubscription(ctx, node, id, http.StatusOK); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // CheckAnswerTime writes on nodes at the same time and returns an error unless each of them answers within limit, whatever the answer.
 func (c *Client) CheckAnswerTime(ctx context.Context, limit time.Duration, nodes ...int) error {
 	errs := make([]error, len(nodes))

@@ -11,6 +11,12 @@ import (
 )
 
 func registerPartition(sc *godog.ScenarioContext, c *cluster.Cluster) {
+	disturbances := map[string][]string{
+		"reorders":   {"delay", "50ms", "reorder", "25%", "50%"},
+		"duplicates": {"duplicate", "5%"},
+		"corrupts":   {"corrupt", "1%"},
+	}
+
 	sc.When(`^the network is split between (nodes? \d.*)$`, func(ctx context.Context, list string) error {
 		var sides [][]int
 		for _, s := range strings.Split(list, "node")[1:] {
@@ -27,6 +33,12 @@ func registerPartition(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	})
 	sc.When(`^the leader of the (aux|rid|scd) group is isolated (\d+) times for (\d+) seconds$`, func(ctx context.Context, group string, times, seconds int) error {
 		return c.FlapLeader(ctx, group, times, time.Duration(seconds)*time.Second)
+	})
+	sc.When(`^the network loses (\d+%) of the messages for (\d+) seconds$`, func(ctx context.Context, loss string, seconds int) error {
+		return c.DisturbAll(ctx, time.Duration(seconds)*time.Second, "loss", loss)
+	})
+	sc.When(`^the network (reorders|duplicates|corrupts) messages for (\d+) seconds$`, func(ctx context.Context, disturbance string, seconds int) error {
+		return c.DisturbAll(ctx, time.Duration(seconds)*time.Second, disturbances[disturbance]...)
 	})
 
 	sc.Then(`^the term of the (aux|rid|scd) group increases by (\d+) at most in (\d+) seconds$`, func(ctx context.Context, group string, limit, seconds int) error {

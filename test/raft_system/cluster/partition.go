@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -71,6 +72,32 @@ func (c *Cluster) Slow(ctx context.Context, node int, delay time.Duration) error
 // StopSlowing reverts Slow.
 func (c *Cluster) StopSlowing(ctx context.Context, node int) error {
 	return c.firewall(ctx, node, "tc", "qdisc", "del", "dev", "eth0", "root")
+}
+
+// Lose drops percent % of what a node sends.
+func (c *Cluster) Lose(ctx context.Context, node, percent int) error {
+	return c.firewall(ctx, node, "tc", "qdisc", "add", "dev", "eth0", "root", "netem", "loss", fmt.Sprintf("%d%%", percent))
+}
+
+// StopLosing reverts Lose.
+func (c *Cluster) StopLosing(ctx context.Context, node int) error {
+	return c.firewall(ctx, node, "tc", "qdisc", "del", "dev", "eth0", "root")
+}
+
+// DisturbAll applies a netem disturbance to everything that the nodes send, for duration.
+func (c *Cluster) DisturbAll(ctx context.Context, duration time.Duration, disturbance ...string) error {
+	for _, node := range c.Nodes() {
+		if err := c.firewall(ctx, node, append([]string{"tc", "qdisc", "add", "dev", "eth0", "root", "netem"}, disturbance...)...); err != nil {
+			return err
+		}
+	}
+	time.Sleep(duration)
+	for _, node := range c.Nodes() {
+		if err := c.firewall(ctx, node, "tc", "qdisc", "del", "dev", "eth0", "root"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // FlapLeader isolates the current leader of a Raft group for duration, then reconnects it for duration, several times.

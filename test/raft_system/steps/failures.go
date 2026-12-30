@@ -26,11 +26,12 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 		"demoted":  c.Demote,
 	}
 	recoveries := map[string]func(ctx context.Context, node int) error{
-		"starting":         c.LaunchNode,
-		"restarted":        c.RestartNode,
-		"unfrozen":         c.Unfreeze,
-		"reconnected":      c.Reconnect,
-		"no longer slowed": c.StopSlowing,
+		"starting":                  c.LaunchNode,
+		"restarted":                 c.RestartNode,
+		"unfrozen":                  c.Unfreeze,
+		"reconnected":               c.Reconnect,
+		"no longer slowed":          c.StopSlowing,
+		"no longer losing messages": c.StopLosing,
 	}
 	// roles returns the leader and the followers of a Raft group.
 	roles := func(ctx context.Context, group string) (leader int, followers []int, err error) {
@@ -88,6 +89,21 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 			return c.Slow(ctx, node, time.Duration(delay)*time.Millisecond)
 		}, followers[:count]...)
 	})
+	sc.When(`^(the leader|a follower) of the (aux|rid|scd) group is (slowed by|losing) (\d+)(?: ms|% of its messages)$`, func(ctx context.Context, role, group, disturbance string, amount int) error {
+		node, followers, err := roles(ctx, group)
+		if err != nil {
+			return err
+		}
+		if role == "a follower" {
+			node = followers[0]
+		}
+		return fail(ctx, func(ctx context.Context, node int) error {
+			if disturbance == "losing" {
+				return c.Lose(ctx, node, amount)
+			}
+			return c.Slow(ctx, node, time.Duration(amount)*time.Millisecond)
+		}, node)
+	})
 	sc.When(`^the connections of the leader of the (aux|rid|scd) group are rejected$`, func(ctx context.Context, group string) error {
 		leader, _, err := roles(ctx, group)
 		if err != nil {
@@ -119,7 +135,7 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 		chosen = followers[:1]
 		return c.Split(ctx, []int{leader}, chosen)
 	})
-	sc.When(`^(?:that node is|those nodes are) (starting|restarted|unfrozen|reconnected|no longer slowed)$`, func(ctx context.Context, recovery string) error {
+	sc.When(`^(?:that node is|those nodes are) (starting|restarted|unfrozen|reconnected|no longer slowed|no longer losing messages)$`, func(ctx context.Context, recovery string) error {
 		for _, node := range chosen {
 			if err := recoveries[recovery](ctx, node); err != nil {
 				return err
@@ -149,6 +165,9 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 	sc.Then(`^the Raft groups led by the other nodes keep their leader and term for (\d+) seconds$`, func(ctx context.Context, seconds int) error {
 		return c.CheckLeadershipsKept(ctx, before, chosen, time.Duration(seconds)*time.Second)
 	})
+	sc.Then(`^the Raft groups keep their leader and term for (\d+) seconds$`, func(ctx context.Context, seconds int) error {
+		return c.CheckLeadershipsKept(ctx, before, nil, time.Duration(seconds)*time.Second)
+	})
 	sc.Then(`^the leader of the (aux|rid|scd) group reports (a|no) lag for that node$`, func(ctx context.Context, group, lag string) error {
 		return c.WaitLag(ctx, group, chosen[0], lag == "a")
 	})
@@ -172,6 +191,17 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 			return client.WaitWritable(ctx, nodes...)
 		}
 		return client.CheckRefused(ctx, nodes...)
+	})
+	sc.Then(`^that node reads (\d+) writes right after the leader of the scd group acknowledged them$`, func(ctx context.Context, count int) error {
+		leader, err := c.Leader(ctx, "scd")
+		if err != nil {
+			return err
+		}
+		client, err := workload.NewClient(c)
+		if err != nil {
+			return err
+		}
+		return client.CheckFreshReads(ctx, chosen[0], leader, count)
 	})
 	sc.Then(`^the running nodes answer a write within (\d+) seconds$`, func(ctx context.Context, seconds int) error {
 		nodes, err := c.NodesInState(ctx, "running")
