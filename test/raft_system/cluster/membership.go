@@ -14,6 +14,8 @@ var (
 	leaderRow = regexp.MustCompile(`(http\S+) +leader`)
 	// voterRow matches the row of a voter, which can be the leader, in the output of dssctl raft list and captures its URL.
 	voterRow = regexp.MustCompile(`(?m)(http\S+) +(?:leader|voter)$`)
+	// learnerRow matches the row of a learner, auto-promoted or not, in the output of dssctl raft list.
+	learnerRow = regexp.MustCompile(`(?m)http\S+ +learner(?: \(auto-promote\))?$`)
 )
 
 // CheckState returns an error unless a node is in state in each Raft group.
@@ -69,6 +71,30 @@ func (c *Cluster) CheckVoters(ctx context.Context, count int, nodes ...int) erro
 		}
 	}
 	return nil
+}
+
+// WaitMembers waits until nodes know the given numbers of voters and learners in a Raft group, or in each of them if group is empty.
+func (c *Cluster) WaitMembers(ctx context.Context, group string, voters, learners int, nodes ...int) error {
+	groups := raftGroups
+	if group != "" {
+		groups = []string{group}
+	}
+	return waitFor(ctx, func(ctx context.Context) error {
+		for _, group := range groups {
+			for _, node := range nodes {
+				members, err := c.dssctl(ctx, node, "list", "--groups", group)
+				if err != nil {
+					return err
+				}
+				knownVoters, knownLearners := len(voterRow.FindAllString(members, -1)), len(learnerRow.FindAllString(members, -1))
+				if knownVoters != voters || knownLearners != learners {
+					return fmt.Errorf("%s knows %d voters and %d learners in the %s group instead of %d and %d:\n%s",
+						c.nodes[node-1], knownVoters, knownLearners, group, voters, learners, members)
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // WaitSameLeader waits until, in each Raft group, all the nodes know the same leader.

@@ -13,6 +13,8 @@ var (
 	termMetric = regexp.MustCompile(`(?m)^raft_term\{.*group="(\w+)".*\} (\S+)$`)
 	// lagMetric matches the lag of a follower in the metrics of the leader of a Raft group and captures the group, the URL of the follower and the lag.
 	lagMetric = regexp.MustCompile(`(?m)^raft_follower_lag_entries\{.*group="(\w+)".*peer_url="([^"]+)".*\} (\S+)$`)
+	// snapshotMetric matches the index of the last snapshot of a Raft group in the metrics of a node and captures the group and the index, 0 without a snapshot.
+	snapshotMetric = regexp.MustCompile(`(?m)^raft_snapshot_index\{.*group="(\w+)".*\} (\S+)$`)
 )
 
 // CheckTermIncrease returns an error if the term of a Raft group increases by more than limit during duration.
@@ -54,6 +56,24 @@ func (c *Cluster) WaitLag(ctx context.Context, group string, follower int, late 
 		}
 		return fmt.Errorf("%s does not report the lag of %s in the %s group", c.nodes[leader-1], c.nodes[follower-1], group)
 	})
+}
+
+// CheckSnapshot returns an error unless a node has a snapshot of a Raft group, or has none if expected is false.
+func (c *Cluster) CheckSnapshot(ctx context.Context, node int, group string, expected bool) error {
+	metrics, err := c.metrics(ctx, node)
+	if err != nil {
+		return err
+	}
+	for _, match := range snapshotMetric.FindAllStringSubmatch(metrics, -1) {
+		if match[1] != group {
+			continue
+		}
+		if index := match[2]; (index != "0") != expected {
+			return fmt.Errorf("the last snapshot of the %s group on %s is at index %s", group, c.nodes[node-1], index)
+		}
+		return nil
+	}
+	return fmt.Errorf("%s does not report the index of its last snapshot of the %s group", c.nodes[node-1], group)
 }
 
 // highestTerm returns the highest term of a Raft group known by the nodes.

@@ -104,6 +104,14 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 			return c.Slow(ctx, node, time.Duration(amount)*time.Millisecond)
 		}, node)
 	})
+	sc.When(`^every node is (slowed by|losing) (\d+)(?: ms|% of its messages)$`, func(ctx context.Context, disturbance string, amount int) error {
+		return fail(ctx, func(ctx context.Context, node int) error {
+			if disturbance == "losing" {
+				return c.Lose(ctx, node, amount)
+			}
+			return c.Slow(ctx, node, time.Duration(amount)*time.Millisecond)
+		}, c.Nodes()...)
+	})
 	sc.When(`^the connections of the leader of the (aux|rid|scd) group are rejected$`, func(ctx context.Context, group string) error {
 		leader, _, err := roles(ctx, group)
 		if err != nil {

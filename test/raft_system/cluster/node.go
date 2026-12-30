@@ -109,6 +109,14 @@ func (c *Cluster) RestartNode(ctx context.Context, node int) error {
 	return waitAdmin(ctx, c.nodes[node-1])
 }
 
+// LoseData restarts a node without its data directory.
+func (c *Cluster) LoseData(ctx context.Context, node int) error {
+	if _, err := docker(ctx, "exec", c.nodes[node-1], "mv", "raft_data", "raft_data.lost"); err != nil {
+		return err
+	}
+	return c.RestartNode(ctx, node)
+}
+
 // RestartNodes restarts the nodes one at a time, waiting for all of them to be healthy before restarting the next one.
 func (c *Cluster) RestartNodes(ctx context.Context) error {
 	for _, node := range c.Nodes() {
