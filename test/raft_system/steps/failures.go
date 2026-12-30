@@ -163,12 +163,35 @@ func registerFailures(sc *godog.ScenarioContext, c *cluster.Cluster) {
 		}
 		return nil
 	})
+	sc.When(`^(the leader|a follower) of the (aux|rid|scd) group is removed$`, func(ctx context.Context, role, group string) error {
+		node, followers, err := roles(ctx, group)
+		if err != nil {
+			return err
+		}
+		if role == "a follower" {
+			node = followers[0]
+		}
+		return fail(ctx, c.RemoveByOther, node)
+	})
+	sc.When(`^that node is removed$`, func(ctx context.Context) error {
+		return c.RemoveByOther(ctx, chosen[0])
+	})
+	sc.When(`^that node is destroyed$`, func(ctx context.Context) error {
+		return c.DestroyNode(ctx, chosen[0])
+	})
 
 	sc.Then(`^another node leads each Raft group within (\d+) seconds$`, func(ctx context.Context, seconds int) error {
 		return c.WaitOtherLeaders(ctx, chosen, time.Duration(seconds)*time.Second)
 	})
 	sc.Then(`^that node leads no Raft group$`, func(ctx context.Context) error {
 		return c.WaitNotLeader(ctx, chosen[0])
+	})
+	sc.Then(`^that node is removed from each Raft group$`, func(ctx context.Context) error {
+		return c.WaitState(ctx, chosen[0], "removed")
+	})
+	sc.Then(`^the other nodes see (\d+) voters and (\d+) learners in each Raft group$`, func(ctx context.Context, voters, learners int) error {
+		others := slices.DeleteFunc(c.Nodes(), func(node int) bool { return slices.Contains(chosen, node) })
+		return c.WaitMembers(ctx, "", voters, learners, others...)
 	})
 	sc.Then(`^the Raft groups led by the other nodes keep their leader and term for (\d+) seconds$`, func(ctx context.Context, seconds int) error {
 		return c.CheckLeadershipsKept(ctx, before, chosen, time.Duration(seconds)*time.Second)

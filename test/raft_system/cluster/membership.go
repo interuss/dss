@@ -32,6 +32,13 @@ func (c *Cluster) CheckState(ctx context.Context, node int, state string) error 
 	return nil
 }
 
+// WaitState waits until a node is in state in each Raft group.
+func (c *Cluster) WaitState(ctx context.Context, node int, state string) error {
+	return waitFor(ctx, func(ctx context.Context) error {
+		return c.CheckState(ctx, node, state)
+	})
+}
+
 // CheckStateCount returns an error unless exactly count nodes are in state in each Raft group.
 func (c *Cluster) CheckStateCount(ctx context.Context, count int, state string) error {
 	var errs []error
@@ -40,7 +47,7 @@ func (c *Cluster) CheckStateCount(ctx context.Context, count int, state string) 
 			errs = append(errs, err)
 		}
 	}
-	if found := len(c.nodes) - len(errs); found != count {
+	if found := len(c.Nodes()) - len(errs); found != count {
 		return fmt.Errorf("%d nodes are %s in each Raft group instead of %d\n%w", found, state, count, errors.Join(errs...))
 	}
 	return nil

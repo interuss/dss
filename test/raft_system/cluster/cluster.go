@@ -23,6 +23,8 @@ type Cluster struct {
 	nodes []string
 	// urls are the values of --raft_peer_url of the nodes.
 	urls []string
+	// destroyed are the nodes whose container was deleted.
+	destroyed []int
 	// initialIDs are the IDs of each node when it was started for the first time, by node and by Raft group.
 	initialIDs map[int]map[string]string
 	// bootstraps are the last bootstraps started by the nodes, by node.

@@ -5,17 +5,20 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // nodeID matches the line of a Raft group in the output of dssctl raft node and captures the group and the ID of the node.
 var nodeID = regexp.MustCompile(`(\w+): \w+ \(ID (\w+),`)
 
-// Nodes returns the numbers of all the nodes.
+// Nodes returns the numbers of all the nodes, except the destroyed ones.
 func (c *Cluster) Nodes() []int {
-	nodes := make([]int, len(c.nodes))
-	for i := range nodes {
-		nodes[i] = i + 1
+	var nodes []int
+	for i := range c.nodes {
+		if node := i + 1; !slices.Contains(c.destroyed, node) {
+			nodes = append(nodes, node)
+		}
 	}
 	return nodes
 }
@@ -123,7 +126,7 @@ func (c *Cluster) RestartNodes(ctx context.Context) error {
 		if err := c.RestartNode(ctx, node); err != nil {
 			return err
 		}
-		if err := c.WaitHealthy(ctx, len(c.nodes)); err != nil {
+		if err := c.WaitHealthy(ctx, len(c.Nodes())); err != nil {
 			return fmt.Errorf("after the restart of %s: %w", c.nodes[node-1], err)
 		}
 	}
@@ -153,6 +156,20 @@ func (c *Cluster) CheckInitialIDs(ctx context.Context, node int) error {
 	}
 	if initial := c.initialIDs[node]; !maps.Equal(ids, initial) {
 		return fmt.Errorf("the IDs of %s are %v instead of %v", c.nodes[node-1], ids, initial)
+	}
+	return nil
+}
+
+// CheckNewIDs returns an error if a node has the same ID as when it was started for the first time in a Raft group.
+func (c *Cluster) CheckNewIDs(ctx context.Context, node int) error {
+	ids, err := c.ids(ctx, node)
+	if err != nil {
+		return err
+	}
+	for group, id := range ids {
+		if id == c.initialIDs[node][group] {
+			return fmt.Errorf("%s still has ID %s in the %s group", c.nodes[node-1], id, group)
+		}
 	}
 	return nil
 }
