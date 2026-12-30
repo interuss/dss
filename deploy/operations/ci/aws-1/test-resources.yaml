@@ -235,7 +235,7 @@ spec:
           image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
           command: [ 'sh', '-c', "until wget -nv https://dss.ci.aws-interuss.uspace.dev/healthy; do echo waiting for dss to be available from the public internet; sleep 2; done" ]
       containers:
-        - image: interuss/monitoring:v0.41.0@sha256:bb5d82fbf220f3a1ac0837e48ccf4c3ad9c67e83ee8dbc90954f7692f2eef19c
+        - image: interuss/monitoring:v0.41.1@sha256:4c761ca03e6dd755925248ea5678f75d1fac5d51e8233a322a465a1b58dcbbf9
           name: uss-qualifier
           workingDir: /app/monitoring/uss_qualifier
           volumeMounts:
@@ -277,7 +277,7 @@ spec:
         run: dummy-oauth
     spec:
       containers:
-        - image: interuss/monitoring:v0.41.0@sha256:bb5d82fbf220f3a1ac0837e48ccf4c3ad9c67e83ee8dbc90954f7692f2eef19c
+        - image: interuss/monitoring:v0.41.1@sha256:4c761ca03e6dd755925248ea5678f75d1fac5d51e8233a322a465a1b58dcbbf9
           name: dummy-oauth
           command: [ "sh", "/app/monitoring/dummy_oauth/start.sh" ]
           ports:
