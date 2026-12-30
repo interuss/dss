@@ -156,6 +156,20 @@ components:
           items:
             $ref: '#/components/schemas/RaftNode'
 
+    RaftGroupParameters:
+      description: Parameters of a Raft group, shared by all its nodes.
+      type: object
+      required:
+        - dedup_window
+      properties:
+        dedup_window:
+          description: >-
+            Deduplication window, as a Go duration string: a request is refused once its timestamp is older than this
+            window before the newest request applied by the group. Must be positive. A longer window tolerates more
+            clock drift between the nodes but uses more memory.
+          type: string
+          example: 6m0s
+
     EvictionParameters:
       description: >-
         Eviction parameters of a Raft group, applied to each of its entity types.
@@ -481,6 +495,57 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '412':
           description: 'The DSS node serving this request is not a member of the Raft group.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/v1/raft/groups/{group_name}/parameters:
+    parameters:
+      - $ref: '#/components/parameters/GroupName'
+    get:
+      summary: Retrieve the parameters of a Raft group, as known by this DSS node
+      operationId: getRaftGroupParameters
+      tags: [ group ]
+      responses:
+        '200':
+          description: The parameters were retrieved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RaftGroupParameters'
+        '404':
+          description: >-
+            This DSS node has no Raft group with this name, e.g., `scd` when running without `--enable_scd`, or while
+            still waiting to create or join one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Replace the parameters of a Raft group
+      description: >-
+        The parameters replace the previous ones as a whole and are shared by all the nodes of the group. The request
+        returns once the change is adopted by the group.
+      operationId: putRaftGroupParameters
+      tags: [ group ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RaftGroupParameters'
+      responses:
+        '204':
+          description: The parameters were replaced.
+        '400':
+          description: The request was not properly formed, e.g. an invalid or non-positive duration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
           content:
             application/json:
               schema:

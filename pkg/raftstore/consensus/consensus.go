@@ -425,6 +425,23 @@ func (c *Consensus) Members() (Membership, error) {
 	}, nil
 }
 
+// Parameters returns the parameters of the Raft group as currently known by this node.
+func (c *Consensus) Parameters() (Parameters, error) {
+	if c.node.Current() == node.Waiting {
+		return Parameters{}, stacktrace.NewErrorWithCode(dsserr.NotFound, "this node is waiting to bootstrap or join the Raft group")
+	}
+	return *c.consumer.parameters.Load(), nil
+}
+
+// SetParameters replaces the parameters of the Raft group, whose DedupWindow must be positive.
+// It blocks until the change is applied or ctx is cancelled.
+func (c *Consensus) SetParameters(ctx context.Context, parameters Parameters) error {
+	_, err := c.HandleWritePayload[any](ctx, &proposalpb.Payload{Payload: &proposalpb.Payload_ConsensusPayload{ConsensusPayload: &proposalpb.ConsensusPayload{
+		Payload: &proposalpb.ConsensusPayload_SetParameters{SetParameters: parameters.toProto()},
+	}}})
+	return err
+}
+
 func (c *Consensus) Node() (node.Self, error) {
 	raftNode, state := c.node.Get()
 	mem, _ := c.membership.Member(c.nodeID)

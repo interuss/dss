@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/interuss/dss/pkg/api"
 	restapi "github.com/interuss/dss/pkg/api/adminv1"
@@ -194,6 +195,54 @@ func (s *Server) PutRaftGroupMemberLearner(ctx context.Context, req *restapi.Put
 
 	s.Logger.Info("set learner of node in raft group", zap.String("group", string(req.GroupName)), zap.Uint64("nodeID", nodeID), zap.Bool("learner", req.Body.Learner))
 	return restapi.PutRaftGroupMemberLearnerResponseSet{Response204: &api.EmptyResponseBody{}}
+}
+
+func (s *Server) GetRaftGroupParameters(ctx context.Context, req *restapi.GetRaftGroupParametersRequest) restapi.GetRaftGroupParametersResponseSet {
+	group, err := s.raftGroup(req.GroupName)
+	if err != nil {
+		return restapi.GetRaftGroupParametersResponseSet{Response404: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, err)}}
+	}
+
+	parameters, err := group.Parameters()
+	if err != nil {
+		err = stacktrace.Propagate(err, "Could not get the parameters of the %s raft group", req.GroupName)
+		switch stacktrace.GetCode(err) {
+		// NotFound: this node is still waiting to create or join the group.
+		case dsserr.NotFound:
+			return restapi.GetRaftGroupParametersResponseSet{Response404: &restapi.ErrorResponse{Message: dsserr.Handle(ctx, err)}}
+		default:
+			return restapi.GetRaftGroupParametersResponseSet{Response500: &api.InternalServerErrorBody{
+				ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Got an unexpected error"))}}
+		}
+	}
+	return restapi.GetRaftGroupParametersResponseSet{Response200: &restapi.RaftGroupParameters{DedupWindow: parameters.DedupWindow.String()}}
+}
+
+func (s *Server) PutRaftGroupParameters(ctx context.Context, req *restapi.PutRaftGroupParametersRequest) restapi.PutRaftGroupParametersResponseSet {
+	group, err := s.raftGroup(req.GroupName)
+	if err != nil {
+		return restapi.PutRaftGroupParametersResponseSet{Response404: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, err)}}
+	}
+	if req.BodyParseError != nil {
+		return restapi.PutRaftGroupParametersResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, stacktrace.PropagateWithCode(req.BodyParseError, dsserr.BadRequest, "Malformed params"))}}
+	}
+	dedupWindow, err := time.ParseDuration(req.Body.DedupWindow)
+	if err != nil || dedupWindow <= 0 {
+		return restapi.PutRaftGroupParametersResponseSet{Response400: &restapi.ErrorResponse{
+			Message: dsserr.Handle(ctx, stacktrace.NewErrorWithCode(dsserr.BadRequest, "Invalid dedup_window %q, expected a positive duration", req.Body.DedupWindow))}}
+	}
+
+	err = group.SetParameters(ctx, consensus.Parameters{DedupWindow: dedupWindow})
+	if err != nil {
+		return restapi.PutRaftGroupParametersResponseSet{Response500: &api.InternalServerErrorBody{
+			ErrorMessage: *dsserr.Handle(ctx, stacktrace.Propagate(err, "Could not set the parameters of the %s raft group", req.GroupName))}}
+	}
+
+	s.Logger.Info("set parameters of raft group", zap.String("group", string(req.GroupName)), zap.Duration("dedup_window", dedupWindow))
+	return restapi.PutRaftGroupParametersResponseSet{Response204: &api.EmptyResponseBody{}}
 }
 
 // raftGroup returns the Raft group or a dsserr.NotFound error.

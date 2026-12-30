@@ -72,6 +72,12 @@ type RaftGroup struct {
 	Nodes []RaftNode `json:"nodes"`
 }
 
+// Parameters of a Raft group, shared by all its nodes.
+type RaftGroupParameters struct {
+	// Deduplication window, as a Go duration string: a request is refused once its timestamp is older than this window before the newest request applied by the group. Must be positive. A longer window tolerates more clock drift between the nodes but uses more memory.
+	DedupWindow string `json:"dedup_window"`
+}
+
 // Eviction parameters of a Raft group, applied to each of its entity types.
 type EvictionParameters struct {
 	// Duration, as a Go duration string, after their end at which entities are expired. Must be positive.

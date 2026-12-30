@@ -13,6 +13,8 @@ var (
 	CreateRaftGroupMemberSecurity     = []api.AuthorizationOption{}
 	DeleteRaftGroupMemberSecurity     = []api.AuthorizationOption{}
 	PutRaftGroupMemberLearnerSecurity = []api.AuthorizationOption{}
+	GetRaftGroupParametersSecurity    = []api.AuthorizationOption{}
+	PutRaftGroupParametersSecurity    = []api.AuthorizationOption{}
 	GetEvictionStateSecurity          = []api.AuthorizationOption{}
 	PutEvictionConfigSecurity         = []api.AuthorizationOption{}
 	PutEvictionDisabledSecurity       = []api.AuthorizationOption{}
@@ -217,6 +219,65 @@ type PutRaftGroupMemberLearnerResponseSet struct {
 	Response500 *api.InternalServerErrorBody
 }
 
+type GetRaftGroupParametersRequest struct {
+	// Name of the Raft group.
+	GroupName RaftGroupName
+
+	// The result of attempting to authorize this request
+	Auth api.AuthorizationResult
+}
+
+const GetRaftGroupParametersOperationID = "adminv1.GetRaftGroupParameters"
+
+func (request *GetRaftGroupParametersRequest) OperationID() string {
+	return GetRaftGroupParametersOperationID
+}
+
+type GetRaftGroupParametersResponseSet struct {
+	// The parameters were retrieved successfully.
+	Response200 *RaftGroupParameters
+
+	// This DSS node has no Raft group with this name, e.g., `scd` when running without `--enable_scd`, or while still waiting to create or join one.
+	Response404 *ErrorResponse
+
+	// Auto-generated internal server error response
+	Response500 *api.InternalServerErrorBody
+}
+
+type PutRaftGroupParametersRequest struct {
+	// Name of the Raft group.
+	GroupName RaftGroupName
+
+	// The data contained in the body of this request, if it parsed correctly
+	Body *RaftGroupParameters
+
+	// The error encountered when attempting to parse the body of this request
+	BodyParseError error
+
+	// The result of attempting to authorize this request
+	Auth api.AuthorizationResult
+}
+
+const PutRaftGroupParametersOperationID = "adminv1.PutRaftGroupParameters"
+
+func (request *PutRaftGroupParametersRequest) OperationID() string {
+	return PutRaftGroupParametersOperationID
+}
+
+type PutRaftGroupParametersResponseSet struct {
+	// The parameters were replaced.
+	Response204 *api.EmptyResponseBody
+
+	// The request was not properly formed, e.g. an invalid or non-positive duration.
+	Response400 *ErrorResponse
+
+	// This DSS node has no Raft group with this name, e.g. `scd` when it runs without `--enable_scd`.
+	Response404 *ErrorResponse
+
+	// Auto-generated internal server error response
+	Response500 *api.InternalServerErrorBody
+}
+
 type GetEvictionStateRequest struct {
 	// Name of the Raft group.
 	GroupName RaftGroupName
@@ -366,6 +427,14 @@ type Implementation interface {
 	// ---
 	// A voter cannot be demoted if the group would be left with fewer than 3 voters. The request returns once the change is adopted by the group, or right away if the node already has the requested role.
 	PutRaftGroupMemberLearner(ctx context.Context, req *PutRaftGroupMemberLearnerRequest) PutRaftGroupMemberLearnerResponseSet
+
+	// Retrieve the parameters of a Raft group, as known by this DSS node
+	GetRaftGroupParameters(ctx context.Context, req *GetRaftGroupParametersRequest) GetRaftGroupParametersResponseSet
+
+	// Replace the parameters of a Raft group
+	// ---
+	// The parameters replace the previous ones as a whole and are shared by all the nodes of the group. The request returns once the change is adopted by the group.
+	PutRaftGroupParameters(ctx context.Context, req *PutRaftGroupParametersRequest) PutRaftGroupParametersResponseSet
 
 	// Retrieve the eviction settings of a Raft group and the last run of its cleanup jobs
 	GetEvictionState(ctx context.Context, req *GetEvictionStateRequest) GetEvictionStateResponseSet

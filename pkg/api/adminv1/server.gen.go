@@ -259,6 +259,73 @@ func (s *APIRouter) PutRaftGroupMemberLearner(exp *regexp.Regexp, w http.Respons
 	api.WriteJSON(w, 500, api.InternalServerErrorBody{ErrorMessage: "Handler implementation did not set a response"})
 }
 
+func (s *APIRouter) GetRaftGroupParameters(exp *regexp.Regexp, w http.ResponseWriter, r *http.Request) {
+	var req GetRaftGroupParametersRequest
+	var response GetRaftGroupParametersResponseSet
+
+	// Parse path parameters
+	pathMatch := exp.FindStringSubmatch(r.URL.Path)
+	req.GroupName = RaftGroupName(pathMatch[1])
+
+	// Call implementation
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	response = s.Implementation.GetRaftGroupParameters(ctx, &req)
+
+	// Write response to client
+	if response.Response200 != nil {
+		api.WriteJSON(w, 200, response.Response200)
+		return
+	}
+	if response.Response404 != nil {
+		api.WriteJSON(w, 404, response.Response404)
+		return
+	}
+	if response.Response500 != nil {
+		api.WriteJSON(w, 500, response.Response500)
+		return
+	}
+	api.WriteJSON(w, 500, api.InternalServerErrorBody{ErrorMessage: "Handler implementation did not set a response"})
+}
+
+func (s *APIRouter) PutRaftGroupParameters(exp *regexp.Regexp, w http.ResponseWriter, r *http.Request) {
+	var req PutRaftGroupParametersRequest
+	var response PutRaftGroupParametersResponseSet
+
+	// Parse path parameters
+	pathMatch := exp.FindStringSubmatch(r.URL.Path)
+	req.GroupName = RaftGroupName(pathMatch[1])
+
+	// Parse request body
+	req.Body = new(RaftGroupParameters)
+	defer r.Body.Close()
+	req.BodyParseError = json.NewDecoder(r.Body).Decode(req.Body)
+
+	// Call implementation
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	response = s.Implementation.PutRaftGroupParameters(ctx, &req)
+
+	// Write response to client
+	if response.Response204 != nil {
+		api.WriteJSON(w, 204, response.Response204)
+		return
+	}
+	if response.Response400 != nil {
+		api.WriteJSON(w, 400, response.Response400)
+		return
+	}
+	if response.Response404 != nil {
+		api.WriteJSON(w, 404, response.Response404)
+		return
+	}
+	if response.Response500 != nil {
+		api.WriteJSON(w, 500, response.Response500)
+		return
+	}
+	api.WriteJSON(w, 500, api.InternalServerErrorBody{ErrorMessage: "Handler implementation did not set a response"})
+}
+
 func (s *APIRouter) GetEvictionState(exp *regexp.Regexp, w http.ResponseWriter, r *http.Request) {
 	var req GetEvictionStateRequest
 	var response GetEvictionStateResponseSet
@@ -403,7 +470,7 @@ func (s *APIRouter) CreateEvictionRun(exp *regexp.Regexp, w http.ResponseWriter,
 }
 
 func MakeAPIRouter(impl Implementation, auth api.Authorizer) *APIRouter {
-	router := APIRouter{Implementation: impl, Authorizer: auth, Routes: make([]*api.Route, 10)}
+	router := APIRouter{Implementation: impl, Authorizer: auth, Routes: make([]*api.Route, 12)}
 
 	pattern := regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/this_node$")
 	router.Routes[0] = &api.Route{Method: http.MethodGet, Pattern: pattern, Handler: router.GetThisRaftNode, Name: "adminv1.GetThisRaftNode", Path: "/admin/v1/raft/groups/{group_name}/this_node", Tracer: tracer}
@@ -423,17 +490,23 @@ func MakeAPIRouter(impl Implementation, auth api.Authorizer) *APIRouter {
 	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/members/(?P<node_id>[^/]*)/learner$")
 	router.Routes[5] = &api.Route{Method: http.MethodPut, Pattern: pattern, Handler: router.PutRaftGroupMemberLearner, Name: "adminv1.PutRaftGroupMemberLearner", Path: "/admin/v1/raft/groups/{group_name}/members/{node_id}/learner", Tracer: tracer}
 
+	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/parameters$")
+	router.Routes[6] = &api.Route{Method: http.MethodGet, Pattern: pattern, Handler: router.GetRaftGroupParameters, Name: "adminv1.GetRaftGroupParameters", Path: "/admin/v1/raft/groups/{group_name}/parameters", Tracer: tracer}
+
+	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/parameters$")
+	router.Routes[7] = &api.Route{Method: http.MethodPut, Pattern: pattern, Handler: router.PutRaftGroupParameters, Name: "adminv1.PutRaftGroupParameters", Path: "/admin/v1/raft/groups/{group_name}/parameters", Tracer: tracer}
+
 	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/eviction$")
-	router.Routes[6] = &api.Route{Method: http.MethodGet, Pattern: pattern, Handler: router.GetEvictionState, Name: "adminv1.GetEvictionState", Path: "/admin/v1/raft/groups/{group_name}/eviction", Tracer: tracer}
+	router.Routes[8] = &api.Route{Method: http.MethodGet, Pattern: pattern, Handler: router.GetEvictionState, Name: "adminv1.GetEvictionState", Path: "/admin/v1/raft/groups/{group_name}/eviction", Tracer: tracer}
 
 	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/eviction/config$")
-	router.Routes[7] = &api.Route{Method: http.MethodPut, Pattern: pattern, Handler: router.PutEvictionConfig, Name: "adminv1.PutEvictionConfig", Path: "/admin/v1/raft/groups/{group_name}/eviction/config", Tracer: tracer}
+	router.Routes[9] = &api.Route{Method: http.MethodPut, Pattern: pattern, Handler: router.PutEvictionConfig, Name: "adminv1.PutEvictionConfig", Path: "/admin/v1/raft/groups/{group_name}/eviction/config", Tracer: tracer}
 
 	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/eviction/disabled$")
-	router.Routes[8] = &api.Route{Method: http.MethodPut, Pattern: pattern, Handler: router.PutEvictionDisabled, Name: "adminv1.PutEvictionDisabled", Path: "/admin/v1/raft/groups/{group_name}/eviction/disabled", Tracer: tracer}
+	router.Routes[10] = &api.Route{Method: http.MethodPut, Pattern: pattern, Handler: router.PutEvictionDisabled, Name: "adminv1.PutEvictionDisabled", Path: "/admin/v1/raft/groups/{group_name}/eviction/disabled", Tracer: tracer}
 
 	pattern = regexp.MustCompile("^/admin/v1/raft/groups/(?P<group_name>[^/]*)/eviction/runs$")
-	router.Routes[9] = &api.Route{Method: http.MethodPost, Pattern: pattern, Handler: router.CreateEvictionRun, Name: "adminv1.CreateEvictionRun", Path: "/admin/v1/raft/groups/{group_name}/eviction/runs", Tracer: tracer}
+	router.Routes[11] = &api.Route{Method: http.MethodPost, Pattern: pattern, Handler: router.CreateEvictionRun, Name: "adminv1.CreateEvictionRun", Path: "/admin/v1/raft/groups/{group_name}/eviction/runs", Tracer: tracer}
 
 	return &router
 }

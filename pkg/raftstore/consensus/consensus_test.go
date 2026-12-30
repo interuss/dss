@@ -18,6 +18,7 @@ import (
 	proposalpb "github.com/interuss/dss/pkg/pb/raftpb"
 	"github.com/interuss/dss/pkg/raftstore/consensus/node"
 	"github.com/interuss/dss/pkg/raftstore/consensus/proposal"
+	"github.com/interuss/dss/pkg/timestamp"
 	"github.com/interuss/stacktrace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -511,6 +512,27 @@ func TestConsensusConfChangeRetry(t *testing.T) {
 	members, err := n1.consensus.Members()
 	require.NoError(t, err)
 	assert.True(t, members.Nodes[dup.ID].Learner)
+}
+
+func TestConsensusSetParameters(t *testing.T) {
+	nodes := startTestCluster(t, 3, defaultTestSnapshotInterval)
+
+	parameters, err := nodes[1].consensus.Parameters()
+	require.NoError(t, err)
+	require.Equal(t, Parameters{DedupWindow: defaultDedupWindow}, parameters)
+
+	// The parameters set through a follower are applied by every node.
+	want := Parameters{DedupWindow: 10 * time.Minute}
+	require.NoError(t, nodes[1].consensus.SetParameters(timestamp.NewContext(t.Context(), time.Now()), want))
+	require.Eventually(t, func() bool {
+		for _, n := range nodes {
+			parameters, err := n.consensus.Parameters()
+			if err != nil || parameters != want {
+				return false
+			}
+		}
+		return true
+	}, testReadyTimeout, testPollInterval)
 }
 
 func TestConsensusProcessWhenStoppedOrRemoved(t *testing.T) {
